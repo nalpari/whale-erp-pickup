@@ -8,7 +8,7 @@ sources:
   - { id: package-json, resource: ../package.json, title: Dependency manifest }
   - { id: app-dir, resource: ../src/app, title: App Router entry }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.5, at: 2026-12-15T06:49:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-15T06:52:06Z }
 ---
 
 # Stack
@@ -27,4 +27,4 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-15T06:49:00Z }
 
 * `src/app/` - App Router entry (`layout.tsx`, `page.tsx`, `globals.css`). 지금은 기본 페이지 `/` 하나뿐이고 기능 화면은 없다.
 * 서버는 whale-erp-api 의 `/pickup/*` 모듈이다. 주소는 환경 변수 `API_BASE_URL`(`.env.example`).
-* `DESIGN.md` · `PRODUCT.md` - 제목 · 절 이름만 있는 빈 틀. 명세 보관소 디자인 토큰 문서(DC-PKTONE)에서 채운다.
+* `DESIGN.md` - 제목 · 절 이름만 있는 빈 틀. 명세 보관소 디자인 토큰 문서(DC-PKTONE)에서 채운다. `PRODUCT.md` - 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에서 옮긴 제품 사실.

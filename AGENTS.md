@@ -31,7 +31,7 @@ Stop 훅(`.claude/hooks/okf-stale.sh`)이 이를 확인한다.
 
 @DESIGN.md
 
-DESIGN.md · PRODUCT.md 는 아직 빈 틀이다. 명세 보관소 디자인 토큰 문서(DC-PKTONE)에서 채운 뒤 화면을 만든다.
+DESIGN.md 는 아직 빈 틀이다. 명세 보관소 디자인 토큰 문서(DC-PKTONE)에서 채운 뒤 화면을 만든다. PRODUCT.md 는 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에 적힌 사실만 담는다.
 
 ## 워크트리
 
