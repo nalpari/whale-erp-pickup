@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 WHALE ERP 픽업오더 **고객 모바일 웹**(Next.js)이다. 서버는 whale-erp-api 의 `/pickup/*`
 모듈, 앱 껍데기(Flutter)는 whale-erp-pickup-app 저장소다. 요구사항 · 기능 · 명세 · 정책은
-명세 보관소 whale-erp-pickup 프로젝트(PRD · 기술 구조 DC-PKTECH · 디자인 토큰 DC-PKTONE)가 기준이다.
+명세 보관소 whale-erp-pickup 프로젝트(PRD · 기술 구조 DC-PKTECH · 디자인 샘플 비교 DC-PKSAMP)가 기준이다.
 
 ## 공통 규칙
 
@@ -31,7 +31,7 @@ Stop 훅(`.claude/hooks/okf-stale.sh`)이 이를 확인한다.
 
 @DESIGN.md
 
-DESIGN.md 는 아직 빈 틀이다. 명세 보관소 디자인 토큰 문서(DC-PKTONE)에서 채운 뒤 화면을 만든다. PRODUCT.md 는 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에 적힌 사실만 담는다.
+DESIGN.md 는 아직 빈 틀이다. 디자인 기준은 명세 보관소 DC-PKSAMP(픽업 앱 디자인 샘플 비교)이고 기준 샘플(쟁점 PKS-1)은 아직 정하지 않았다. 정해지면 그 값을 DESIGN.md 로 옮긴 뒤 화면을 만든다. PRODUCT.md 는 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에 적힌 사실만 담는다.
 
 ## 워크트리
 
