@@ -1,18 +1,29 @@
-<!-- BEGIN:nextjs-agent-rules -->
-
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
 ## 이 저장소
 
-WHALE ERP 픽업오더 **고객 모바일 웹**(Next.js)이다. 서버는 whale-erp-api 의 `/pickup/*`
-모듈, 앱 껍데기(Flutter)는 whale-erp-pickup-app 저장소다. 요구사항 · 기능 · 명세 · 정책은
-명세 보관소 whale-erp-pickup 프로젝트(PRD · 기술 구조 DC-PKTECH · 디자인 샘플 비교 DC-PKSAMP)가 기준이다.
+WHALE ERP 픽업오더 **고객 앱**(Flutter, Android · iOS)이다. 앱 전용이라 웹으로 주문하는 화면은 없고,
+화면은 모두 Flutter 로 만든다(모바일 웹을 웹뷰로 감싸지 않는다). 서버는 whale-erp-api 의 `/pickup/*` 모듈이다.
+요구사항 · 기능 · 명세 · 정책은 명세 보관소 whale-erp-pickup 프로젝트(PRD · 기술 구조 DC-PKTECH · 디자인 샘플 비교 DC-PKSAMP)가 기준이다.
+
+## 기본 설정
+
+- 번들 ID · 패키지 `kr.co.whaleerp.pickup` 과 앱 이름 「웨일ERP 픽업」은 **임시값이고 로컬에서만 쓴다**. 확정 전에는 Apple · Firebase · Play 에 등록하지 않는다(등록하면 바꾸기 어렵다).
+- 휴대전화 전용(`TARGETED_DEVICE_FAMILY = "1"`), 세로 고정, iOS 15.4 이상, Android 7(API 24) 이상(`minSdk = 24` 못박음).
+- 출시 서명: `android/key.properties`(커밋하지 않는다, 형식은 `android/key.properties.example`)가 있으면 그 키로 서명하고, 없으면 debug 키로 서명하며 `warnDebugSignedRelease` 가 경고한다.
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+flutter build apk --release      # android/key.properties 가 있으면 그 키, 없으면 debug 키(경고)
+flutter build ios --simulator    # Xcode · CocoaPods 필요
+```
+
+## 진행 현황 기록 (커밋마다)
+
+`lib/` · `android/` · `ios/` · `assets/` · `pubspec.yaml` 을 바꾸는 커밋에는 `docs/progress.md` 갱신(상태 표, 「다음에 할 일」, 「분석 기록」 한 줄)을 함께 넣는다.
+`.githooks/pre-commit` 이 이를 검사한다. 클론마다 한 번 켠다(먼저 쓰던 훅이 있는지 확인, `docs/README.md`).
+이 검사만 건너뛸 때는 `SKIP_PROGRESS_CHECK=1 git commit ...` 을 쓰고 `--no-verify` 는 쓰지 않는다.
 
 ## 공통 규칙
 
@@ -63,9 +74,9 @@ DESIGN.md 는 아직 빈 틀이다. 디자인 기준은 명세 보관소 DC-PKSA
 
 명세 보관소 whale-erp-pickup PL-NAVBCK(화면 이동 · 뒤로가기 정책)를 따른다. 화면마다 따로 정하지 않는다.
 
-- 새 화면(`src/app/**/page.tsx`)을 만들면 `src/lib/navigation/screens.ts` 화면 목록에 먼저 한 줄(화면 종류 · 화면명 · 바로 열었을 때 갈 화면)을 추가한다(NAV-15).
-- 화면 코드에서 `router.back()` · `history.back()` · `history.go()` · `popstate` 를 직접 쓰지 않는다. 머리줄 ← 와 기기 뒤로가기는 `src/lib/navigation/` 의 공통 함수 하나로만 처리한다(NAV-18). 공통 머리줄 · 공통 뒤로가기 함수는 첫 화면을 만들 때 `docs/plans/2026-12-22-화면-이동-뒤로가기.md` 대로 만든다.
-- **PR 에서 반드시 확인한다.** 「PR 규칙 검사」의 「뒤로가기 규칙」이 저장소 전체에서 위 두 가지를 검사하고, 어기면 실패한다. 올리기 전에 `node .github/scripts/back-navigation-check.mjs` 로 미리 확인한다.
+- 화면 목록(NAV-15) · 공통 뒤로가기(NAV-18) · 공통 머리줄은 첫 화면을 만들 때 Dart 로 만든다. 그 전까지 PR 자동 검사는 없고 리뷰에서 확인한다.
+- 화면 코드에서 `Navigator.pop` · `PopScope` 등으로 뒤로가기를 직접 다루지 않고 공통 함수 하나로만 처리한다(NAV-18).
+- 만들 순서와 검사 계획은 `docs/plans/2026-12-22-화면-이동-뒤로가기.md` 에 있다.
 
 ## 워크트리
 
@@ -90,5 +101,5 @@ cp .env* ~/.whale-erp-worktrees/whale-erp-pickup/machupicchu/ 2>/dev/null
 # Windows: copy .env* <루트>\whale-erp-pickup\machupicchu\
 ```
 
-`.env` 등은 git 이 관리하지 않아 새 워크트리에 따라오지 않는다. 서버를 띄우려면
-워크트리를 만든 직후 메인 체크아웃에서 복사한다.
+`.env` · `android/key.properties` 등은 git 이 관리하지 않아 새 워크트리에 따라오지 않는다.
+필요하면 워크트리를 만든 직후 메인 체크아웃에서 복사한다.
