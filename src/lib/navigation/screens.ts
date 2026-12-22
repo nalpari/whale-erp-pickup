@@ -7,7 +7,7 @@ export type ScreenKind =
   | "tab" // 탭 첫 화면: ← 없음
   | "sub" // 하위 화면: ← 와 화면명
   | "modal" // 풀팝업: 화면명과 X
-  | "flowEnd"; // 흐름 끝(주문완료): ← 없음, 기기 뒤로가기는 fallback
+  | "flowEnd"; // 흐름 끝(주문완료): ← 없음, 앱 안에서 온 기기 뒤로가기는 홈(NAV-08)
 
 export type Screen = {
   /** src/app 아래 주소. 경로 묶음 (group) 은 빼고, 동적 구간은 [orderId] 처럼 쓴다 */
@@ -15,7 +15,10 @@ export type Screen = {
   /** 머리줄 화면명 */
   name: string;
   kind: ScreenKind;
-  /** NAV-05 앱 밖에서 바로 열어 돌아갈 화면이 없을 때 ← · 기기 뒤로가기가 갈 주소. 탭 첫 화면은 null */
+  /**
+   * NAV-05 · NAV-15 앱 밖(푸시 · 링크)에서 바로 열어 돌아갈 화면이 없을 때 ← · 기기 뒤로가기가 갈 주소. 탭 첫 화면은 null.
+   * 앱 안에서 왔을 때의 목적지는 화면 종류가 정한다 — flowEnd 는 홈(NAV-08), 그 밖은 들어온 화면(NAV-03).
+   */
   fallback: string | null;
 };
 

@@ -23,3 +23,29 @@ test("화면 목록의 path 값을 읽는다", () => {
   const src = `export const SCREENS = [{ path: "/", kind: "tab" }, { path: "/orders/[orderId]", kind: "sub" }];`;
   assert.deepEqual([...registeredPaths(src)], ["/", "/orders/[orderId]"]);
 });
+
+test("받는 이름 · 괄호와 상관없이 직접 뒤로가기를 찾는다", () => {
+  const text = [
+    "<button onClick={router.back}>",
+    "const { back } = useRouter();",
+    "nav.back();",
+    "const h = window.history; h.back();",
+    'window.history["back"]();',
+    "navigation.back();",
+  ].join("\n");
+  assert.deepEqual(directBackHits(text, ".tsx").map((h) => h.line), [1, 2, 3, 4, 5, 6]);
+});
+
+test("back 이라는 이름의 값을 정하는 코드는 막지 않는다", () => {
+  assert.deepEqual(directBackHits("const card = { back: 1 }; card.back = 2;", ".tsx"), []);
+});
+
+test("주소가 아닌 page 는 화면 목록 대상이 아니다", () => {
+  assert.equal(routeOf("src/app/_parts/page.tsx"), null);
+  assert.equal(routeOf("src/app/feed/@modal/(.)photo/[id]/page.tsx"), null);
+  assert.equal(routeOf("src/app/(..)(..)x/page.tsx"), null);
+});
+
+test("주석으로 막은 화면 목록 줄은 등록이 아니다", () => {
+  assert.deepEqual([...registeredPaths('[{ path: "/" },\n// { path: "/removed" }\n]')], ["/"]);
+});
