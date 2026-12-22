@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-22
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Next.js 모바일 웹을 Flutter 네이티브 앱으로 바꿨다. sources 를 package.json · src/app 에서 pubspec.yaml · lib 로 바꾸고 Stack · Layout 을 고쳤다.
+
 ## 2026-12-15
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 디자인 기준을 없는 문서 DC-PKTONE 에서 DC-PKSAMP(픽업 앱 디자인 샘플 비교)로 고쳤다. 기준 샘플(PKS-1)은 미정.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — PRODUCT.md 를 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에 적힌 사실로 채웠다(Platform · Users · Purpose · Positioning · Operating Context · Constraints).

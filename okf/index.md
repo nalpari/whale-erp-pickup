@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Concepts
 
-* [Whale ERP Pickup](whale-erp-pickup.md) - Next.js 16 App Router 픽업오더 고객 모바일 웹(Whale ERP).
+* [Whale ERP Pickup](whale-erp-pickup.md) - Flutter 픽업오더 고객 앱(Whale ERP, Android · iOS).
 
 # Bundle files
 
