@@ -129,7 +129,6 @@ late MemberSession session;
 Future<void> start(
   WidgetTester tester, {
   bool member = false,
-  bool openLogin = true,
   DemoMemberApi? use,
 }) async {
   tester.view.physicalSize = const Size(375, 2000);
@@ -147,10 +146,6 @@ Future<void> start(
   GeolocatorPlatform.instance = location = FakeLocation();
   await tester.pumpWidget(PickupApp(key: UniqueKey(), session: session));
   await tester.pumpAndSettle();
-  if (!member && openLogin) {
-    unawaited(appNav.push<bool>(AppScreen.login));
-    await tester.pumpAndSettle();
-  }
 }
 
 Finder field(String label) => find.descendant(
@@ -196,8 +191,10 @@ Future<void> login(WidgetTester t, {String? password}) async {
 
 void main() {
   group('로그인', () {
-    testWidgets('비회원도 홈으로 시작하고, 로그인 화면의 ← 는 홈으로 돌아간다', (t) async {
-      await start(t, openLogin: false);
+    testWidgets('비회원은 로그인 화면으로 시작하고 ← 를 누르면 홈을 둘러본다', (t) async {
+      await start(t);
+      expect(title(t), '로그인');
+      await tap(t, find.byTooltip('뒤로'));
       expect(title(t), '홈');
       await tap(t, find.text('찜'));
       expect(title(t), '로그인');
@@ -205,17 +202,25 @@ void main() {
       expect(title(t), '홈');
     });
 
-    testWidgets('비회원도 로그인 화면에서 약관 및 정책을 본다', (t) async {
-      await start(t, openLogin: false);
-      await tap(t, find.text('마이페이지'));
-      await tap(t, button('약관 및 정책'));
-      expect(title(t), '약관 및 정책');
-      await tap(t, find.text('개인정보 처리방침'));
+    testWidgets('첫 로그인 화면에서 기기 뒤로가기나 밀기로 홈에 간다', (t) async {
+      await start(t);
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await t.flingFrom(const Offset(5, 400), const Offset(200, 0), 800);
+        await t.pumpAndSettle();
+      } else {
+        await systemBack(t);
+      }
+      expect(title(t), '홈');
+      expect(find.byTooltip('뒤로'), findsNothing);
+    }, variant: TargetPlatformVariant.mobile());
+
+    testWidgets('비회원은 회원가입 화면에서 약관을 본다', (t) async {
+      await start(t);
+      expect(find.text('약관 및 정책'), findsNothing);
+      await tap(t, button('회원가입'));
+      await t.ensureVisible(button('개인정보처리방침'));
+      await tap(t, button('개인정보처리방침'));
       expect(button('닫기'), findsOneWidget);
-      await t.ensureVisible(button('닫기'));
-      await tap(t, button('닫기'));
-      await tap(t, find.byTooltip('뒤로'));
-      expect(title(t), '로그인');
     });
 
     testWidgets('로그인이 유효하면 홈으로 시작한다', (t) async {
@@ -293,6 +298,28 @@ void main() {
       await tap(t, button('인증번호 받기'));
       await type(t, '인증번호', '1234');
       await tap(t, button('확인'));
+    }
+
+    for (final fromHome in [false, true]) {
+      final from = fromHome ? '홈에서 연' : '첫';
+      testWidgets('$from 로그인 화면에서 가입하면 회원으로 홈에 간다', (t) async {
+        await start(t);
+        if (fromHome) {
+          await tap(t, find.byTooltip('뒤로'));
+          await tap(t, find.text('찜'));
+        }
+        await fill(t);
+        await tap(t, find.text('전체 동의'));
+        await tap(t, button('회원가입'));
+        await t.tap(button('홈 화면으로 이동'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+        // 첫 로그인 화면은 홈으로 바뀌는 동안 비치지 않아야 한다.
+        if (!fromHome) expect(find.text('자동로그인'), findsNothing);
+        await t.pumpAndSettle();
+        expect(title(t), '홈');
+        expect(session.value, isNotNull);
+      });
     }
 
     testWidgets('인증번호를 확인해야 가입할 수 있다', (t) async {
@@ -538,7 +565,8 @@ void main() {
           null,
         ),
       );
-      await start(t, member: member, openLogin: false);
+      await start(t, member: member);
+      if (!member) await tap(t, find.byTooltip('뒤로'));
       await systemBack(t);
       await tap(t, find.text('찜'));
       await systemBack(t);

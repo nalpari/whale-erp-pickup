@@ -73,8 +73,10 @@ class _PickupAppState extends State<PickupApp> {
       navigatorKey: appNav.navigatorKey,
       scaffoldMessengerKey: appNav.messengerKey,
       onGenerateRoute: (_) => null,
-      // 로그인하지 않아도 홈으로 시작한다. 로그인은 회원 기능을 누를 때 받는다(2026-12-24 결정).
-      onGenerateInitialRoutes: (_) => appNav.initialRoutes(),
+      // 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다(App slide 5). 비회원은 ← 로 홈에 가서 둘러본다.
+      onGenerateInitialRoutes: (_) => appNav.initialRoutes(
+        widget.session.value == null ? AppScreen.login : AppScreen.home,
+      ),
     ),
   );
 }

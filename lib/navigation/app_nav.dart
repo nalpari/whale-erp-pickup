@@ -21,6 +21,9 @@ class AppNav {
 
   DateTime? _exitAskedAt;
 
+  /// 맨 아래에 탭 화면이 있는지. 로그인 화면이나 푸시로 시작하면 없다.
+  bool _hasShell = false;
+
   NavigatorState get _navigator => navigatorKey.currentState!;
 
   Route<T> route<T>(AppScreen screen, {Object? args}) {
@@ -43,10 +46,11 @@ class AppNav {
   }
 
   /// 첫 화면. 앱을 새로 열 때마다 상태를 처음으로 되돌린다.
-  List<Route<dynamic>> initialRoutes() {
+  List<Route<dynamic>> initialRoutes(AppScreen screen) {
     _exitAskedAt = null;
     tab.value = AppScreen.home;
-    return [route<void>(AppScreen.home)];
+    _hasShell = screen.kind == ScreenKind.tabRoot;
+    return [route<void>(screen)];
   }
 
   Future<T?> push<T>(AppScreen screen, {Object? args}) {
@@ -55,6 +59,7 @@ class AppNav {
   }
 
   void replace(AppScreen screen, {Object? args}) {
+    if (!_navigator.canPop()) _hasShell = screen.kind == ScreenKind.tabRoot;
     _navigator.pushReplacement(route<void>(screen, args: args));
   }
 
@@ -62,15 +67,13 @@ class AppNav {
   void goTab(AppScreen target) {
     assert(target.kind == ScreenKind.tabRoot);
     tab.value = target;
-    // 푸시로 시작했으면 맨 아래에 탭 화면이 없다.
-    var hasShell = false;
-    _navigator.popUntil((r) {
-      if (r.isFirst) hasShell = r.settings.name == AppScreen.home.name;
-      return r.isFirst;
-    });
-    if (!hasShell) {
-      _navigator.pushAndRemoveUntil(route<void>(AppScreen.home), (_) => false);
+    if (_hasShell) {
+      _navigator.popUntil((r) => r.isFirst);
+      return;
     }
+    // 위 화면을 먼저 닫으면 맨 아래의 로그인 화면이 잠깐 보이므로 홈으로 한 번에 바꾼다.
+    _hasShell = true;
+    _navigator.pushAndRemoveUntil(route<void>(AppScreen.home), (_) => false);
   }
 
   /// 머리줄 ← 와 기기 뒤로가기가 함께 쓰는 뒤로가기. 위에 뜬 것부터 닫는다(NAV-12).
