@@ -441,6 +441,10 @@ void main() {
       'http://t',
       customerId: null,
       client: MockClient((req) async {
+        // 아래에 깔린 홈의 점포 목록은 세지 않는다.
+        if (req.url.path == '/pickup/stores') {
+          return http.Response('{"items":[],"total":0}', 200);
+        }
         // 첫 읽기(머리 · 메뉴)만 성공하고, 그 뒤 요청은 실패한다.
         if (++sent > 2) return http.Response('{}', 500);
         await slow.future;

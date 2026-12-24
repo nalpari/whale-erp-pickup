@@ -1,0 +1,27 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pickup/api/api_client.dart';
+import 'package:pickup/home/location.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_location.dart';
+
+/// 모든 시험: 기기 저장소는 비어 있고, 위치 권한은 아직 묻지 않았다.
+/// 서버는 점포가 없다고 답한다(시험마다 바꿔 끼운다).
+Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    deviceLocation = FakeLocation();
+    api = ApiClient(
+      'http://t',
+      customerId: null,
+      client: MockClient(
+        (_) async => http.Response('{"items":[],"total":0}', 200),
+      ),
+    );
+  });
+  await testMain();
+}

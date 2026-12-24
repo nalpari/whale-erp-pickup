@@ -1,0 +1,162 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 기준 위치(F-LOCSET). 현재 위치 좌표는 메모리에만 있고 서버로 보내지 않는다(MBR-46).
+class Place {
+  const Place.current(this.lat, this.lng, {this.approx = false})
+    : address = null;
+  const Place.address(String this.address, this.lat, this.lng) : approx = false;
+
+  final double lat;
+  final double lng;
+
+  /// 정한 주소. 현재 위치면 null.
+  final String? address;
+
+  /// 정확한 위치를 허용하지 않아 대략적인 현재 위치다(iOS 정확한 위치 끔 · Android 대략적 위치).
+  final bool approx;
+
+  bool get isCurrent => address == null;
+}
+
+/// 기기 위치. 테스트에서 바꿔 끼운다.
+class DeviceLocation {
+  const DeviceLocation();
+
+  /// 확인하지 못하면 꺼진 것으로 본다(현재 위치를 쓰지 않고 주소로 대신한다).
+  Future<bool> serviceOn() =>
+      _guard(Geolocator.isLocationServiceEnabled(), false, 'serviceOn');
+  Future<LocationPermission> permission() => _guard(
+    Geolocator.checkPermission(),
+    LocationPermission.unableToDetermine,
+    'permission',
+  );
+  Future<LocationPermission> request() => Geolocator.requestPermission();
+  Future<bool> openAppSettings() => Geolocator.openAppSettings();
+  Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
+
+  static Future<T> _guard<T>(Future<T> call, T fallback, String label) async {
+    try {
+      return await call;
+    } catch (e) {
+      debugPrint('DeviceLocation.$label: $e');
+      return fallback;
+    }
+  }
+
+  /// 정확한 위치를 허용하지 않았는지.
+  Future<bool> approximate() async =>
+      await _guard(
+        Geolocator.getLocationAccuracy(),
+        LocationAccuracyStatus.precise,
+        'approximate',
+      ) ==
+      LocationAccuracyStatus.reduced;
+
+  /// 읽지 못하면 null(실내 · 지하 등). 대략적인 위치도 받은 그대로 쓴다.
+  Future<({double lat, double lng})?> read() async {
+    try {
+      const limit = Duration(seconds: 10);
+      final p = await Geolocator.getCurrentPosition(
+        // Android 는 Google 위치 정확도 켜기 창을 띄우지 않게 기기 위치 API 를 바로 쓴다.
+        locationSettings: defaultTargetPlatform == TargetPlatform.android
+            ? AndroidSettings(forceLocationManager: true, timeLimit: limit)
+            : const LocationSettings(timeLimit: limit),
+      );
+      return (lat: p.latitude, lng: p.longitude);
+    } catch (e) {
+      debugPrint('DeviceLocation.read: $e');
+      return null;
+    }
+  }
+}
+
+DeviceLocation deviceLocation = const DeviceLocation();
+
+bool granted(LocationPermission p) =>
+    p == LocationPermission.always || p == LocationPermission.whileInUse;
+
+/// 기기에 저장하는 위치 관련 값: 비회원의 위치기반서비스 동의 · 확인자료 · 마지막에 정한 주소.
+abstract final class LocationStore {
+  /// 위치기반서비스 이용약관 버전. 본문이 확정되면 바꾸고, 바뀌면 다시 동의를 받는다.
+  static const termsVersion = 'draft';
+
+  static const _agreed = 'location.agreed';
+  static const _version = 'location.version';
+  static const _agreedAt = 'location.agreedAt';
+  static const _withdrawnAt = 'location.withdrawnAt';
+  static const _paused = 'location.paused';
+  static const _records = 'location.records';
+  static const _address = 'place.address';
+  static const _lat = 'place.lat';
+  static const _lng = 'place.lng';
+
+  static Future<SharedPreferences> get _prefs =>
+      SharedPreferences.getInstance();
+
+  static Future<bool> agreed() async {
+    final p = await _prefs;
+    return (p.getBool(_agreed) ?? false) &&
+        p.getString(_version) == termsVersion;
+  }
+
+  static Future<void> agree() async {
+    final p = await _prefs;
+    await p.setBool(_agreed, true);
+    await p.setString(_version, termsVersion);
+    await p.setString(_agreedAt, DateTime.now().toIso8601String());
+  }
+
+  /// 일시 중지: 동의는 그대로이고 위치를 읽지 않는다. 앱을 다시 열어도 이어진다.
+  static Future<bool> paused() async =>
+      (await _prefs).getBool(_paused) ?? false;
+
+  static Future<void> setPaused(bool value) async =>
+      (await _prefs).setBool(_paused, value);
+
+  /// 동의 기록(철회 시각)은 지우지 않고 확인자료만 파기한다(MBR-46).
+  static Future<void> withdraw() async {
+    final p = await _prefs;
+    await p.setBool(_agreed, false);
+    await p.setString(_withdrawnAt, DateTime.now().toIso8601String());
+    await p.remove(_records);
+    await p.remove(_paused);
+  }
+
+  /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.
+  /// ponytail: 개수 · 보관 기간 제한 없음, 법무 확인 뒤 정한다.
+  static Future<void> record() async {
+    final p = await _prefs;
+    await p.setStringList(_records, [
+      ...?p.getStringList(_records),
+      jsonEncode({
+        'at': DateTime.now().toIso8601String(),
+        'method': '기기 위치',
+        'purpose': '주변 매장 찾기',
+      }),
+    ]);
+  }
+
+  static Future<List<String>> records() async =>
+      (await _prefs).getStringList(_records) ?? const [];
+
+  static Future<Place?> savedAddress() async {
+    final p = await _prefs;
+    final a = p.getString(_address);
+    final lat = p.getDouble(_lat);
+    final lng = p.getDouble(_lng);
+    if (a == null || lat == null || lng == null) return null;
+    return Place.address(a, lat, lng);
+  }
+
+  /// 기기에는 마지막 주소 하나만 저장한다(F-LOCSET).
+  static Future<void> saveAddress(Place place) async {
+    final p = await _prefs;
+    await p.setString(_address, place.address!);
+    await p.setDouble(_lat, place.lat);
+    await p.setDouble(_lng, place.lng);
+  }
+}

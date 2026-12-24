@@ -54,6 +54,7 @@ class ScreenFrame extends StatelessWidget {
     final overPhoto = header != HeaderLook.plain;
     final clear = header == HeaderLook.overPhoto;
     final sub = screen.kind == ScreenKind.sub;
+    final popup = screen.kind == ScreenKind.popup;
     final iconColor = clear ? Colors.white : AppColors.ink;
     return BackScope(
       screen: screen,
@@ -123,6 +124,20 @@ class ScreenFrame extends StatelessWidget {
             ],
           ),
           actions: [
+            // 풀팝업은 오른쪽 위 X 로 닫는다(NAV-01). ← 와 함께 두지 않는다(NAV-02).
+            if (popup)
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: IconButton(
+                  onPressed: appNav.back,
+                  tooltip: '닫기',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  icon: const Icon(Icons.close, size: 24, color: AppColors.ink),
+                ),
+              ),
             if (action != null)
               Padding(
                 padding: const EdgeInsets.only(right: 14),

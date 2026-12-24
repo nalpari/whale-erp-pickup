@@ -44,6 +44,8 @@ class AppNav {
     }
     return MaterialPageRoute<T>(
       settings: settings,
+      // 풀팝업은 아래에서 올라온다(NAV-17).
+      fullscreenDialog: screen.kind == ScreenKind.popup,
       builder: (_) => builder(screen, args),
     );
   }
@@ -160,18 +162,20 @@ class AppNav {
   Future<void> alert(String message, {String ok = '확인'}) =>
       confirm(message, ok: ok, cancel: null);
 
-  Future<T?> sheet<T>(Widget child) => showModalBottomSheet<T>(
-    context: navigatorKey.currentContext!,
-    isScrollControlled: true,
-    useSafeArea: true,
-    // 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않으므로 끈다.
-    enableDrag: false,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => child,
-  );
+  /// 입력이 없는 바텀시트는 [drag] 로 끌어서 닫게 한다.
+  Future<T?> sheet<T>(Widget child, {bool drag = false}) =>
+      showModalBottomSheet<T>(
+        context: navigatorKey.currentContext!,
+        isScrollControlled: true,
+        useSafeArea: true,
+        // 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않으므로 끈다.
+        enableDrag: drag,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => child,
+      );
 
   /// 사진을 화면 가득 보인다. 손가락으로 키우고 X · 뒤로가기로 닫는다.
   Future<void> photo(String? url) => showGeneralDialog<void>(
@@ -241,13 +245,13 @@ class BackScope extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
     final isFirst = route?.isFirst ?? true;
-    final plain = screen == null || screen!.kind == ScreenKind.sub;
+    final plain = screen == null || screen!.kind != ScreenKind.tabRoot;
     final canPop = plain && !dirty && !busy && !isFirst;
     // canPop 이 false 면 iOS 는 밀어서 뒤로가기를 아예 시작하지 않아 직접 받는다(NAV-11).
     final edgeSwipe =
         !canPop &&
         screen != null &&
-        screen!.kind != ScreenKind.tabRoot &&
+        screen!.kind == ScreenKind.sub &&
         Theme.of(context).platform == TargetPlatform.iOS;
     return PopScope(
       canPop: canPop,

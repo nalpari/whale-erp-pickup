@@ -51,12 +51,16 @@ class ApiClient {
 
   Future<Object?> put(String path) => _send('PUT', path);
 
+  Future<Object?> post(String path, Object body) =>
+      _send('POST', path, json: body);
+
   Future<Object?> delete(String path) => _send('DELETE', path);
 
   Future<Object?> _send(
     String method,
     String path, {
     Map<String, String>? query,
+    Object? json,
   }) async {
     final request =
         http.Request(
@@ -67,6 +71,11 @@ class ApiClient {
           ..headers.addAll({
             if (customerId != null) 'x-pickup-dev-customer': '$customerId',
           });
+    if (json != null) {
+      request
+        ..headers['content-type'] = 'application/json'
+        ..body = jsonEncode(json);
+    }
     final http.Response res;
     try {
       // 응답 머리와 본문을 합쳐 한 번만 잰다.

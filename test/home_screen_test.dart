@@ -1,0 +1,420 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pickup/api/api_client.dart';
+import 'package:pickup/home/address_search_screen.dart';
+import 'package:pickup/home/location.dart';
+import 'package:pickup/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_location.dart';
+
+/// 서울시청 근처. 위도 0.009 ≈ 1km.
+const _lat = 37.5665;
+const _lng = 126.978;
+
+Map<String, Object?> _store(
+  int id,
+  String name, {
+  double? km,
+  bool open = true,
+  int orders = 0,
+}) => {
+  'storeId': id,
+  'name': name,
+  'latitude': km == null ? null : _lat + km * 0.009,
+  'longitude': km == null ? null : _lng,
+  'isOpen': open,
+  'orderCount': orders,
+  'favoriteCount': 0,
+};
+
+final _calls = <String>[];
+var _stores = <Map<String, Object?>>[];
+var _cardsFail = false;
+
+Future<void> _start(WidgetTester tester) async {
+  tester.view
+    ..physicalSize = const Size(1170, 2532)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  _calls.clear();
+  api = ApiClient(
+    'http://t',
+    customerId: null,
+    client: MockClient((req) async {
+      final path = req.url.path;
+      _calls.add(
+        path == '/pickup/stores/cards'
+            ? '$path?${req.url.queryParameters['ids']}'
+            : req.method == 'POST'
+            ? '$path ${req.body}'
+            : path,
+      );
+      Object? body;
+      switch (path) {
+        case '/pickup/stores':
+          body = {'items': _stores, 'total': _stores.length};
+        case '/pickup/stores/cards':
+          if (_cardsFail) return http.Response('{}', 500);
+          body = {
+            'items': [
+              for (final id in req.url.queryParameters['ids']!.split(','))
+                {
+                  'storeId': int.parse(id),
+                  'address': '서울 중구 무교로 $id (무교동)',
+                  'imageUrl': null,
+                  'menuNames': ['아메리카노', '라떼'],
+                },
+            ],
+          };
+        case '/pickup/addresses/search':
+          body = {
+            'items': [
+              {
+                'zipCode': '04520',
+                'roadAddress': '서울특별시 중구 세종대로 110 (태평로1가)',
+                'roadAddressBase': '서울특별시 중구 세종대로 110',
+                'jibunAddress': '서울특별시 중구 태평로1가 31',
+                'buildingName': '서울특별시청',
+              },
+            ],
+            'total': 1,
+          };
+        case '/pickup/addresses/coordinates':
+          if (req.body.contains('없는')) {
+            return http.Response.bytes(
+              utf8.encode(jsonEncode({'message': '이 주소의 위치를 찾지 못했습니다.'})),
+              404,
+            );
+          }
+          body = {'latitude': _lat, 'longitude': _lng};
+      }
+      return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+    }),
+  );
+  await tester.pumpWidget(const PickupApp());
+  await tester.pumpAndSettle();
+}
+
+FakeLocation get _device => deviceLocation as FakeLocation;
+
+/// 동의했고 권한이 있고 시청 앞에 있다.
+Future<void> _allowed() async {
+  SharedPreferences.setMockInitialValues({
+    'location.agreed': true,
+    'location.version': LocationStore.termsVersion,
+  });
+  deviceLocation = FakeLocation(
+    current: LocationPermission.whileInUse,
+    position: (lat: _lat, lng: _lng),
+  );
+}
+
+void main() {
+  setUp(() {
+    _cardsFail = false;
+    _stores = [
+      _store(1, '가까운점', km: 0.3, orders: 1),
+      _store(2, '먼점', km: 6, orders: 99),
+      _store(3, '중간점', km: 1.2, orders: 9, open: false),
+    ];
+  });
+
+  testWidgets('위치가 없으면 묻지 않고, 주문많은 순 · 동 단위 주소로 모두 보인다', (tester) async {
+    await _start(tester);
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    expect(find.text('주문많은 순'), findsOneWidget);
+    expect(_device.requests, 0);
+    final names = [
+      for (final t in tester.widgetList<Text>(find.textContaining('점')))
+        if (t.data case final d? when d.endsWith('점')) d,
+    ];
+    expect(names, ['먼점', '중간점', '가까운점']);
+    expect(find.text(' 중구 무교동'), findsNothing);
+    expect(find.textContaining('중구 무교동'), findsNWidgets(3));
+    expect(find.text('준비중'), findsOneWidget);
+  });
+
+  testWidgets('동의 · 권한이 있으면 현재 위치로 5km 안을 가까운순, 거리 · 도보 시간', (tester) async {
+    await _allowed();
+    await _start(tester);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('먼점'), findsNothing);
+    expect(find.textContaining('300m 도보 5분'), findsOneWidget);
+    expect(find.textContaining('1.2km 도보 18분'), findsOneWidget);
+    // 현재 위치 좌표는 서버로 보내지 않는다 — 카드는 점포 번호로만 받는다.
+    expect(_calls, ['/pickup/stores', '/pickup/stores/cards?1,3']);
+    expect(await LocationStore.records(), hasLength(1));
+  });
+
+  testWidgets('위치를 읽지 못하고 주소도 없으면 「현재 위치를 확인할 수 없습니다」', (tester) async {
+    await _allowed();
+    _device.position = null;
+    await _start(tester);
+    expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
+    expect(find.text('먼점'), findsOneWidget);
+  });
+
+  testWidgets('위치를 읽지 못하면 마지막에 정한 주소를 쓴다', (tester) async {
+    await _allowed();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('place.address', '먼 주소');
+    await p.setDouble('place.lat', _lat + 6 * 0.009);
+    await p.setDouble('place.lng', _lng);
+    _device.service = false;
+    await _start(tester);
+    expect(find.text('먼 주소'), findsOneWidget);
+    expect(find.text('먼점'), findsOneWidget);
+    expect(find.text('가까운점'), findsNothing);
+  });
+
+  testWidgets('빈 목록: 5km 안에 없으면 「주변 매장이 없습니다」, 영업중만 없으면 다른 문구', (tester) async {
+    await _allowed();
+    _stores = [_store(2, '먼점', km: 6)];
+    await _start(tester);
+    expect(find.text('주변 매장이 없습니다'), findsOneWidget);
+
+    _stores = [_store(1, '닫힌점', km: 1, open: false)];
+    await tester.tap(find.text('초기화'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('영업중'));
+    await tester.pumpAndSettle();
+    expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('정렬 바텀시트로 주문많은 순 · [초기화]로 기본값', (tester) async {
+    await _allowed();
+    await _start(tester);
+    await tester.tap(find.text('가까운순'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('주문많은 순'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('중간점')).dy,
+      lessThan(tester.getTopLeft(find.text('가까운점')).dy),
+    );
+    await tester.tap(find.text('초기화'));
+    await tester.pumpAndSettle();
+    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+  });
+
+  testWidgets('[현재 위치 사용]: 약관 동의 → 권한 사전 안내 → OS 팝업 → 현재 위치', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    expect(find.text('선택한 위치에서 가까운 매장을 보여 줍니다.'), findsOneWidget);
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    await tester.tap(find.text('동의'));
+    await tester.pumpAndSettle();
+    expect(find.text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.'), findsOneWidget);
+    _device.position = (lat: _lat, lng: _lng);
+    await tester.tap(find.text('계속'));
+    await tester.pumpAndSettle();
+    expect(_device.requests, 1);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(await LocationStore.agreed(), isTrue);
+    expect(find.text('먼점'), findsNothing);
+  });
+
+  testWidgets('약관에 동의하지 않으면 권한을 묻지 않는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('닫기').last);
+    await tester.pumpAndSettle();
+    expect(_device.requests, 0);
+    expect(await LocationStore.agreed(), isFalse);
+  });
+
+  testWidgets('다시 묻지 못하는 거부면 설정 앱으로 안내한다', (tester) async {
+    await _allowed();
+    _device
+      ..current = LocationPermission.deniedForever
+      ..position = null;
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.'), findsOneWidget);
+    await tester.tap(find.text('설정 열기'));
+    await tester.pumpAndSettle();
+    expect(_device.settingsOpened, 1);
+    expect(_device.requests, 0);
+  });
+
+  testWidgets('동의를 철회하면 확인자료를 파기하고 현재 위치를 쓰지 않는다', (tester) async {
+    await _allowed();
+    await _start(tester);
+    await tester.tap(find.text('현재위치 사용 중'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('위치기반서비스 동의 철회'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('철회'));
+    await tester.pumpAndSettle();
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    expect(await LocationStore.records(), isEmpty);
+    expect(await LocationStore.agreed(), isFalse);
+  });
+
+  testWidgets('위치 없이 가까운순을 선택하면 위치 설정 바텀시트를 연다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('주문많은 순'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('가까운순'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치 설정'), findsOneWidget);
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    // 정하지 않고 닫으면 정렬은 그대로다.
+    expect(find.text('주문많은 순'), findsOneWidget);
+  });
+
+  testWidgets('주소검색: 2글자부터 입력을 멈춘 뒤 부르고, 선택한 주소가 기준 위치가 된다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('주소 검색'));
+    await tester.pumpAndSettle();
+    expect(find.text('주소검색'), findsOneWidget);
+    expect(find.byTooltip('뒤로'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '세');
+    await tester.pump(AddressSearchScreen.debounce * 2);
+    await tester.enterText(find.byType(TextField), '세종');
+    await tester.pump(AddressSearchScreen.debounce ~/ 2);
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(_calls.where((c) => c.contains('search')), [
+      '/pickup/addresses/search {"keyword":"세종대로","page":1}',
+    ]);
+    await tester.tap(find.text('서울특별시청'));
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시 중구 세종대로 110 (태평로1가)'), findsOneWidget);
+    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('먼점'), findsNothing);
+    expect(
+      (await LocationStore.savedAddress())?.address,
+      '서울특별시 중구 세종대로 110 (태평로1가)',
+    );
+  });
+
+  testWidgets('20곳씩 보이고 목록 끝에서 다음 20곳을 받는다', (tester) async {
+    _stores = [
+      for (var i = 1; i <= 25; i++) _store(i, '점포$i', orders: 100 - i),
+    ];
+    await _start(tester);
+    expect(
+      _calls.last,
+      '/pickup/stores/cards?${[for (var i = 1; i <= 20; i++) i].join(',')}',
+    );
+    await tester.scrollUntilVisible(find.text('점포25'), 300);
+    expect(_calls.last, '/pickup/stores/cards?21,22,23,24,25');
+  });
+
+  testWidgets('카드를 받지 못하면 [다시 시도]', (tester) async {
+    _cardsFail = true;
+    await _start(tester);
+    expect(find.text('다시 시도'), findsOneWidget);
+    expect(find.text('먼점'), findsNothing);
+    _cardsFail = false;
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+    expect(find.text('먼점'), findsOneWidget);
+  });
+
+  testWidgets('일시 중지: 동의는 그대로, 위치를 읽지 않고 앱을 다시 열어도 이어진다', (tester) async {
+    await _allowed();
+    await _start(tester);
+    await tester.tap(find.text('현재위치 사용 중'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('일시 중지'));
+    await tester.pumpAndSettle();
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    expect(await LocationStore.agreed(), isTrue);
+    // 앞서 남긴 확인자료는 지우지 않고, 새로 남기지 않는다.
+    expect(await LocationStore.records(), hasLength(1));
+
+    // 앱으로 돌아와도 읽지 않는다.
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    expect(await LocationStore.paused(), isTrue);
+
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다시 켜기'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsNothing);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(await LocationStore.records(), hasLength(2));
+  });
+
+  testWidgets('대략적인 위치면 안내 한 줄, 정확한 위치로 바꾸고 돌아오면 사라진다', (tester) async {
+    const notice = '정확한 위치를 사용하지 않아 거리가 실제와 다를 수 있습니다.';
+    await _allowed();
+    _device.approx = true;
+    await _start(tester);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text(notice), findsOneWidget);
+
+    _device.approx = false;
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text(notice), findsNothing);
+  });
+
+  testWidgets('주소를 쓰는 동안에는 대략적인 위치 안내를 보이지 않는다', (tester) async {
+    await _allowed();
+    _device.approx = true;
+    await _start(tester);
+    await tester.tap(find.text('현재위치 사용 중'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('주소 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('서울특별시청'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('정확한 위치를 사용하지 않아'), findsNothing);
+  });
+
+  testWidgets('OS 권한 창이 닫혀 앱으로 돌아와도 위치를 한 번만 읽는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('동의'));
+    await tester.pumpAndSettle();
+    _device.position = (lat: _lat, lng: _lng);
+    // 권한을 허용한 뒤 OS 창이 닫히며 앱이 다시 앞으로 온다.
+    _device.current = LocationPermission.whileInUse;
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tap(find.text('계속'));
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(_device.reads, 1);
+    expect(await LocationStore.records(), hasLength(1));
+  });
+}
