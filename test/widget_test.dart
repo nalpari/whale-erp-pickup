@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screen_frame.dart';
@@ -52,7 +53,7 @@ void main() {
     expect(find.byTooltip('뒤로'), findsOneWidget);
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
-    expect(find.text('홈 준비 중'), findsOneWidget);
+    expect(find.byType(HomeTab), findsOneWidget);
 
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();

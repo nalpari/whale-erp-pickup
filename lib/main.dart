@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'home/address_search_screen.dart';
 import 'home_shell.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screens.dart';
@@ -42,6 +43,7 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.storeMain => StoreMainScreen(args! as StoreArgs),
     AppScreen.storeInfo => StoreInfoScreen(args! as StoreArgs),
     AppScreen.menuDetail => MenuDetailScreen(args! as StoreArgs),
+    AppScreen.addressSearch => const AddressSearchScreen(),
   };
 
   @override
