@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
 
 import '../../home/location.dart';
+import '../../home/location_consent.dart';
 import '../../navigation/app_nav.dart';
 import '../../navigation/screen_frame.dart';
 import '../../navigation/screens.dart';
@@ -99,6 +102,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final api = MemberScope.read(context).api;
     final values = await loadOrLeave(this, api.consents);
     if (values == null || !mounted) return;
+    // 다른 기기에서 바꿨으면 홈도 맞춘다.
+    if (values[Consent.location] != locationConsent.value) {
+      unawaited(locationConsent.check());
+    }
     setState(() => _values = values);
     try {
       final terms = await api.terms(TermsType.marketing);
@@ -130,24 +137,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 위치기반서비스는 약관을 보이고 동의를 받은 뒤 켠다(MBR-46). 마케팅은 화면을 열 때의 약관으로 동의하고, 그사이
   /// 바뀌었으면 새 약관을 보이고 다시 받는다(MBR-47). 동의하지 않으면 null 이다.
   Future<DateTime?> _save(Consent consent, bool agreed) async {
-    final api = MemberScope.read(context).api;
-    final isLocation = consent == Consent.location;
-    if (!agreed) {
-      // 홈은 이 기기의 동의로 현재 위치를 읽으므로 함께 철회한다(MBR-46). 서버의 답을 받지 못해도 위치를 읽지 않게 먼저 한다.
-      if (isLocation && await LocationStore.agreed()) {
-        await LocationStore.withdraw();
-      }
-      return api.saveConsent(consent, false);
+    if (consent == Consent.location) {
+      return agreed
+          ? await askLocationConsent(context)
+          : await locationConsent.withdraw();
     }
-    var terms = isLocation ? null : _marketing;
+    final api = MemberScope.read(context).api;
+    if (!agreed) return api.saveConsent(consent, false);
+    var terms = _marketing;
     while (true) {
       if (terms == null) {
         if (!mounted) return null;
-        terms = await showTermsSheet(
-          context,
-          isLocation ? TermsType.location : TermsType.marketing,
-          agree: true,
-        );
+        terms = await showTermsSheet(context, TermsType.marketing, agree: true);
         if (terms == null) return null;
       }
       try {
@@ -156,12 +157,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           true,
           termsVersion: terms.version,
         );
-        if (!isLocation) _marketing = terms;
+        _marketing = terms;
         return at;
       } on MemberError catch (e) {
         if (e != MemberError.termsChanged || !mounted) rethrow;
-        terms = null;
-        if (!isLocation) _marketing = null;
+        terms = _marketing = null;
         await appNav.alert(e.message);
       }
     }

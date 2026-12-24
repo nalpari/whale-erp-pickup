@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-24
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 위치 동의를 회원은 회원 정보 기준으로 맞춘 `lib/home/location_consent.dart` 추가.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면 브랜치에 홈 · 점포 화면을 합쳤다. 위치 권한은 `lib/home/location.dart` 하나로 확인한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — iOS 에서 앱을 다시 설치하면 첫 실행에서 앞 로그인을 삭제한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면을 서버(`HttpMemberApi`)에 연결하고 `http` 를 추가했다. 약관 본문은 서버에서 받는다.

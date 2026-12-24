@@ -9,7 +9,9 @@ import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/home/address_search_screen.dart';
 import 'package:pickup/home/location.dart';
+import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/navigation/screens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
@@ -114,7 +116,9 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
       return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
     }),
   );
-  await tester.pumpWidget(memberApp());
+  await tester.pumpWidget(guestApp());
+  await tester.pump();
+  appNav.goTab(AppScreen.home);
   settle ? await tester.pumpAndSettle() : await tester.pump();
 }
 
@@ -124,7 +128,7 @@ FakeLocation get _device => deviceLocation as FakeLocation;
 Future<void> _allowed() async {
   SharedPreferences.setMockInitialValues({
     'location.agreed': true,
-    'location.version': LocationStore.termsVersion,
+    'location.version': DemoMemberApi.termsVersion,
   });
   deviceLocation = FakeLocation(
     current: LocationPermission.whileInUse,
@@ -233,6 +237,8 @@ void main() {
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
     expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    await tester.ensureVisible(find.text('동의'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
     expect(find.text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.'), findsOneWidget);
@@ -241,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_device.requests, 1);
     expect(find.text('현재위치 사용 중'), findsOneWidget);
-    expect(await LocationStore.agreed(), isTrue);
+    expect(await LocationStore.agreedVersion(), isNotNull);
     expect(find.text('먼점'), findsNothing);
   });
 
@@ -254,7 +260,7 @@ void main() {
     await tester.tap(find.byTooltip('닫기').last);
     await tester.pumpAndSettle();
     expect(_device.requests, 0);
-    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
   });
 
   testWidgets('다시 묻지 못하는 거부면 설정 앱으로 안내한다', (tester) async {
@@ -285,7 +291,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
     expect(await LocationStore.records(), isEmpty);
-    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
   });
 
   testWidgets('위치 없이 가까운순을 선택하면 위치 설정 바텀시트를 연다', (tester) async {
@@ -363,7 +369,7 @@ void main() {
     await tester.tap(find.text('일시 중지'));
     await tester.pumpAndSettle();
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
-    expect(await LocationStore.agreed(), isTrue);
+    expect(await LocationStore.agreedVersion(), isNotNull);
     // 앞서 남긴 확인자료는 지우지 않고, 새로 남기지 않는다.
     expect(await LocationStore.records(), hasLength(1));
 
@@ -422,6 +428,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('동의'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
     _device.position = (lat: _lat, lng: _lng);
@@ -442,7 +450,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'place.address': '서울 중구 무교로 16',
       'place.lat': _lat,
       'place.lng': _lng,
@@ -515,7 +523,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'location.paused': true,
     });
     await _start(tester);
@@ -568,7 +576,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'location.paused': true,
     });
     await _start(tester);

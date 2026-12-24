@@ -99,9 +99,6 @@ bool granted(LocationPermission p) =>
 
 /// 기기에 저장하는 위치 관련 값: 비회원의 위치기반서비스 동의 · 확인자료 · 마지막에 정한 주소.
 abstract final class LocationStore {
-  /// 위치기반서비스 이용약관 버전. 본문이 확정되면 바꾸고, 바뀌면 다시 동의를 받는다.
-  static const termsVersion = 'draft';
-
   static const _agreed = 'location.agreed';
   static const _version = 'location.version';
   static const _agreedAt = 'location.agreedAt';
@@ -109,6 +106,13 @@ abstract final class LocationStore {
   static const _paused = 'location.paused';
   static const _records = 'location.records';
   static const _history = 'location.history';
+  static const _offered = 'location.offered';
+  static const _memberRecords = 'location.memberRecords';
+
+  /// 확인자료는 비회원 · 회원마다 따로 저장한다. 이메일은 저장하지 않고 짧은 값(FNV-1a)으로 바꾼다.
+  static String _recordsOf(String? member) => member == null
+      ? _records
+      : '$_memberRecords.${member.codeUnits.fold(0x811c9dc5, (h, c) => ((h ^ c) * 0x01000193) & 0xffffffff)}';
   static const _address = 'place.address';
   static const _lat = 'place.lat';
   static const _lng = 'place.lng';
@@ -116,19 +120,29 @@ abstract final class LocationStore {
   static Future<SharedPreferences> get _prefs =>
       SharedPreferences.getInstance();
 
-  static Future<bool> agreed() async {
+  /// 비회원이 동의한 약관 버전. 동의하지 않았거나 철회했으면 null 이다.
+  static Future<String?> agreedVersion() async {
     final p = await _prefs;
-    return (p.getBool(_agreed) ?? false) &&
-        p.getString(_version) == termsVersion;
+    return (p.getBool(_agreed) ?? false) ? p.getString(_version) : null;
   }
 
-  static Future<void> agree() async {
+  static Future<DateTime> agree(String version) async {
     final p = await _prefs;
+    final at = DateTime.now();
     await p.setBool(_agreed, true);
-    await p.setString(_version, termsVersion);
-    await p.setString(_agreedAt, DateTime.now().toIso8601String());
+    await p.setString(_version, version);
+    await p.setString(_agreedAt, at.toIso8601String());
+    await p.remove(_offered);
     await _log(p, '동의');
+    return at;
   }
+
+  /// 이 기기의 동의를 계정에도 적용할지 물었는지. 비회원이 다시 동의하면 다시 묻는다.
+  static Future<bool> offered() async =>
+      (await _prefs).getBool(_offered) ?? false;
+
+  static Future<void> setOffered() async =>
+      (await _prefs).setBool(_offered, true);
 
   /// 동의 · 철회 내력. 다시 동의해도 앞의 기록을 덮지 않는다.
   static Future<void> _log(SharedPreferences p, String action) =>
@@ -137,7 +151,7 @@ abstract final class LocationStore {
         jsonEncode({
           'at': DateTime.now().toIso8601String(),
           'action': action,
-          'version': termsVersion,
+          'version': p.getString(_version),
         }),
       ]);
 
@@ -151,18 +165,23 @@ abstract final class LocationStore {
   static Future<void> setPaused(bool value) async =>
       (await _prefs).setBool(_paused, value);
 
-  /// 이 기기의 동의를 철회할 때마다 올린다. 홈이 읽어 둔 현재 위치를 버린다.
-  static final withdrawals = ValueNotifier<int>(0);
-
   /// 동의 기록(철회 시각)은 지우지 않고 확인자료만 파기한다(MBR-46).
-  static Future<void> withdraw() async {
+  static Future<DateTime> withdraw() async {
     final p = await _prefs;
+    final at = DateTime.now();
     await p.setBool(_agreed, false);
-    await p.setString(_withdrawnAt, DateTime.now().toIso8601String());
+    await p.setString(_withdrawnAt, at.toIso8601String());
     await p.remove(_records);
     await p.remove(_paused);
     await _log(p, '철회');
-    withdrawals.value++;
+    return at;
+  }
+
+  /// 회원이 동의를 철회했다. 회원으로 쓴 확인자료를 파기하고 일시 중지를 푼다.
+  static Future<void> clearRecords(String member) async {
+    final p = await _prefs;
+    await p.remove(_recordsOf(member));
+    await p.remove(_paused);
   }
 
   /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기하고(MBR-37) 마지막 주소도 지운다(F-WTHDRW).
@@ -176,21 +195,23 @@ abstract final class LocationStore {
       _paused,
       _records,
       _history,
+      _offered,
       _address,
       _lat,
       _lng,
+      ...p.getKeys().where((k) => k.startsWith(_memberRecords)),
     ]) {
       await p.remove(key);
     }
-    withdrawals.value++;
   }
 
   /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.
   /// ponytail: 개수 · 보관 기간 제한 없음, 정해지면 넣는다.
-  static Future<void> record() async {
+  static Future<void> record({String? member}) async {
     final p = await _prefs;
-    await p.setStringList(_records, [
-      ...?p.getStringList(_records),
+    final key = _recordsOf(member);
+    await p.setStringList(key, [
+      ...?p.getStringList(key),
       jsonEncode({
         'at': DateTime.now().toIso8601String(),
         'method': '기기 위치',
@@ -199,8 +220,8 @@ abstract final class LocationStore {
     ]);
   }
 
-  static Future<List<String>> records() async =>
-      (await _prefs).getStringList(_records) ?? const [];
+  static Future<List<String>> records({String? member}) async =>
+      (await _prefs).getStringList(_recordsOf(member)) ?? const [];
 
   /// 저장값이 깨졌으면 없는 것으로 본다.
   static Future<Place?> savedAddress() async {

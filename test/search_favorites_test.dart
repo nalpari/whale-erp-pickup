@@ -161,16 +161,14 @@ Future<void> _start(WidgetTester tester, {bool member = true}) async {
     customerId: member ? 7 : null,
     client: MockClient(_serve),
   );
-  await tester.pumpWidget(member ? memberApp() : guestApp());
+  await tester.pumpWidget(member ? memberApp(location: _agreed) : guestApp());
   await tester.pumpAndSettle();
 }
 
 /// 동의했고 권한이 있고 시청 앞에 있다.
+var _agreed = false;
 void _allowed() {
-  SharedPreferences.setMockInitialValues({
-    'location.agreed': true,
-    'location.version': LocationStore.termsVersion,
-  });
+  _agreed = true;
   deviceLocation = FakeLocation(
     current: LocationPermission.whileInUse,
     position: (lat: _lat, lng: _lng),
@@ -201,6 +199,7 @@ Finder get _starOff => find.byIcon(Icons.star_border);
 
 void main() {
   setUp(() {
+    _agreed = false;
     _hold = null;
     _holdList = null;
     _favStatus = 204;

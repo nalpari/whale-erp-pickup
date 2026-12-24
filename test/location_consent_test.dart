@@ -1,0 +1,170 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:pickup/home/home_location.dart';
+import 'package:pickup/home/location.dart';
+import 'package:pickup/home/location_consent.dart';
+import 'package:pickup/member/demo_member_api.dart';
+import 'package:pickup/member/member_api.dart';
+import 'package:pickup/member/member_scope.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_location.dart';
+
+const _a = Member(email: 'a@whale.test', name: '김지영', phone: '01012345678');
+const _b = Member(email: 'b@whale.test', name: '이민수', phone: '01087654321');
+
+/// 서버에 저장된 동의를 직접 바꾸고, 약관 조회와 저장을 붙잡는다.
+class _Api extends DemoMemberApi {
+  bool agreed = true;
+  Completer<void>? holdTerms;
+  Completer<void>? holdSave;
+
+  @override
+  Future<({bool agreed, DateTime? changedAt, String? version})>
+  locationConsent() async => (
+    agreed: agreed,
+    changedAt: DateTime(2026),
+    version: agreed ? DemoMemberApi.termsVersion : null,
+  );
+
+  @override
+  Future<Terms> terms(TermsType type) async {
+    await holdTerms?.future;
+    return super.terms(type);
+  }
+
+  @override
+  Future<DateTime> saveConsent(
+    Consent consent,
+    bool agreed, {
+    String? termsVersion,
+  }) async {
+    await holdSave?.future;
+    this.agreed = agreed;
+    return DateTime.now();
+  }
+}
+
+/// 서울 중구에 주소를 정한 적이 있고, 비회원으로 위치에 동의한 기기.
+const _device = {
+  'location.agreed': true,
+  'location.version': DemoMemberApi.termsVersion,
+  'place.address': '서울 중구 무교로 16',
+  'place.lat': 37.56,
+  'place.lng': 126.97,
+};
+
+void main() {
+  late _Api api;
+  late MemberSession session;
+  late FakeLocation device;
+
+  Future<void> start({Member? member}) async {
+    SharedPreferences.setMockInitialValues(_device);
+    deviceLocation = device = FakeLocation(
+      current: LocationPermission.whileInUse,
+      position: (lat: 37.5665, lng: 126.978),
+    );
+    api = _Api();
+    session = MemberSession(api, member);
+    locationConsent = LocationConsent(session)
+      ..addListener(homeLocation.onConsent);
+    await homeLocation.relocate();
+    expect(homeLocation.place!.isCurrent, isTrue);
+  }
+
+  test('저장된 주소가 있어도 동의한 회원이 로그인 · 로그아웃하면 현재 위치를 다시 쓴다', () async {
+    await start();
+    session.value = _a;
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isTrue);
+    expect(locationConsent.value, isTrue);
+    session.value = null;
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isTrue);
+  });
+
+  test('고객이 고른 주소는 로그인해도 바꾸지 않고 동의만 확인한다', () async {
+    await start();
+    const chosen = Place.address('서울 종로구 세종로 1', 37.57, 126.97);
+    homeLocation.set((place: chosen, failed: false), chosen: true);
+    session.value = _a;
+    await pumpEventQueue();
+    expect(homeLocation.place, chosen);
+    expect(locationConsent.value, isTrue);
+  });
+
+  test('동의하지 않은 회원이 로그인하면 비회원의 현재 위치를 버린다', () async {
+    await start();
+    api.agreed = false;
+    session.value = _a;
+    await pumpEventQueue();
+    expect(homeLocation.place!.address, '서울 중구 무교로 16');
+  });
+
+  test('다른 기기에서 철회했으면 이 기기의 확인자료도 파기한다', () async {
+    await start(member: _a);
+    expect(await LocationStore.records(member: _a.email), hasLength(1));
+    api.agreed = false;
+    await locationConsent.check();
+    expect(locationConsent.value, isFalse);
+    expect(await LocationStore.records(member: _a.email), isEmpty);
+  });
+
+  test('철회하기 전에 보낸 확인이 늦게 와도 동의로 되돌리지 않는다', () async {
+    await start(member: _a);
+    api.holdSave = Completer<void>();
+    final withdrawal = locationConsent.withdraw();
+    api.holdTerms = Completer<void>();
+    final late = homeLocation.relocate();
+    await pumpEventQueue();
+    final reads = device.reads;
+    api.holdSave!.complete();
+    await withdrawal;
+    api.holdTerms!.complete();
+    await late;
+    await pumpEventQueue();
+    expect(locationConsent.value, isFalse);
+    expect(device.reads, reads);
+    expect(await LocationStore.records(member: _a.email), isEmpty);
+  });
+
+  test('동의를 저장하는 사이 로그아웃하면 비회원의 동의가 되지 않는다', () async {
+    await start(member: _a);
+    await LocationStore.withdraw();
+    api.holdSave = Completer<void>();
+    final agreement = locationConsent.agree(DemoMemberApi.termsVersion);
+    session.value = null;
+    await pumpEventQueue();
+    api.holdSave!.complete();
+    await agreement;
+    expect(locationConsent.value, isNot(isTrue));
+  });
+
+  test('탈퇴하는 사이 읽던 위치는 확인자료를 다시 쓰지 않는다', () async {
+    await start(member: _a);
+    device.hold = Completer<void>();
+    final reading = homeLocation.relocate();
+    await pumpEventQueue();
+    await locationConsent.purge();
+    device.hold!.complete();
+    await reading;
+    await pumpEventQueue();
+    final p = await SharedPreferences.getInstance();
+    expect(p.getKeys(), isEmpty);
+  });
+
+  test('확인자료는 회원마다 따로 저장하고 자기 것만 파기한다', () async {
+    await start(member: _a);
+    session.value = _b;
+    await pumpEventQueue();
+    expect(await LocationStore.records(member: _b.email), hasLength(1));
+    await locationConsent.withdraw();
+    expect(await LocationStore.records(member: _b.email), isEmpty);
+    expect(await LocationStore.records(member: _a.email), hasLength(1));
+    final p = await SharedPreferences.getInstance();
+    expect(p.getKeys().where((k) => k.contains('@')), isEmpty);
+  });
+}

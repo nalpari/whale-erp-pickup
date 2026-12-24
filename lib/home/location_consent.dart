@@ -1,0 +1,217 @@
+import 'package:flutter/widgets.dart';
+
+import '../member/member_api.dart';
+import '../member/member_scope.dart';
+import '../member/screens/terms_sheet.dart';
+import '../navigation/app_nav.dart';
+import 'location.dart';
+
+/// 위치기반서비스 동의. 회원이면 회원 정보, 비회원이면 기기에 저장한 동의를 쓴다(F-LOCSET).
+class LocationConsent extends ChangeNotifier {
+  LocationConsent(this.session) : _email = session.value?.email {
+    session.addListener(_onMember);
+  }
+
+  final MemberSession session;
+  String? _email;
+
+  /// 회원의 이메일. 비회원이면 null 이다.
+  String? get member => session.value?.email;
+  bool get isMember => member != null;
+
+  /// 지금 위치를 읽어도 되는지. 아직 확인하지 않았거나 확인하지 못했으면 null 이고, 읽지 않는다.
+  bool? get value => _value;
+  bool? _value;
+
+  /// 바뀔 때마다 올린다. 바뀌기 전에 보낸 확인의 답은 쓰지 않는다.
+  int _seq = 0;
+
+  /// 철회를 회원 정보에 저장하지 못했다. 서버에는 동의로 되어 있어도 앱을 쓰는 동안 위치를 읽지 않는다.
+  bool _stopped = false;
+
+  Future<bool?>? _checking;
+
+  void _set(bool? value) {
+    _seq++;
+    _checking = null;
+    _value = value;
+    notifyListeners();
+  }
+
+  /// 저장한 동의가 지금 약관 버전의 동의인지 다시 확인한다. 확인하지 못하면 null 이다. 겹쳐 부르면 앞의 것을 기다린다.
+  Future<bool?> check() {
+    if (_checking case final checking?) return checking;
+    late final Future<bool?> checking;
+    checking = _check().whenComplete(() {
+      if (identical(_checking, checking)) _checking = null;
+    });
+    return _checking = checking;
+  }
+
+  Future<bool?> _check() async {
+    final seq = _seq;
+    bool? next;
+    try {
+      next = await _fetch();
+    } on MemberError {
+      next = null;
+    }
+    if (seq != _seq) return _value;
+    if (_stopped && next == true) next = false;
+    // 다른 기기에서 철회했거나 약관이 바뀌었다.
+    if (_value == true && next == false) {
+      _set(false);
+    } else {
+      _value = next;
+    }
+    return _value;
+  }
+
+  Future<bool> _fetch() async {
+    final api = session.api;
+    final email = member;
+    final String? version;
+    if (email == null) {
+      version = await LocationStore.agreedVersion();
+    } else {
+      final saved = await api.locationConsent();
+      if (!saved.agreed) {
+        // 다른 기기에서 철회했으면 이 기기의 확인자료도 파기한다(MBR-46).
+        if (saved.changedAt != null &&
+            (await LocationStore.records(member: email)).isNotEmpty) {
+          await LocationStore.clearRecords(email);
+        }
+        return false;
+      }
+      version = saved.version;
+    }
+    // 약관이 바뀌었으면 다시 동의를 받는다(MBR-46).
+    return version != null &&
+        version == (await api.terms(TermsType.location)).version;
+  }
+
+  /// 화면에 보인 약관 [version] 에 동의한다. 저장한 시각을 준다.
+  Future<DateTime> agree(String version) async {
+    final seq = _seq;
+    final DateTime at;
+    if (isMember) {
+      at = await session.api.saveConsent(
+        Consent.location,
+        true,
+        termsVersion: version,
+      );
+    } else {
+      at = await LocationStore.agree(version);
+    }
+    // 그사이 로그아웃했으면 지금 고객의 동의가 아니다.
+    if (seq == _seq) {
+      _stopped = false;
+      _set(true);
+    }
+    return at;
+  }
+
+  /// 회원은 서버의 답을 기다리지 않고 먼저 위치 읽기를 멈춘다. 저장하지 못하면 [MemberError] 를 던진다.
+  Future<DateTime> withdraw() async {
+    final email = member;
+    if (email == null) {
+      final at = await LocationStore.withdraw();
+      _set(false);
+      return at;
+    }
+    _stopped = true;
+    _set(false);
+    final seq = _seq;
+    final at = await session.api.saveConsent(Consent.location, false);
+    await LocationStore.clearRecords(email);
+    if (seq == _seq) {
+      _stopped = false;
+      // 저장하기 전에 보낸 확인의 답을 버린다.
+      _set(false);
+    }
+    return at;
+  }
+
+  /// 회원 탈퇴. 읽는 중인 위치가 확인자료를 다시 쓰지 않게 먼저 멈춘다.
+  Future<void> purge() async {
+    _stopped = true;
+    _set(false);
+    await LocationStore.purge();
+  }
+
+  void _onMember() {
+    final email = session.value?.email;
+    if (email == _email) return;
+    final signedIn = _email == null;
+    _email = email;
+    _stopped = false;
+    _set(null);
+    if (signedIn) _offer();
+  }
+
+  /// 비회원 때 동의한 기기에서 처음 로그인하면 계정에도 적용할지 한 번 묻는다. 회원에게 동의나 철회 기록이 있거나
+  /// 그사이 약관이 바뀌었으면 묻지 않는다(F-LOCSET).
+  Future<void> _offer() async {
+    final seq = _seq;
+    try {
+      final version = await LocationStore.agreedVersion();
+      if (version == null || await LocationStore.offered()) return;
+      final saved = await session.api.locationConsent();
+      if (saved.agreed || saved.changedAt != null) return;
+      final now = await session.api.terms(TermsType.location);
+      if (now.version != version) return;
+      // 로그인 화면이 닫힌 뒤에 묻는다. 그사이 로그아웃했거나 동의를 바꿨으면 묻지 않는다.
+      await WidgetsBinding.instance.endOfFrame;
+      if (seq != _seq) return;
+      final apply = await appNav.confirm(
+        '이 기기에서 동의한 위치 서비스 이용을 내 계정에도 적용할까요?',
+        cancel: '적용 안 함',
+        ok: '적용',
+      );
+      if (seq != _seq) return;
+      if (apply) {
+        try {
+          await agree(version);
+        } on MemberError catch (e) {
+          if (e != MemberError.signedOut) await appNav.alert(e.message);
+          return;
+        }
+      }
+      await LocationStore.setOffered();
+    } on MemberError catch (e) {
+      // 묻기 전에 실패했으면 다음 로그인 때 묻는다. 접속이 끝난 것은 MemberSession 이 알린다.
+      debugPrint('위치 동의 이어받기: $e');
+    } catch (e, st) {
+      reportLocationError(e, st, 'LocationConsent.offer');
+    }
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_onMember);
+    super.dispose();
+  }
+}
+
+/// 앱을 시작할 때 만든다(main.dart).
+late LocationConsent locationConsent;
+
+/// 위치기반서비스 이용약관을 보이고 동의를 받아 저장한다. 그사이 약관이 바뀌었으면 새 약관으로 다시 받는다(MBR-47).
+/// 동의하지 않으면 null 이다.
+Future<DateTime?> askLocationConsent(BuildContext context) async {
+  while (true) {
+    if (!context.mounted) return null;
+    final terms = await showTermsSheet(
+      context,
+      TermsType.location,
+      agree: true,
+    );
+    if (terms == null) return null;
+    try {
+      return await locationConsent.agree(terms.version);
+    } on MemberError catch (e) {
+      if (e != MemberError.termsChanged || !context.mounted) rethrow;
+      await appNav.alert(e.message);
+    }
+  }
+}

@@ -137,6 +137,10 @@ abstract interface class MemberApi {
   Future<Terms> terms(TermsType type);
   Future<Map<Consent, bool>> consents();
 
+  /// [changedAt] 이 null 이면 동의도 철회도 한 적이 없다. [version] 은 동의한 약관 버전이다.
+  Future<({bool agreed, DateTime? changedAt, String? version})>
+  locationConsent();
+
   /// 저장한 시각을 준다(MBR-44). 동의할 때는 화면에 보인 약관 버전을 함께 보낸다(MBR-47).
   Future<DateTime> saveConsent(
     Consent consent,

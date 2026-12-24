@@ -62,7 +62,9 @@ class DemoMemberApi implements MemberApi {
   @override
   Future<Member> signUp(SignUpInput input) async {
     if (_accounts.containsKey(input.email)) throw MemberError.emailTaken;
-    if (input.termsVersions.values.any((v) => v != _version)) {
+    if (input.termsVersions.values.any(
+      (v) => v != DemoMemberApi.termsVersion,
+    )) {
       throw MemberError.termsChanged;
     }
     final account = _Account(
@@ -161,14 +163,21 @@ class DemoMemberApi implements MemberApi {
     _current = null;
   }
 
-  static const _version = 'demo-1';
+  static const termsVersion = 'demo-1';
 
   @override
-  Future<Terms> terms(TermsType type) async =>
-      Terms(type: type, version: _version, body: termsDraft[type]!);
+  Future<Terms> terms(TermsType type) async => Terms(
+    type: type,
+    version: DemoMemberApi.termsVersion,
+    body: termsDraft[type]!,
+  );
 
   @override
   Future<Map<Consent, bool>> consents() async => {..._current!.consents};
+
+  @override
+  Future<({bool agreed, DateTime? changedAt, String? version})>
+  locationConsent() async => _current!.location;
 
   @override
   Future<DateTime> saveConsent(
@@ -176,8 +185,16 @@ class DemoMemberApi implements MemberApi {
     bool agreed, {
     String? termsVersion,
   }) async {
+    final at = _now();
     _current!.consents[consent] = agreed;
-    return _now();
+    if (consent == Consent.location) {
+      _current!.location = (
+        agreed: agreed,
+        changedAt: at,
+        version: agreed ? termsVersion : null,
+      );
+    }
+    return at;
   }
 }
 
@@ -187,6 +204,11 @@ class _Account {
   final Member member;
   String password;
   final consents = {for (final c in Consent.values) c: false};
+  ({bool agreed, DateTime? changedAt, String? version}) location = (
+    agreed: false,
+    changedAt: null,
+    version: null,
+  );
 }
 
 class _Code {

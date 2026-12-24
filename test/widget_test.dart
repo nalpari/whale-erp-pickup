@@ -8,7 +8,6 @@ import 'package:geolocator/geolocator.dart' show LocationPermission;
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/home/location.dart';
-import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
@@ -119,6 +118,15 @@ class SlowApi extends DemoMemberApi {
 /// 실패하거나 답을 미루고, 부른 횟수를 센다.
 class FlakyApi extends DemoMemberApi {
   bool fail = false;
+  bool failLocation = false;
+
+  @override
+  Future<({bool agreed, DateTime? changedAt, String? version})>
+  locationConsent() {
+    if (failLocation) throw MemberError.network;
+    return super.locationConsent();
+  }
+
   Completer<void>? loading;
   Completer<void>? termsGate;
   TermsType? failTerms;
@@ -811,6 +819,7 @@ void main() {
       await tap(t, button('닫기'));
       expect((await api.consents())[Consent.location], isFalse);
       await tap(t, find.byType(Switch).last);
+      await t.ensureVisible(button('동의'));
       await tap(t, button('동의'));
       expect((await api.consents())[Consent.location], isTrue);
       await toastGone(t);
@@ -897,77 +906,195 @@ void main() {
     expect(title(t), '마이페이지');
   });
 
-  testWidgets('환경설정에서 위치 동의를 끄면 기기 동의도 철회하고 홈은 현재 위치를 버린다(MBR-46)', (t) async {
-    await start(t, member: true);
-    await api.saveConsent(Consent.location, true);
-    await LocationStore.agree();
-    location.position = (lat: 37.5665, lng: 126.978);
+  /// 회원 정보에 지금 약관으로 동의가 저장된 상태.
+  Future<void> agreeAsMember(DemoMemberApi api) => api.saveConsent(
+    Consent.location,
+    true,
+    termsVersion: DemoMemberApi.termsVersion,
+  );
+
+  Future<void> resume(WidgetTester t) async {
     t.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
-    expect(find.text('설정한 위치가 없습니다'), findsNothing);
+  }
+
+  testWidgets('회원은 환경설정의 동의로 홈이 현재 위치를 쓰고, 끄면 버린다(MBR-46)', (t) async {
+    await start(t, member: true);
+    location.position = (lat: 37.5665, lng: 126.978);
     appNav.push<void>(AppScreen.settings);
     await t.pumpAndSettle();
     await tap(t, find.byType(Switch).last);
-    expect(await LocationStore.agreed(), isFalse);
+    await t.ensureVisible(button('동의'));
+    await tap(t, button('동의'));
+    await toastGone(t);
+    await systemBack(t);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(
+      await LocationStore.records(member: DemoMemberApi.demoEmail),
+      isNotEmpty,
+    );
+    expect(await LocationStore.agreedVersion(), isNull);
+
+    appNav.push<void>(AppScreen.settings);
+    await t.pumpAndSettle();
+    await tap(t, find.byType(Switch).last);
     await toastGone(t);
     await systemBack(t);
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    expect(
+      await LocationStore.records(member: DemoMemberApi.demoEmail),
+      isEmpty,
+    );
+  });
+
+  testWidgets('회원이 홈에서 동의하면 회원 정보에 저장하고, 위치 시트에는 철회가 없다', (t) async {
+    await start(t, member: true);
+    location.position = (lat: 37.5665, lng: 126.978);
+    await tap(t, find.text('설정한 위치가 없습니다'));
+    await tap(t, button('현재 위치 사용'));
+    await t.ensureVisible(button('동의'));
+    await tap(t, button('동의'));
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect((await api.locationConsent()).agreed, isTrue);
+    expect(await LocationStore.agreedVersion(), isNull);
+    await tap(t, find.text('현재위치 사용 중'));
+    expect(find.text('일시 중지'), findsOneWidget);
+    expect(find.text('위치기반서비스 동의 철회'), findsNothing);
+  });
+
+  testWidgets('다른 기기에서 철회했거나 약관이 바뀌었으면 앱으로 돌아올 때 위치를 버린다', (t) async {
+    await start(t, member: true);
+    location.position = (lat: 37.5665, lng: 126.978);
+    for (final version in [null, '이전 버전']) {
+      await agreeAsMember(api);
+      await resume(t);
+      expect(find.text('현재위치 사용 중'), findsOneWidget);
+      await api.saveConsent(
+        Consent.location,
+        version != null,
+        termsVersion: version,
+      );
+      await resume(t);
+      expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    }
+    appNav.push<void>(AppScreen.settings);
+    await t.pumpAndSettle();
+    // 바뀐 약관에 동의하지 않고도 끌 수 있다.
+    await tap(t, find.byType(Switch).last);
+    expect((await api.locationConsent()).agreed, isFalse);
+    await toastGone(t);
+  });
+
+  testWidgets('동의를 확인하지 못하면 위치를 읽지 않고, 다시 확인되면 읽는다', (t) async {
+    final flaky = FlakyApi();
+    await start(t, member: true, use: flaky);
+    location.position = (lat: 37.5665, lng: 126.978);
+    await agreeAsMember(flaky);
+    flaky.failLocation = true;
+    await resume(t);
+    expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
+    expect(location.reads, 0);
+    flaky.failLocation = false;
+    await resume(t);
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+  });
+
+  group('비회원 때 한 위치 동의(F-LOCSET)', () {
+    const ask = '이 기기에서 동의한 위치 서비스 이용을 내 계정에도 적용할까요?';
+
+    Future<void> login(WidgetTester t) async {
+      appNav.push<void>(AppScreen.login);
+      await t.pumpAndSettle();
+      await type(t, '이메일', DemoMemberApi.demoEmail);
+      await type(t, '비밀번호', DemoMemberApi.demoPassword);
+      await tap(t, button('로그인'));
+    }
+
+    for (final apply in [true, false]) {
+      testWidgets('로그인하면 한 번 묻고 ${apply ? '적용하면 저장한다' : '적용하지 않으면 저장하지 않는다'}', (
+        t,
+      ) async {
+        await start(t);
+        await LocationStore.agree(DemoMemberApi.termsVersion);
+        await login(t);
+        expect(find.text(ask), findsOneWidget);
+        await tap(t, button(apply ? '적용' : '적용 안 함'));
+        expect((await api.locationConsent()).agreed, apply);
+        // 비회원의 동의는 기기에 유지한다.
+        expect(await LocationStore.agreedVersion(), DemoMemberApi.termsVersion);
+        session.value = null;
+        await t.pumpAndSettle();
+        await login(t);
+        expect(find.text(ask), findsNothing);
+      });
+    }
+
+    testWidgets('[적용]을 저장하지 못하면 알린다', (t) async {
+      final flaky = FlakyApi()..fail = true;
+      await start(t, use: flaky);
+      await LocationStore.agree(DemoMemberApi.termsVersion);
+      await login(t);
+      await tap(t, button('적용'));
+      expect(find.text(MemberError.network.message), findsOneWidget);
+      expect(await LocationStore.offered(), isFalse);
+    });
+
+    testWidgets('회원이 철회했거나 약관이 바뀌었거나 기기에 동의가 없으면 묻지 않는다', (t) async {
+      await start(t);
+      await login(t);
+      expect(find.text(ask), findsNothing);
+      session.value = null;
+      await LocationStore.agree('이전 버전');
+      await t.pumpAndSettle();
+      await login(t);
+      expect(find.text(ask), findsNothing);
+      await api.saveConsent(Consent.location, false);
+      session.value = null;
+      await LocationStore.agree(DemoMemberApi.termsVersion);
+      await t.pumpAndSettle();
+      await login(t);
+      expect(find.text(ask), findsNothing);
+      expect((await api.locationConsent()).agreed, isFalse);
+    });
   });
 
   testWidgets('탈퇴하면 기기의 위치 동의 기록과 확인자료도 파기한다(MBR-37)', (t) async {
     await start(t, member: true);
-    await LocationStore.agree();
+    await LocationStore.agree(DemoMemberApi.termsVersion);
     await LocationStore.record();
+    await LocationStore.record(member: DemoMemberApi.demoEmail);
     appNav.push<void>(AppScreen.withdraw);
     await t.pumpAndSettle();
     await tap(t, find.text('탈퇴 유의사항을 확인했습니다.'));
     await tap(t, button('회원탈퇴 및 데이터 삭제하기'));
     await tap(t, button('확인'));
     expect(session.value, isNull);
-    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
     expect(await LocationStore.records(), isEmpty);
+    expect(
+      await LocationStore.records(member: DemoMemberApi.demoEmail),
+      isEmpty,
+    );
     expect(await LocationStore.history(), isEmpty);
   });
 
-  testWidgets('위치 시트에서 동의를 철회하면 회원 정보의 동의도 꺼진다', (t) async {
+  testWidgets('서버가 답하지 않아도 환경설정에서 위치 동의를 끄면 앱은 위치를 쓰지 않는다', (t) async {
     final flaky = FlakyApi();
     await start(t, member: true, use: flaky);
-    await flaky.saveConsent(Consent.location, true);
-    for (final fail in [true, false]) {
-      flaky.fail = fail;
-      await LocationStore.agree();
-      unawaited(
-        appNav.sheet<Object>(
-          const LocationSheet(saved: null, agreed: true, paused: false),
-        ),
-      );
-      await t.pumpAndSettle();
-      await tap(t, find.text('위치기반서비스 동의 철회'));
-      await tap(t, button('철회'));
-      expect(await LocationStore.agreed(), isFalse);
-      expect(
-        find.textContaining('회원 정보에 저장하지 못했습니다.'),
-        fail ? findsOneWidget : findsNothing,
-      );
-      expect((await flaky.consents())[Consent.location], fail);
-      await toastGone(t);
-    }
-  });
-
-  testWidgets('서버가 답하지 않아도 환경설정에서 위치 동의를 끄면 기기는 위치를 쓰지 않는다', (t) async {
-    final flaky = FlakyApi();
-    await start(t, member: true, use: flaky);
-    await flaky.saveConsent(Consent.location, true);
-    await LocationStore.agree();
+    location.position = (lat: 37.5665, lng: 126.978);
+    await agreeAsMember(flaky);
+    await resume(t);
     appNav.push<void>(AppScreen.settings);
     await t.pumpAndSettle();
     flaky.fail = true;
     await tap(t, find.byType(Switch).last);
-    expect(await LocationStore.agreed(), isFalse);
     await tap(t, button('확인'));
     expect(t.widget<Switch>(find.byType(Switch).last).value, isTrue);
+    await systemBack(t);
+    await resume(t);
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
   });
 
   testWidgets('약관이 떠 있을 때 조회에 실패하면 [취소]로 약관과 화면을 차례로 나간다', (t) async {

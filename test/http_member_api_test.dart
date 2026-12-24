@@ -129,6 +129,34 @@ void main() {
     expect(signedOut, 0);
   });
 
+  test('위치 동의의 일시와 약관 버전을 읽고, 없으면 null 이다', () async {
+    await login();
+    server.replies['GET me/consents'] = (_) => FakeServer.json(200, {
+      'marketingPush': false,
+      'marketingSms': false,
+      'location': true,
+      'locationChangedAt': '2026-12-24T01:00:00.000Z',
+      'locationTermsVersion': 'v0.1',
+    });
+    expect(await api.locationConsent(), (
+      agreed: true,
+      changedAt: DateTime.utc(2026, 12, 24, 1),
+      version: 'v0.1',
+    ));
+    server.replies['GET me/consents'] = (_) => FakeServer.json(200, {
+      'marketingPush': false,
+      'marketingSms': false,
+      'location': false,
+      'locationChangedAt': null,
+      'locationTermsVersion': null,
+    });
+    expect(await api.locationConsent(), (
+      agreed: false,
+      changedAt: null,
+      version: null,
+    ));
+  });
+
   test('서버의 거절을 앱 오류로 바꾼다', () async {
     void reply(int status, Object body) =>
         server.replies['POST auth/login'] = (_) =>

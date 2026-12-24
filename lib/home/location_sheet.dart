@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../member/member_api.dart';
-import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/sheet_frame.dart';
 import 'location.dart';
+import 'location_consent.dart';
 
 /// 위치 버튼 문구(F-LOCSET 화면 표시).
 String placeLabel(Place? place, {required bool failed}) => switch (place) {
@@ -23,6 +23,10 @@ typedef Located = ({Place? place, bool failed});
 /// 앱을 열 때 · 앱으로 돌아올 때. 묻지 않고, 동의 · 권한이 있으면 현재 위치, 아니면 마지막 주소다.
 Future<Located> locate() async {
   final saved = await LocationStore.savedAddress();
+  // 동의를 확인하지 못했으면 위치를 읽지 않고, 앱으로 돌아올 때 다시 확인한다.
+  if (await locationConsent.check() == null) {
+    return (place: saved, failed: true);
+  }
   if (!await _allowed() || !granted(await deviceLocation.permission())) {
     return (place: saved, failed: false);
   }
@@ -39,7 +43,7 @@ Future<Located> locate() async {
 }
 
 Future<bool> _allowed() async =>
-    await LocationStore.agreed() && !await LocationStore.paused();
+    locationConsent.value == true && !await LocationStore.paused();
 
 /// 지금 현재 위치를 쓸 수 있는지(동의 · 일시 중지 · 권한 · 기기 위치 서비스).
 Future<bool> currentUsable() async =>
@@ -49,10 +53,11 @@ Future<bool> currentUsable() async =>
 
 /// [keep] 이 거짓이면(읽는 사이 철회 · 일시 중지 · 시트 닫힘) 좌표를 버리고 확인자료도 남기지 않는다.
 Future<Place?> _read(Future<bool> Function() keep) async {
+  if (!await keep()) return null;
   final r = await deviceLocation.read();
   if (r == null || !await keep()) return null;
   try {
-    await LocationStore.record();
+    await LocationStore.record(member: locationConsent.member);
   } catch (e, st) {
     reportLocationError(e, st, 'LocationStore.record');
   }
@@ -69,20 +74,32 @@ bool locationFlowBusy = false;
 
 /// [현재 위치 사용]: 동의 → 권한 사전 안내 → OS 팝업 → 읽기(F-LOCSET · F-FSTRUN).
 /// 고객이 그만두면 place 와 failed 가 모두 비어 있다. [alive] 는 시트가 아직 열려 있는지다.
-Future<Located> useCurrentLocation({required bool Function() alive}) async {
+Future<Located> useCurrentLocation(
+  BuildContext context, {
+  required bool Function() alive,
+}) async {
   locationFlowBusy = true;
   try {
-    return await _useCurrentLocation(alive);
+    return await _useCurrentLocation(context, alive);
   } finally {
     locationFlowBusy = false;
   }
 }
 
-Future<Located> _useCurrentLocation(bool Function() alive) async {
+Future<Located> _useCurrentLocation(
+  BuildContext context,
+  bool Function() alive,
+) async {
   const stop = (place: null, failed: false);
-  if (!await LocationStore.agreed()) {
-    if (await appNav.sheet<bool>(const _TermsSheet()) != true) return stop;
-    await LocationStore.agree();
+  final agreed = await locationConsent.check();
+  if (!alive()) return stop;
+  if (agreed == null) {
+    appNav.toast('현재 위치를 확인할 수 없습니다.');
+    return stop;
+  }
+  if (!agreed) {
+    if (!context.mounted) return stop;
+    if (await askLocationConsent(context) == null || !alive()) return stop;
   }
   var p = await deviceLocation.permission();
   if (p == LocationPermission.denied) {
@@ -108,7 +125,7 @@ Future<Located> _useCurrentLocation(bool Function() alive) async {
   }
   // 일시 중지 중에 [다시 켜기]로 읽는 것이라 일시 중지는 보지 않는다.
   final place = await _read(
-    () async => alive() && await LocationStore.agreed(),
+    () async => alive() && locationConsent.value == true,
   );
   if (!alive()) return stop;
   if (place == null) {
@@ -127,12 +144,12 @@ class LocationSheet extends StatefulWidget {
   const LocationSheet({
     super.key,
     required this.saved,
-    required this.agreed,
+    required this.canWithdraw,
     required this.paused,
   });
 
   final Place? saved;
-  final bool agreed;
+  final bool canWithdraw;
   final bool paused;
 
   @override
@@ -145,8 +162,11 @@ class _LocationSheetState extends State<LocationSheet> {
   Future<void> _current() async {
     setState(() => _busy = true);
     try {
-      final r = await useCurrentLocation(alive: _alive);
+      final r = await useCurrentLocation(context, alive: _alive);
       if (_alive() && (r.place != null || r.failed)) appNav.close(r);
+    } on MemberError catch (e) {
+      // 동의를 저장하지 못했다. 접속이 끝난 것은 MemberSession 이 알린다.
+      if (e != MemberError.signedOut) await appNav.alert(e.message);
     } catch (e, st) {
       reportLocationError(e, st, 'useCurrentLocation');
       appNav.toast('현재 위치를 확인할 수 없습니다.');
@@ -168,6 +188,7 @@ class _LocationSheetState extends State<LocationSheet> {
     }
   }
 
+  /// 비회원의 동의 철회. 회원은 환경설정에서 철회한다(F-LOCSET).
   Future<void> _withdraw() async {
     if (!await appNav.confirm(
       '위치기반서비스 이용 동의를 철회하면 현재 위치를 읽지 않습니다.',
@@ -175,20 +196,9 @@ class _LocationSheetState extends State<LocationSheet> {
     )) {
       return;
     }
-    if (!mounted) return;
-    final session = MemberScope.read(context);
     try {
-      await LocationStore.withdraw();
+      await locationConsent.withdraw();
       appNav.close(LocationAction.withdrawn);
-      // 회원은 서버에 저장한 동의도 함께 철회한다(F-LOCSET).
-      if (session.value != null) {
-        await session.api.saveConsent(Consent.location, false);
-      }
-    } on MemberError catch (e) {
-      // 접속이 끝난 것은 MemberSession 이 알린다.
-      if (e != MemberError.signedOut) {
-        appNav.toast('이 기기에서는 철회했지만 회원 정보에 저장하지 못했습니다.\n환경설정에서 다시 꺼 주세요.');
-      }
     } catch (e, st) {
       reportLocationError(e, st, 'withdraw');
       appNav.toast('동의를 철회하지 못했습니다.');
@@ -198,6 +208,10 @@ class _LocationSheetState extends State<LocationSheet> {
   @override
   Widget build(BuildContext context) {
     final saved = widget.saved;
+    // 이 시트에서 동의했을 수도 있다.
+    final agreed = locationConsent.value == true;
+    final canWithdraw =
+        widget.canWithdraw || agreed && !locationConsent.isMember;
     return AbsorbPointer(
       absorbing: _busy,
       child: SheetFrame(
@@ -236,19 +250,20 @@ class _LocationSheetState extends State<LocationSheet> {
                   onTap: () => appNav.close(saved),
                 ),
               ],
-              if (widget.agreed)
+              if (agreed || canWithdraw)
                 Row(
                   children: [
                     // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
-                    TextButton(
-                      onPressed: widget.paused ? _current : _pause,
-                      child: Text(widget.paused ? '다시 켜기' : '일시 중지'),
-                    ),
-                    // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 둔다.
-                    TextButton(
-                      onPressed: _withdraw,
-                      child: const Text('위치기반서비스 동의 철회'),
-                    ),
+                    if (agreed)
+                      TextButton(
+                        onPressed: widget.paused ? _current : _pause,
+                        child: Text(widget.paused ? '다시 켜기' : '일시 중지'),
+                      ),
+                    if (canWithdraw)
+                      TextButton(
+                        onPressed: _withdraw,
+                        child: const Text('위치기반서비스 동의 철회'),
+                      ),
                   ],
                 ),
             ],
@@ -257,33 +272,6 @@ class _LocationSheetState extends State<LocationSheet> {
       ),
     );
   }
-}
-
-class _TermsSheet extends StatelessWidget {
-  const _TermsSheet();
-
-  @override
-  Widget build(BuildContext context) => SheetFrame(
-    title: '위치기반서비스 이용약관',
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 0, AppSpace.side, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ponytail: 임시 본문, 출시 전에 바꾼다. 본문을 바꾸면 LocationStore.termsVersion 도 바꾼다.
-          const Text('약관 본문은 준비 중입니다.', style: AppText.body),
-          const SizedBox(height: 8),
-          const Text(
-            '동의하지 않아도 주소 검색으로 매장을 찾습니다. 동의는 위치 설정에서 언제든 철회합니다.',
-            style: AppText.small,
-          ),
-          const SizedBox(height: 20),
-          AppButton('동의', onTap: () => appNav.close(true)),
-        ],
-      ),
-    ),
-  );
 }
 
 class _PermissionGuide extends StatelessWidget {

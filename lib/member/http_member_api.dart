@@ -262,6 +262,19 @@ class HttpMemberApi implements MemberApi {
   }
 
   @override
+  Future<({bool agreed, DateTime? changedAt, String? version})>
+  locationConsent() async {
+    final json = await _signedIn('GET', 'me/consents');
+    return (
+      agreed: _field<bool>(json, Consent.location.name),
+      changedAt: DateTime.tryParse(
+        _field<String?>(json, 'locationChangedAt') ?? '',
+      ),
+      version: _field<String?>(json, 'locationTermsVersion'),
+    );
+  }
+
+  @override
   Future<DateTime> saveConsent(
     Consent consent,
     bool agreed, {

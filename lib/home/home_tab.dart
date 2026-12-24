@@ -12,6 +12,7 @@ import 'home_location.dart';
 import 'home_models.dart';
 import 'list_parts.dart';
 import 'location.dart';
+import 'location_consent.dart';
 import 'location_sheet.dart';
 
 /// 홈 탭 내용: 위치 버튼 · 정렬 · [영업중] · [초기화] · 주변 점포 목록(F-STRLST).
@@ -38,7 +39,8 @@ class _HomeTabState extends State<HomeTab> {
   bool _cardsFailed = false;
   late final AppLifecycleListener _life;
 
-  late final _onWithdrawn = homeLocation.onWithdrawn;
+  final _consent = locationConsent;
+  late final _onConsent = homeLocation.onConsent;
 
   Located? get _loc => homeLocation.value;
   Place? get _place => homeLocation.place;
@@ -48,7 +50,7 @@ class _HomeTabState extends State<HomeTab> {
     super.initState();
     _life = AppLifecycleListener(onResume: _onResume);
     homeLocation.addListener(_onLocation);
-    LocationStore.withdrawals.addListener(_onWithdrawn);
+    _consent.addListener(_onConsent);
     homeLocation.relocate();
     _load();
   }
@@ -57,7 +59,7 @@ class _HomeTabState extends State<HomeTab> {
   void dispose() {
     _life.dispose();
     homeLocation.removeListener(_onLocation);
-    LocationStore.withdrawals.removeListener(_onWithdrawn);
+    _consent.removeListener(_onConsent);
     super.dispose();
   }
 

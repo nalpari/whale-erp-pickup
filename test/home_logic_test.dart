@@ -117,29 +117,19 @@ void main() {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     test('동의하면 지금 약관 버전으로 남기고, 철회하면 확인자료만 파기한다', () async {
-      expect(await LocationStore.agreed(), isFalse);
-      await LocationStore.agree();
-      expect(await LocationStore.agreed(), isTrue);
+      expect(await LocationStore.agreedVersion(), isNull);
+      await LocationStore.agree('v1');
+      expect(await LocationStore.agreedVersion(), 'v1');
       await LocationStore.record();
       final r = jsonDecode((await LocationStore.records()).single) as Map;
       expect(r.keys, unorderedEquals(['at', 'method', 'purpose']));
 
       await LocationStore.withdraw();
-      expect(await LocationStore.agreed(), isFalse);
+      expect(await LocationStore.agreedVersion(), isNull);
       expect(await LocationStore.records(), isEmpty);
       final p = await SharedPreferences.getInstance();
       expect(p.getString('location.agreedAt'), isNotNull);
       expect(p.getString('location.withdrawnAt'), isNotNull);
-    });
-
-    test('약관 버전이 바뀌면 동의하지 않은 것으로 보고 다시 묻는다', () async {
-      SharedPreferences.setMockInitialValues({
-        'location.agreed': true,
-        'location.version': '이전 버전',
-      });
-      expect(await LocationStore.agreed(), isFalse);
-      await LocationStore.agree();
-      expect(await LocationStore.agreed(), isTrue);
     });
 
     test('주소는 마지막 하나만 저장한다', () async {
