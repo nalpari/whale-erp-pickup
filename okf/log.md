@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-24
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면 이동 · 뒤로가기 공통 코드(`lib/navigation/`), 아래 탭, 서버 호출부(`lib/api/`), 테마를 Layout · Stack 에 반영했다.
+
 ## 2026-12-22
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Next.js 모바일 웹을 Flutter 네이티브 앱으로 바꿨다. sources 를 package.json · src/app 에서 pubspec.yaml · lib 로 바꾸고 Stack · Layout 을 고쳤다.
 
