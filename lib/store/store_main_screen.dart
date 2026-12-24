@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 
 import '../api/api_client.dart';
 import '../favorites/favorite_state.dart';
+import '../member/member_api.dart';
+import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/screen_frame.dart';
 import '../navigation/screens.dart';
@@ -74,6 +76,18 @@ class _StoreMainScreenState extends State<StoreMainScreen>
     _load();
   }
 
+  Member? _member;
+
+  /// 로그인하고 돌아오면 그 회원의 찜 여부를 다시 읽는다.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final member = MemberScope.of(context).value;
+    if (member?.email == _member?.email) return;
+    _member = member;
+    if (_data != null) _load();
+  }
+
   @override
   void dispose() {
     _life.dispose();
@@ -100,7 +114,7 @@ class _StoreMainScreenState extends State<StoreMainScreen>
         (
           id: _storeId,
           count: head.favoriteCount,
-          fav: isMember ? head.isFavorite : null,
+          fav: _member != null ? head.isFavorite : null,
         ),
       ], since: v);
       if (!mounted) return;
@@ -438,10 +452,11 @@ class _Head extends StatelessWidget {
           // 찜 여부 · 수는 즐겨찾기 목록 · 홈과 같은 값을 보인다(FAV-07).
           ListenableBuilder(
             listenable: favorites,
-            builder: (_, _) {
+            builder: (context, _) {
               final id = args.storeId;
               final count = favorites.count(id, head.favoriteCount);
               // 비회원에게는 늘 ☆(S-FVTOGL).
+              final isMember = MemberScope.of(context).value != null;
               final on = isMember && (favorites.isFav(id) ?? head.isFavorite);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

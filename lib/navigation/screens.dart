@@ -2,9 +2,9 @@
 library;
 
 /// 화면 종류(NAV-01). 종류에 따라 머리줄과 뒤로가기가 정해진다.
-/// 풀팝업은 X 로 닫고 아래에서 올라온다. 흐름 끝(주문완료)은 첫 화면을 만들 때 넣는다.
-/// 흐름 끝은 결제 뒤 비우기로 연 것(← 는 홈)과 푸시로 바로 연 것(← 는 주문 상세)을 갈라야 한다(NAV-08 · NAV-15).
-enum ScreenKind { tabRoot, sub, popup }
+/// 풀팝업은 X 로 닫고 아래에서 올라온다.
+/// 흐름 끝은 머리줄에 ← 가 없고 기기 뒤로가기가 홈으로 간다(회원가입 완료). 주문완료는 결제 뒤 비우기로 연 것(홈)과 푸시로 바로 연 것(주문 상세)을 갈라야 한다(NAV-08 · NAV-15).
+enum ScreenKind { tabRoot, sub, popup, flowEnd }
 
 enum AppScreen {
   // 탭 첫 화면의 화면명이 아래 탭 글자다.
@@ -12,6 +12,14 @@ enum AppScreen {
   favorites(ScreenKind.tabRoot, '찜'),
   orders(ScreenKind.tabRoot, '주문내역'),
   myPage(ScreenKind.tabRoot, '마이페이지'),
+  login(ScreenKind.sub, '로그인', fallback: home),
+  signUp(ScreenKind.sub, '회원가입', fallback: login),
+  signUpDone(ScreenKind.flowEnd, '회원가입 완료', fallback: home),
+  findAccount(ScreenKind.sub, '아이디 / 비밀번호 찾기', fallback: login),
+  editInfo(ScreenKind.sub, '내정보 수정', fallback: myPage),
+  withdraw(ScreenKind.sub, '회원탈퇴', fallback: myPage),
+  settings(ScreenKind.sub, '환경설정', fallback: myPage),
+  terms(ScreenKind.sub, '약관 및 정책', fallback: myPage),
   storeMain(ScreenKind.sub, '점포 메인', fallback: home),
   storeInfo(ScreenKind.sub, '매장정보', fallback: storeMain),
   menuDetail(ScreenKind.sub, '메뉴 상세', fallback: storeMain),

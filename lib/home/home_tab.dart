@@ -38,6 +38,8 @@ class _HomeTabState extends State<HomeTab> {
   bool _cardsFailed = false;
   late final AppLifecycleListener _life;
 
+  late final _onWithdrawn = homeLocation.onWithdrawn;
+
   Located? get _loc => homeLocation.value;
   Place? get _place => homeLocation.place;
 
@@ -46,6 +48,7 @@ class _HomeTabState extends State<HomeTab> {
     super.initState();
     _life = AppLifecycleListener(onResume: _onResume);
     homeLocation.addListener(_onLocation);
+    LocationStore.withdrawals.addListener(_onWithdrawn);
     homeLocation.relocate();
     _load();
   }
@@ -54,6 +57,7 @@ class _HomeTabState extends State<HomeTab> {
   void dispose() {
     _life.dispose();
     homeLocation.removeListener(_onLocation);
+    LocationStore.withdrawals.removeListener(_onWithdrawn);
     super.dispose();
   }
 

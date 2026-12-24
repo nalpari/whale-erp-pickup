@@ -15,7 +15,7 @@ final appNav = AppNav();
 
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
-  // 다른 탭에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
+  // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
   late final tab = ValueNotifier<AppScreen>(AppScreen.home)
     ..addListener(() => _exitAskedAt = null);
 
@@ -25,6 +25,12 @@ class AppNav {
   DateTime? _exitAskedAt;
   OverlayEntry? _toast;
   Timer? _toastTimer;
+
+  /// 맨 아래에 탭 화면이 있는지. 로그인 화면이나 푸시로 시작하면 없다.
+  bool _hasShell = false;
+
+  /// 화면이 떠 있는지. 앱을 시작하는 중이면 아니다.
+  bool get isReady => navigatorKey.currentState != null;
 
   NavigatorState get _navigator => navigatorKey.currentState!;
 
@@ -54,13 +60,17 @@ class AppNav {
   List<Route<dynamic>> initialRoutes(AppScreen screen) {
     _exitAskedAt = null;
     tab.value = AppScreen.home;
+    _hasShell = screen.kind == ScreenKind.tabRoot;
     return [route<void>(screen)];
   }
 
-  Future<T?> push<T>(AppScreen screen, {Object? args}) =>
-      _navigator.push(route<T>(screen, args: args));
+  Future<T?> push<T>(AppScreen screen, {Object? args}) {
+    _exitAskedAt = null;
+    return _navigator.push(route<T>(screen, args: args));
+  }
 
   void replace(AppScreen screen, {Object? args}) {
+    if (!_navigator.canPop()) _hasShell = screen.kind == ScreenKind.tabRoot;
     _navigator.pushReplacement(route<void>(screen, args: args));
   }
 
@@ -68,19 +78,19 @@ class AppNav {
   void goTab(AppScreen target) {
     assert(target.kind == ScreenKind.tabRoot);
     tab.value = target;
-    // 로그인 화면이나 푸시로 시작했으면 맨 아래에 탭 화면이 없다.
-    var hasShell = false;
-    _navigator.popUntil((r) {
-      if (r.isFirst) hasShell = r.settings.name == AppScreen.home.name;
-      return r.isFirst;
-    });
-    if (!hasShell) reset(target);
+    if (_hasShell) {
+      _navigator.popUntil((r) => r.isFirst);
+    } else {
+      // 위 화면을 먼저 닫으면 맨 아래의 로그인 화면이 잠깐 보이므로 한 번에 바꾼다.
+      reset(target);
+    }
   }
 
   /// 이동 기록을 모두 지우고 [screen] 을 연다(NAV-18 비우기 — 주문완료 · 로그아웃 · 회원 탈퇴 · 푸시로 바로 열기).
   void reset(AppScreen screen, {Object? args}) {
     final isTab = screen.kind == ScreenKind.tabRoot;
     if (isTab) tab.value = screen;
+    _hasShell = isTab;
     _navigator.pushAndRemoveUntil(
       route<void>(isTab ? AppScreen.home : screen, args: args),
       (_) => false,
@@ -193,6 +203,8 @@ class AppNav {
     if (dirty && !await confirmLeave()) return;
     if (screen?.kind == ScreenKind.tabRoot) {
       _backOnTab();
+    } else if (screen?.kind == ScreenKind.flowEnd) {
+      goTab(AppScreen.home);
     } else if (isFirst) {
       reset(screen!.fallback!, args: args);
     } else {
@@ -245,13 +257,17 @@ class BackScope extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
     final isFirst = route?.isFirst ?? true;
-    final plain = screen == null || screen!.kind != ScreenKind.tabRoot;
+    final plain =
+        screen == null ||
+        screen!.kind == ScreenKind.sub ||
+        screen!.kind == ScreenKind.popup;
     final canPop = plain && !dirty && !busy && !isFirst;
     // canPop 이 false 면 iOS 는 밀어서 뒤로가기를 아예 시작하지 않아 직접 받는다(NAV-11).
     final edgeSwipe =
         !canPop &&
         screen != null &&
-        screen!.kind == ScreenKind.sub &&
+        (screen!.kind == ScreenKind.sub ||
+            screen!.kind == ScreenKind.flowEnd) &&
         Theme.of(context).platform == TargetPlatform.iOS;
     return PopScope(
       canPop: canPop,

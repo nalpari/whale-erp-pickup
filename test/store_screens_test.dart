@@ -6,10 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
-import 'package:pickup/main.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/count_stepper.dart';
+
+import 'app.dart';
 
 Map<String, Object?> _menu(int id, String name, {bool soldOut = false}) => {
   'productId': id,
@@ -183,7 +184,7 @@ Future<void> _open(WidgetTester tester, AppScreen s, {int? productId}) async {
           : http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
     }),
   );
-  await tester.pumpWidget(const PickupApp());
+  await tester.pumpWidget(memberApp());
   await tester.pumpAndSettle();
   appNav.push<void>(s, args: (storeId: 1, productId: productId));
   await tester.pumpAndSettle();
@@ -454,7 +455,7 @@ void main() {
         );
       }),
     );
-    await tester.pumpWidget(const PickupApp());
+    await tester.pumpWidget(memberApp());
     await tester.pumpAndSettle();
     appNav.push<void>(AppScreen.storeMain, args: (storeId: 1, productId: null));
     await tester.pump();

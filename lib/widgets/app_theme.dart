@@ -11,6 +11,11 @@ abstract final class AppColors {
   static const page = Color(0xFFF4F6FA);
   static const fieldLine = Color(0xFFD8DDE8);
   static const error = Color(0xFFD92D43);
+  static const label = Color(0xFF4B5A72);
+  static const line = Color(0xFFE3E7EF);
+  static const link = Color(0xFF1976D2);
+  static const cardTop = Color(0xFF0C347C);
+  static const cardBottom = Color(0xFF162C5E);
   static const tabLine = Color(0xFFE9EDF3);
   static const tabOff = Color(0xFFC4C7CC);
 
@@ -62,6 +67,16 @@ abstract final class AppText {
     height: 1.45,
     color: AppColors.ink,
   );
+  static const label = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: AppColors.label,
+  );
+  static const note = TextStyle(
+    fontSize: 13.5,
+    height: 1.5,
+    color: AppColors.label,
+  );
 }
 
 ThemeData buildAppTheme() => ThemeData(
@@ -72,6 +87,19 @@ ThemeData buildAppTheme() => ThemeData(
   ),
   scaffoldBackgroundColor: AppColors.page,
   visualDensity: VisualDensity.standard,
+  switchTheme: SwitchThemeData(
+    thumbColor: const WidgetStatePropertyAll(Colors.white),
+    trackColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? AppColors.primary
+          : AppColors.soft,
+    ),
+    trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    // 켬 · 끔 모두 같은 크기의 흰 동그라미로 보인다.
+    thumbIcon: const WidgetStatePropertyAll(
+      Icon(Icons.circle, color: Colors.white),
+    ),
+  ),
   // 하위 화면은 오른쪽에서 들어오고 왼쪽으로 나간다(NAV-17).
   pageTransitionsTheme: const PageTransitionsTheme(
     builders: {

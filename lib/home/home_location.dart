@@ -47,6 +47,13 @@ class HomeLocation extends ChangeNotifier {
     if (place == null || place!.isCurrent || _loc!.failed) relocate();
   }
 
+  /// 동의를 철회하면(위치 시트 · 환경설정 · 탈퇴) 읽어 둔 현재 위치를 버리고 마지막 주소를 쓴다.
+  Future<void> onWithdrawn() async {
+    if (!(place?.isCurrent ?? true)) return;
+    final saved = await LocationStore.savedAddress();
+    if (place?.isCurrent ?? true) set((place: saved, failed: false));
+  }
+
   /// 위치 설정 바텀시트(와 주소검색)를 열어 기준 위치를 바꾼다.
   Future<void> open() async {
     final saved = await LocationStore.savedAddress();

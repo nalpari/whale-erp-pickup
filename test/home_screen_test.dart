@@ -9,11 +9,11 @@ import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/home/address_search_screen.dart';
 import 'package:pickup/home/location.dart';
-import 'package:pickup/main.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
+import 'app.dart';
 
 /// 서울시청 근처. 위도 0.009 ≈ 1km.
 const _lat = 37.5665;
@@ -114,7 +114,7 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
       return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
     }),
   );
-  await tester.pumpWidget(const PickupApp());
+  await tester.pumpWidget(memberApp());
   settle ? await tester.pumpAndSettle() : await tester.pump();
 }
 
