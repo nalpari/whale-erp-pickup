@@ -8,7 +8,7 @@ sources:
   - { id: pubspec, resource: ../pubspec.yaml, title: Dependency manifest }
   - { id: lib-dir, resource: ../lib, title: App entry }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.6, at: 2026-12-24T01:01:50Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-24T02:19:00Z }
 ---
 
 # Stack
@@ -18,7 +18,7 @@ generated: { by: claude-code/opus-5.6, at: 2026-12-24T01:01:50Z }
 | Flutter       | stable  | Android · iOS 만. 웹 · 데스크톱 타깃 없음.          |
 | Dart SDK      | ^3.13.7 | `pubspec.yaml` `environment.sdk`.                   |
 | http          | ^1.6.0  | 서버 호출.                                         |
-| flutter_secure_storage | ^11.2.0 | 로그인 토큰 저장(Keychain · Keystore). Android 자동 백업은 끈다. |
+| flutter_secure_storage | ^11.2.0 | 로그인 토큰 저장(Keychain · Keystore). Android 자동 백업은 끈다. iOS 는 앱을 삭제해도 Keychain 이 유지되어 설치 뒤 첫 실행에서 삭제한다(`ios/Runner/AppDelegate.swift`). |
 | flutter_lints | ^6.0.0  | `analysis_options.yaml`(build · android · ios 제외). |
 
 직원 근무 앱(`whale-erp-staff-mobile-app`)과 같은 기본 설정(최소 OS · 휴대전화 전용 · 세로 고정 · 출시 서명)이다.
