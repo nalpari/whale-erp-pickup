@@ -12,6 +12,10 @@ import '../member_scope.dart';
 import 'brand_mark.dart';
 import 'terms_sheet.dart';
 
+/// 문자 발송을 붙이기 전까지 쓰는 임시 인증번호. 문자를 보내지 않고 화면에 번호를 표시한다.
+/// 배포 전에 문자 발송 API 로 바꾸고 이 값을 삭제한다. 서버는 아직 인증번호를 확인하지 않는다.
+const _tempPhoneCode = '1234';
+
 /// 회원가입(F-SIGNUP). 본인인증을 붙이기 전이라 이름 · 휴대폰번호를 직접 입력한다(MBR-12).
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -33,6 +37,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _confirm = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  final _phoneCode = TextEditingController();
+
+  /// 인증번호를 받은 휴대폰번호. 번호를 고치면 비우고 다시 인증한다.
+  String? _codePhone;
+  bool _phoneOk = false;
+  String? _wrongCode;
 
   /// 중복확인을 마친 이메일. 이메일을 고치면 다시 확인해야 한다.
   String? _checkedEmail;
@@ -55,10 +65,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _confirm,
     _name,
     _phone,
+    _phoneCode,
   ];
 
   bool get _emailOk =>
       _checkedEmail != null && _checkedEmail == _email.text.trim();
+  bool get _codeSent => _codePhone != null;
+  bool get _codeWrong => _wrongCode != null && _wrongCode == _phoneCode.text;
   bool get _dirty =>
       _inputs.any((c) => c.text.isNotEmpty) ||
       _agreed.isNotEmpty ||
@@ -73,7 +86,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       isPassword(_password.text) &&
       _password.text == _confirm.text &&
       _name.text.trim().isNotEmpty &&
-      isPhone(_phone.text) &&
+      _phoneOk &&
       _allRequired &&
       _termsReady;
 
@@ -104,11 +117,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  void _refresh() => setState(() {
-    _submitError = null;
-    if (!_emailOk) _checkedEmail = null;
-    if (_email.text.trim() != _takenEmail) _emailError = null;
-  });
+  void _refresh() {
+    if (_codeSent && _codePhone != _phone.text) {
+      _codePhone = null;
+      _phoneOk = false;
+      _phoneCode.clear();
+    }
+    setState(() {
+      _submitError = null;
+      if (!_emailOk) _checkedEmail = null;
+      if (_email.text.trim() != _takenEmail) _emailError = null;
+    });
+  }
 
   String? _takenEmail;
 
@@ -144,8 +164,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
   }
 
+  void _sendCode() {
+    _phoneCode.clear();
+    setState(() {
+      _codePhone = _phone.text;
+      _wrongCode = null;
+    });
+  }
+
+  void _verifyCode() => setState(() {
+    _phoneOk = _phoneCode.text == _tempPhoneCode;
+    if (!_phoneOk) _wrongCode = _phoneCode.text;
+  });
+
   Future<void> _submit() async {
     final session = MemberScope.read(context);
+    final email = _email.text.trim();
     setState(() {
       _busy = true;
       _submitError = null;
@@ -153,7 +187,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     try {
       session.value = await session.api.signUp(
         SignUpInput(
-          email: _email.text.trim(),
+          email: email,
           password: _password.text,
           name: _name.text.trim(),
           phone: _phone.text,
@@ -167,9 +201,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (!mounted) return;
       setState(() {
         if (e == MemberError.emailTaken) {
-          _checkedEmail = null;
-          _takenEmail = _email.text.trim();
-          _emailError = e.message;
+          _takenEmail = email;
+          // 응답을 기다리는 사이에 이메일을 고쳤으면 고친 이메일에는 표시하지 않는다.
+          if (email == _email.text.trim()) {
+            _checkedEmail = null;
+            _emailError = e.message;
+          }
         }
         if (e == MemberError.termsChanged) {
           _agreed.clear();
@@ -273,6 +310,55 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 maxLength: 11,
               ),
               FieldNote(phoneError(_phone.text), error: true),
+              const SizedBox(height: 8),
+              AppButton(
+                _codeSent ? '인증번호 다시 받기' : '인증번호 받기',
+                onTap: _emailOk && isPhone(_phone.text) && !_phoneOk
+                    ? _sendCode
+                    : null,
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                children: [
+                  const FieldLabel('인증번호', required: true),
+                  if (_emailOk && _codeSent && !_phoneOk)
+                    Semantics(
+                      liveRegion: true,
+                      child: const Text(
+                        _tempPhoneCode,
+                        style: AppText.body,
+                        semanticsLabel: '임시 인증번호 1 2 3 4',
+                      ),
+                    ),
+                ],
+              ),
+              AppField(
+                controller: _phoneCode,
+                enabled: _emailOk && _codeSent && !_phoneOk,
+                hint: '4자리 입력',
+                semanticLabel: '인증번호',
+                digitsOnly: true,
+                maxLength: 4,
+                error: _codeWrong,
+              ),
+              const SizedBox(height: 8),
+              AppButton(
+                _phoneOk ? '인증 완료' : '확인',
+                onTap:
+                    _emailOk &&
+                        _codeSent &&
+                        !_phoneOk &&
+                        _phoneCode.text.length == 4
+                    ? _verifyCode
+                    : null,
+              ),
+              FieldNote(
+                _codeWrong
+                    ? MemberError.codeMismatch.message
+                    : (_phoneOk ? '휴대폰 인증이 완료되었습니다.' : null),
+                error: _codeWrong,
+              ),
             ],
           ),
           FormCard(
