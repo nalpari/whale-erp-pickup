@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
+import 'package:pickup/favorites/favorite_state.dart';
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
 import 'package:pickup/home/list_parts.dart';
@@ -16,6 +17,7 @@ import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/search/search_screen.dart';
 import 'package:pickup/widgets/app_theme.dart';
+import 'package:pickup/widgets/photo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
@@ -52,6 +54,10 @@ var _count = <int, int>{};
 var _mine = <int, String>{};
 var _names = <int, String>{};
 var _closed = <int>{};
+
+/// 카드 응답에서 뺄 점포(숨김)와, 요청에 들어 있으면 실패로 답할 점포.
+var _hiddenCards = <int>{};
+var _failCards = <int>{};
 
 /// 찜 넣기 · 빼기를 붙잡는다. 시험이 complete 해야 응답한다.
 Completer<void>? _hold;
@@ -110,15 +116,18 @@ Future<http.Response> _serve(http.Request req) async {
     case '/pickup/stores':
       return _json({'items': _home, 'total': _home.length});
     case '/pickup/stores/cards':
+      final ids = req.url.queryParameters['ids']!.split(',').map(int.parse);
+      if (ids.any(_failCards.contains)) return _json({'message': '오류'}, 500);
       return _json({
         'items': [
-          for (final id in req.url.queryParameters['ids']!.split(','))
-            {
-              'storeId': int.parse(id),
-              'address': '서울 중구 무교로 $id (무교동)',
-              'imageUrl': null,
-              'menuNames': ['아메리카노', '라떼', '쿠키'],
-            },
+          for (final id in ids.map((i) => '$i'))
+            if (!_hiddenCards.contains(int.parse(id)))
+              {
+                'storeId': int.parse(id),
+                'address': '서울 중구 무교로 $id (무교동)',
+                'imageUrl': null,
+                'menuNames': ['아메리카노', '라떼', '쿠키'],
+              },
         ],
       });
     case '/pickup/stores/search':
@@ -197,6 +206,8 @@ void main() {
     _count = {1: 28, 2: 5, 3: 0};
     _mine = {};
     _closed = {};
+    _hiddenCards = {};
+    _failCards = {};
     _home = [_store(1, '무교점', orders: 34)];
     _searchStores = [];
     _searchMenus = [];
@@ -270,6 +281,19 @@ void main() {
       await _search(tester, '없는말');
       expect(find.text('검색결과가 없습니다.'), findsOneWidget);
       expect(find.text('이 메뉴를 파는 매장'), findsNothing);
+    });
+
+    testWidgets('[영업중]으로 모두 가려지면 따로 알린다', (tester) async {
+      _closed = {1};
+      _searchStores = [_store(1, '무교점')];
+      await _start(tester);
+      await _openSearch(tester);
+      await _search(tester, '무교');
+      expect(find.text('매장'), findsOneWidget);
+      await tester.tap(find.text('영업중'));
+      await tester.pumpAndSettle();
+      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다.'), findsNothing);
     });
 
     testWidgets('[메뉴]만 5km 로 거르고, 일시 중지하면 옛 위치를 쓰지 않는다', (tester) async {
@@ -470,6 +494,50 @@ void main() {
       expect(find.text('검색 결과 1곳'), findsOneWidget);
     });
 
+    testWidgets('숨김으로 받은 점포는 [초기화]에서 다시 받는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      _hiddenCards = {1};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      _hiddenCards = {};
+      await tester.tap(find.text('초기화'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+    });
+
+    testWidgets('보일 카드가 모두 있으면 [다시 시도]를 거둔다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      _closed = {2};
+      api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+      await storeCards.fetch([1]);
+      _failCards = {2};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('다시 시도'), findsOneWidget);
+      await tester.tap(find.text('영업중'));
+      await tester.pumpAndSettle();
+      expect(find.text('다시 시도'), findsNothing);
+    });
+
+    testWidgets('점포 메인 [찜] 전송이 끝나면 열린 찜 탭이 다시 받는다', (tester) async {
+      await _start(tester);
+      await _openStore(tester, 1);
+      _hold = Completer();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      appNav.reset(AppScreen.home);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
+      _hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
     testWidgets('[검색]을 누르지 않은 입력값으로는 다시 받지 않는다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
       await _start(tester);
@@ -549,6 +617,47 @@ void main() {
     now = now.add(const Duration(minutes: 4));
     await resume();
     expect(cardCalls(), 2);
+  });
+
+  testWidgets('준비중 점포는 사진 위에 「준비중」, 사진이 없으면 글자만', (tester) async {
+    Future<void> show(StorePhoto p) =>
+        tester.pumpWidget(MaterialApp(home: Center(child: p)));
+    await show(const StorePhoto(false, 'http://t/a.jpg', size: 84));
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.byType(AppPhoto), findsOneWidget);
+    await show(const StorePhoto(false, null, size: 84));
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.byType(AppPhoto), findsNothing);
+    await show(const StorePhoto(true, 'http://t/a.jpg', size: 84));
+    expect(find.text('준비중'), findsNothing);
+  });
+
+  test('숨김으로 받은 점포도 4분이 지나면 다시 받는다', () async {
+    var now = DateTime(2026, 12, 24, 12);
+    storeCards.now = () => now;
+    api = ApiClient('http://t', customerId: null, client: MockClient(_serve));
+    _hiddenCards = {1};
+    await storeCards.fetch([1]);
+    expect(storeCards.hidden(1), isTrue);
+    expect(storeCards.needs([1]), isFalse);
+    now = now.add(const Duration(minutes: 5));
+    expect(storeCards.hidden(1), isFalse);
+    expect(storeCards.needs([1]), isTrue);
+  });
+
+  test('전송이 끝나기 전에 출발한 조회의 응답은 쓰지 않는다', () async {
+    api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+    favorites.seen([(id: 1, count: 28, fav: false)], since: favorites.version);
+    _hold = Completer();
+    favorites.toggle(1);
+    // 보내는 중에 조회가 출발한다(서버는 아직 찜 전).
+    final v = favorites.version;
+    _hold!.complete();
+    await pumpEventQueue();
+    expect(favorites.isFav(1), isTrue);
+    favorites.seen([(id: 1, count: 28, fav: false)], since: v);
+    expect(favorites.isFav(1), isTrue);
+    expect(favorites.count(1, 0), 29);
   });
 
   test('카드는 20곳씩 나눠 받는다', () async {

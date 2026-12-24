@@ -164,7 +164,12 @@ class StoreCards {
   final _got = <int, ({StoreCard? card, DateTime at})>{};
 
   bool has(int id) => _got.containsKey(id);
-  bool hidden(int id) => has(id) && _got[id]!.card == null;
+
+  /// 숨김도 4분이 지나면 다시 받는다(그사이 다시 보이게 됐을 수 있다).
+  bool hidden(int id) => has(id) && _got[id]!.card == null && !_old(id);
+
+  /// [초기화] 때 숨김 기록을 비워 바로 다시 받게 한다.
+  void forgetHidden() => _got.removeWhere((_, v) => v.card == null);
   StoreCard? operator [](int id) => _got[id]?.card;
 
   /// [ids] 가운데 받지 않았거나 오래된 것을 20곳씩 받는다. 실패하면 [ApiException].

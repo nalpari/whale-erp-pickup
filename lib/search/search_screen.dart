@@ -198,24 +198,24 @@ class _SearchScreenState extends State<SearchScreen> {
     return c != 0 ? c : a.name.compareTo(b.name);
   }
 
-  bool _keep(StoreSummary s) =>
-      !storeCards.hidden(s.id) && (!_openOnly || s.isOpen);
+  bool _keep(StoreSummary s, {bool? openOnly}) =>
+      !storeCards.hidden(s.id) && (!(openOnly ?? _openOnly) || s.isOpen);
 
   /// [매장] 섹션은 거리로 제한하지 않는다.
-  List<_StoreRow> _storeRows() {
+  List<_StoreRow> _storeRows({bool? openOnly}) {
     final place = homeLocation.place;
     return [
       for (final s in _result?.stores ?? const <StoreSummary>[])
-        if (_keep(s)) (s, distanceTo(place, s)),
+        if (_keep(s, openOnly: openOnly)) (s, distanceTo(place, s)),
     ]..sort((a, b) => _compare(a.$1, a.$2, b.$1, b.$2));
   }
 
   /// [메뉴] 섹션은 기준 위치가 있으면 5km 안만(좌표가 없는 점포는 빼고).
-  List<_MenuRow> _menuRows() {
+  List<_MenuRow> _menuRows({bool? openOnly}) {
     final place = homeLocation.place;
     return [
       for (final m in _result?.menus ?? const <MenuHit>[])
-        if (_keep(m.store))
+        if (_keep(m.store, openOnly: openOnly))
           if (distanceTo(place, m.store) case final d
               when place == null || (d != null && d <= nearLimit))
             (m, d),
@@ -229,7 +229,11 @@ class _SearchScreenState extends State<SearchScreen> {
       for (final r in _storeRows().take(_storeShown)) r.$1.id,
       for (final r in _menuRows().take(_menuShown)) r.$1.store.id,
     };
-    if (!storeCards.needs(ids)) return;
+    if (!storeCards.needs(ids)) {
+      // [초기화] · 정렬 변경으로 보일 카드가 모두 있으면 앞의 실패 표시를 거둔다.
+      if (_cardsFailed) setState(() => _cardsFailed = false);
+      return;
+    }
     setState(() {
       _cardsLoading = true;
       _cardsFailed = false;
@@ -266,7 +270,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // 위치 없이 가까운 순을 선택하면 위치 설정 바텀시트를 연다. 정하지 않으면 정렬은 그대로다.
     if (s == SearchSort.near && homeLocation.place == null) {
       await homeLocation.open();
-      if (homeLocation.place == null) return;
+      if (!mounted || homeLocation.place == null) return;
     }
     _changed(() => _sort = s);
   }
@@ -353,7 +357,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ? Loading<Object>(
               data: null,
               error: _error,
-              onRetry: _search,
+              onRetry: () => _search(_q),
               builder: (_) => const SizedBox(),
             )
           : const Center(child: CircularProgressIndicator());
@@ -397,9 +401,18 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
           if (stores.isEmpty && menus.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: Text('검색결과가 없습니다.', style: AppText.body)),
+              // [영업중]으로 모두 가려졌으면 따로 알린다.
+              child: Center(
+                child: Text(
+                  _storeRows(openOnly: false).isNotEmpty ||
+                          _menuRows(openOnly: false).isNotEmpty
+                      ? '영업중인 매장이 없습니다.'
+                      : '검색결과가 없습니다.',
+                  style: AppText.body,
+                ),
+              ),
             )
           else ...[
             // 한 섹션만 없으면 그 섹션을 표시하지 않는다.
@@ -438,6 +451,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       r.$1.store,
                       r.$2,
                       c,
+                      query: q,
                       line: TextSpan(
                         children: [
                           highlight(r.$1.menu, q, AppText.small),

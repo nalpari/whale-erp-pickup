@@ -400,7 +400,7 @@ class StoreRow extends StatelessWidget {
   }
 }
 
-/// 점포 사진. 준비중이면 사진 대신 「준비중」(F-STRLST · F-STRSCH).
+/// 점포 사진. 준비중이면 사진 위에 「준비중」, 사진이 없으면 글자만(F-STRLST · F-STRSCH).
 class StorePhoto extends StatelessWidget {
   const StorePhoto(this.isOpen, this.url, {super.key, required this.size});
 
@@ -415,9 +415,26 @@ class StorePhoto extends StatelessWidget {
       dimension: size,
       child: isOpen
           ? AppPhoto(url)
-          : const ColoredBox(
+          : url == null
+          ? const ColoredBox(
               color: AppColors.soft,
               child: Center(child: Text('준비중', style: AppText.strong)),
+            )
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                AppPhoto(url),
+                // ponytail: 색 · 어둡기는 대략값, 디자인 가이드가 나오면 맞춘다.
+                ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  child: Center(
+                    child: Text(
+                      '준비중',
+                      style: AppText.strong.copyWith(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
             ),
     ),
   );

@@ -20,6 +20,9 @@ class FavoriteState extends ChangeNotifier {
   int version = 0;
   final _changedAt = <int, int>{};
 
+  /// 전송이 끝날 때마다 올린다. 열려 있는 즐겨찾기 목록이 다시 받는 신호다.
+  int settled = 0;
+
   /// 모르면 null(비회원이거나 아직 받지 않음).
   bool? isFav(int id) => _fav[id];
   int count(int id, int server) => _count[id] ?? server;
@@ -66,6 +69,10 @@ class FavoriteState extends ChangeNotifier {
       appNav.toast(e.message);
     } finally {
       _sending.remove(id);
+      // 보내는 중에 출발한 조회의 응답도 쓰지 않는다.
+      _changedAt[id] = ++version;
+      settled++;
+      notifyListeners();
     }
   }
 }

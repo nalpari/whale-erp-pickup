@@ -115,7 +115,11 @@ class _HomeTabState extends State<HomeTab> {
   Future<void> _fillCards() async {
     if (_cardsLoading || _loc == null || _stores == null) return;
     final ids = [for (final r in _rows().take(_shown)) r.$1.id];
-    if (!storeCards.needs(ids)) return;
+    if (!storeCards.needs(ids)) {
+      // [초기화] · 정렬 변경으로 보일 카드가 모두 있으면 앞의 실패 표시를 거둔다.
+      if (_cardsFailed) setState(() => _cardsFailed = false);
+      return;
+    }
     setState(() {
       _cardsLoading = true;
       _cardsFailed = false;
@@ -158,7 +162,7 @@ class _HomeTabState extends State<HomeTab> {
     // 위치 없이 가까운순을 선택하면 위치부터 정한다. 정하지 않으면 정렬은 그대로다.
     if (s == StoreSort.near && _place == null) {
       await homeLocation.open();
-      if (_place == null) return;
+      if (!mounted || _place == null) return;
     }
     _changed(() => _sort = s);
   }
@@ -168,6 +172,7 @@ class _HomeTabState extends State<HomeTab> {
     _sort = null;
     _openOnly = false;
     _shown = HomeTab.page;
+    storeCards.forgetHidden();
     _load();
   }
 

@@ -53,6 +53,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
 
   /// 겹친 목록 요청은 마지막 것만 반영한다.
   int _seq = 0;
+  int _settled = 0;
   late final AppLifecycleListener _life;
 
   bool get _active => appNav.tab.value == AppScreen.favorites;
@@ -97,6 +98,11 @@ class _FavoritesTabState extends State<FavoritesTab> {
 
   /// 점포 메인이나 이 화면에서 찜을 바꿨다. 뺀 점포는 바로 목록에서 사라진다.
   void _onFavorites() {
+    // 찜 전송이 끝났으면 목록을 다시 받는다(보내는 중에 받은 목록에는 그 점포가 없을 수 있다).
+    if (favorites.settled != _settled) {
+      _settled = favorites.settled;
+      if (_active && _items != null) _load(keepView: true);
+    }
     setState(() {});
     _fillCards();
   }
@@ -176,7 +182,11 @@ class _FavoritesTabState extends State<FavoritesTab> {
   Future<void> _fillCards() async {
     if (_cardsLoading || _items == null) return;
     final ids = [for (final r in _rows().take(_shown)) r.$1.id];
-    if (!storeCards.needs(ids)) return;
+    if (!storeCards.needs(ids)) {
+      // [초기화] · 정렬 변경으로 보일 카드가 모두 있으면 앞의 실패 표시를 거둔다.
+      if (_cardsFailed) setState(() => _cardsFailed = false);
+      return;
+    }
     setState(() {
       _cardsLoading = true;
       _cardsFailed = false;
@@ -218,7 +228,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
     // 위치 없이 가까운 순을 선택하면 위치부터 정한다. 정하지 않고 닫으면 정렬은 그대로다(FAV-10).
     if (s == FavoriteSort.near && homeLocation.place == null) {
       await homeLocation.open();
-      if (homeLocation.place == null) return;
+      if (!mounted || homeLocation.place == null) return;
     }
     _changed(() => _sort = s);
   }
@@ -228,6 +238,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
     _query.clear();
     _sort = null;
     _openOnly = false;
+    storeCards.forgetHidden();
     _load();
   }
 
