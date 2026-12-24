@@ -54,6 +54,12 @@ void main() {
       'message': ['검색어에 쓸 수 없는 문자가 있습니다.'],
     }) as ApiException;
     expect(list.message, '검색어에 쓸 수 없는 문자가 있습니다.');
+    final html =
+        await _client((_) async => http.Response('<html>login</html>', 200))
+                .get('/x')
+                .then<Object>((_) => 'ok', onError: (Object e) => e)
+            as ApiException;
+    expect((html.status, html.message), (200, ApiClient.failMessage));
     final other = await fail({'statusCode': 400}) as ApiException;
     expect(other.message, '요청을 처리하지 못했습니다.');
   });

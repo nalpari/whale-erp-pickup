@@ -11,8 +11,15 @@ test("화면 코드에서 뒤로가기 · 머리줄 · 창 띄우기를 직접 �
     "return Scaffold(body: x);",
     "showModalBottomSheet(context: c, builder: b);",
     "showDialog(context: c, builder: b);",
+    "appNav.navigatorKey.currentState!.pop();",
+    "ModalRoute.of(context)!.navigator!.pop();",
+    "context.findAncestorStateOfType<NavigatorState>()!.pop();",
+    "showAdaptiveDialog(context: c, builder: b);",
+    "showCupertinoSheet(context: c, builder: b);",
+    "CupertinoPageScaffold(child: x)",
+    "CupertinoSliverNavigationBar()",
   ].join("\n");
-  assert.deepEqual(directHits(text).map((h) => h.line), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(directHits(text).map((h) => h.line), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 });
 
 test("주석 · 문자열 안의 글자와 공통 함수는 통과한다", () => {
@@ -22,7 +29,7 @@ test("주석 · 문자열 안의 글자와 공통 함수는 통과한다", () =>
     "const msg = 'Scaffold 는 문자열';",
     "appNav.push(AppScreen.storeMain);",
     "ScreenFrame(screen: AppScreen.storeMain, child: x)",
-    "final navigatorKey = appNav.navigatorKey;",
+    "ScaffoldMessenger.of(context);",
   ].join("\n");
   assert.deepEqual(directHits(text), []);
 });

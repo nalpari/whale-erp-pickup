@@ -176,8 +176,6 @@ class AppNav {
     if (dirty && !await confirmLeave()) return;
     if (screen?.kind == ScreenKind.tabRoot) {
       _backOnTab();
-    } else if (screen?.kind == ScreenKind.flowEnd) {
-      goTab(AppScreen.home);
     } else if (isFirst) {
       reset(screen!.fallback!);
     } else {
@@ -247,9 +245,10 @@ class BackScope extends StatelessWidget {
           appNav._onBlocked(screen, dirty: dirty, isFirst: isFirst);
         }
       },
-      child: AbsorbPointer(
-        absorbing: busy,
-        child: _EdgeSwipe(enabled: edgeSwipe, child: child),
+      // 화면은 ScreenFrame 이 본문만 막는다 — 머리줄 ← · 가장자리 밀기는 살아 있어야 토스트가 뜬다.
+      child: _EdgeSwipe(
+        enabled: edgeSwipe,
+        child: AbsorbPointer(absorbing: busy && screen == null, child: child),
       ),
     );
   }

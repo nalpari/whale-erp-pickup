@@ -97,6 +97,32 @@ void main() {
     expect(find.text('점포 메인'), findsOneWidget);
   });
 
+  testWidgets('결제 대기 중 iOS 의 머리줄 ← · 가장자리 밀기도 막고 토스트를 보인다(NAV-08)', (
+    tester,
+  ) async {
+    _override = (s, _) => s == AppScreen.storeMain
+        ? ScreenFrame(
+            screen: s,
+            busy: true,
+            busyMessage: '결제를 처리하고 있습니다.',
+            child: const SizedBox(),
+          )
+        : const _Shell();
+    await _start(tester);
+    appNav.push<void>(AppScreen.storeMain);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('뒤로'));
+    await tester.pump();
+    expect(find.text('결제를 처리하고 있습니다.'), findsOneWidget);
+    appNav.messengerKey.currentState!.removeCurrentSnackBar();
+    await tester.pump();
+    await tester.flingFrom(const Offset(5, 400), const Offset(200, 0), 1000);
+    await tester.pump();
+    expect(find.text('결제를 처리하고 있습니다.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('점포 메인'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('홈에서 기기 뒤로가기를 2초 안에 두 번 누르면 앱을 닫는다(NAV-14)', (tester) async {
     final calls = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

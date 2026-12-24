@@ -70,7 +70,7 @@ class _HomeShellState extends State<HomeShell> {
   );
 }
 
-/// 아래 탭 — 높이 56, 위 선, 아이콘 22 · 글자 10.
+/// 아래 탭(모든 탭 첫 화면이 함께 쓴다).
 class _TabBar extends StatelessWidget {
   const _TabBar({required this.current, required this.onSelect});
 
@@ -116,8 +116,7 @@ class _TabBar extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           t.title,
-                          style: TextStyle(
-                            fontSize: 10,
+                          style: AppText.tab.copyWith(
                             color: t == current
                                 ? AppColors.ink
                                 : AppColors.tabOff,

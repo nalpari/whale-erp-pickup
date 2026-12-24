@@ -41,7 +41,7 @@ class ScreenFrame extends StatelessWidget {
           automaticallyImplyLeading: false,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
-          shape: const Border(bottom: BorderSide(color: AppColors.headerLine)),
+          shape: const Border(bottom: BorderSide(color: AppColors.page)),
           titleSpacing: screen.kind == ScreenKind.sub ? 8 : 22,
           title: Row(
             children: [
@@ -72,7 +72,10 @@ class ScreenFrame extends StatelessWidget {
               ),
           ],
         ),
-        body: SafeArea(child: child),
+        body: AbsorbPointer(
+          absorbing: busy,
+          child: SafeArea(child: child),
+        ),
         bottomNavigationBar: bottom,
       ),
     );

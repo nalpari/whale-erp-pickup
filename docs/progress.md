@@ -50,3 +50,4 @@
 - 2026-12-15 · (첫 커밋) · `flutter create`(org `kr.co.whaleerp`, Android · iOS)로 시작하고 직원 앱의 기본 설정(서명 · 최소 OS · 휴대전화 전용 · 세로 고정 · lint · .gitignore · pre-commit · pr-agent)을 옮김. 앱 코드는 빈 화면 하나
 - 2026-12-22 · e6f18f2 · Flutter 프로젝트를 `whale-erp-pickup-app` 에서 이 저장소 루트로 옮기고 Next.js 코드 · 설정을 삭제. 앱 형태(Flutter 네이티브, 앱 전용)를 상태 표에 반영하고 웹 기준 뒤로가기 검사를 삭제. 앱 코드는 빈 화면 하나 그대로
 - 2026-12-24 · 8ea2008 · 화면 이동 · 뒤로가기 공통 코드(화면 목록 · `appNav` · `ScreenFrame`), 아래 탭 넷, 색 테마, 서버 호출부, Dart 용 뒤로가기 검사를 추가. 공통 코드는 닫힌 PR #5 의 틀을 가져와 회원 화면 연결을 빼고 풀팝업 이전 단계 · 결제 대기 토스트 · 비우기(reset) · 탭 다시 누르기를 더함. 화면 추가 방법은 `docs/화면-추가.md`
+- 2026-12-24 · 81f0505 · 리뷰 반영: 결제 대기 중 머리줄 ← · iOS 가장자리 밀기에도 토스트, 200 인데 JSON 이 아닌 응답은 실패로, 뒤로가기 검사가 `navigatorKey` · Cupertino 틀 · `showAdaptiveDialog` 도 잡음, 흐름 끝은 주문완료를 만들 때로 미룸, 쓰지 않는 색 · 글자 · 버튼 값 삭제

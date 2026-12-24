@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HandshakeException;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -39,6 +40,7 @@ class ApiClient {
 
   static const timeout = Duration(seconds: 15);
   static const offlineMessage = '서버에 연결할 수 없습니다.';
+  static const failMessage = '요청을 처리하지 못했습니다.';
 
   final String baseUrl;
   final int? customerId;
@@ -74,15 +76,20 @@ class ApiClient {
       throw const ApiException(0, offlineMessage);
     } on http.ClientException {
       throw const ApiException(0, offlineMessage);
+    } on HandshakeException {
+      throw const ApiException(0, offlineMessage);
     }
     // charset 이 없는 응답도 한글이 깨지지 않게 UTF-8 로 읽는다.
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
     final body = text.isEmpty ? null : _json(text);
-    if (res.statusCode >= 200 && res.statusCode < 300) return body;
+    final ok = res.statusCode >= 200 && res.statusCode < 300;
+    // 공용 와이파이 로그인 화면처럼 200 으로 HTML 이 오면 빈 결과가 아니라 실패다.
+    if (ok && (text.isEmpty || body != null)) return body;
+    if (ok) throw ApiException(res.statusCode, failMessage);
     // Nest 오류 응답은 { message } 이고, 입력 검증 오류는 문구 목록이다.
     final raw = body is Map ? body['message'] : null;
     final first = raw is List && raw.isNotEmpty ? raw.first : raw;
-    final message = first is String ? first : '요청을 처리하지 못했습니다.';
+    final message = first is String ? first : failMessage;
     throw ApiException(res.statusCode, message);
   }
 

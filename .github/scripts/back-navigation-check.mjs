@@ -3,7 +3,7 @@
 //
 //   node .github/scripts/back-navigation-check.mjs
 //
-// 화면 코드(lib/ 의 .dart, lib/navigation/ 제외)는 뒤로가기 · 머리줄 · 창 띄우기를 직접 하지 않고
+// 화면 코드(lib/ 의 .dart, lib/navigation/ · 앱 연결부 lib/main.dart 제외)는 뒤로가기 · 머리줄 · 창 띄우기를 직접 하지 않고
 // lib/navigation/ 의 공통 함수(appNav · ScreenFrame · BackScope)만 쓴다(NAV-12 · NAV-13 · NAV-18).
 // 화면 목록(NAV-15)에 없는 화면은 ScreenFrame 이 AppScreen 을 받아야 하므로 컴파일에서 걸러진다.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -11,14 +11,15 @@ import { join } from "node:path";
 import { annotationProp, stripComments } from "./wording-check.mjs";
 
 const NAV_DIR = "lib/navigation/";
+const APP_ENTRY = "lib/main.dart";
 
 /** [찾을 모양, 이름, 대신 쓸 것] */
 export const DIRECT = [
-  [/\bNavigator\b/, "Navigator", "appNav.push · replace · reset · back"],
+  [/\bNavigator(?:State)?\b|\.\s*navigator\b|\bnavigatorKey\b/, "Navigator", "appNav.push · replace · reset · back"],
   [/\b(?:PopScope|WillPopScope)\b/, "PopScope", "ScreenFrame 의 dirty · busy"],
   [/\b(?:BackButton|CloseButton)\b|\bIcons\s*\.\s*arrow_back\w*|\bCupertinoIcons\s*\.\s*back\b/, "← 아이콘", "ScreenFrame 머리줄"],
-  [/\b(?:Scaffold|AppBar|CupertinoNavigationBar|SliverAppBar)\b/, "Scaffold · AppBar", "ScreenFrame"],
-  [/\bshow(?:Dialog|ModalBottomSheet|BottomSheet|CupertinoDialog|CupertinoModalPopup|GeneralDialog)\b/, "확인창 · 바텀시트 직접 띄우기", "appNav.confirm · alert · sheet"],
+  [/\b\w*(?:Scaffold|NavigationBar|AppBar)\b/, "Scaffold · AppBar", "ScreenFrame"],
+  [/\bshow(?:Adaptive)?(?:Dialog|ModalBottomSheet|BottomSheet|CupertinoDialog|CupertinoModalPopup|CupertinoSheet|GeneralDialog)\b/, "확인창 · 바텀시트 직접 띄우기", "appNav.confirm · alert · sheet"],
 ];
 
 /** 문자열 안의 글자는 코드가 아니다 */
@@ -42,7 +43,7 @@ function walk(dir) {
 
 function main() {
   const problems = walk("lib")
-    .filter((p) => p.endsWith(".dart") && !p.startsWith(NAV_DIR))
+    .filter((p) => p.endsWith(".dart") && !p.startsWith(NAV_DIR) && p !== APP_ENTRY)
     .flatMap((path) =>
       directHits(readFileSync(path, "utf8")).map(({ line, what, instead }) => ({
         path,
