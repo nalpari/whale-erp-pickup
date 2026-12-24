@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
-import '../home_shell.dart' show isMember;
+import '../api/api_client.dart' show isMember;
 import '../navigation/app_nav.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';

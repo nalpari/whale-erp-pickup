@@ -15,6 +15,7 @@ enum AppScreen {
   storeMain(ScreenKind.sub, '점포 메인', fallback: home),
   storeInfo(ScreenKind.sub, '매장정보', fallback: storeMain),
   menuDetail(ScreenKind.sub, '메뉴 상세', fallback: storeMain),
+  search(ScreenKind.sub, '검색하기', fallback: home),
   addressSearch(ScreenKind.popup, '주소검색', fallback: home);
 
   const AppScreen(this.kind, this.title, {this.fallback});

@@ -76,6 +76,12 @@ enum StoreSort {
 /// 5km 안만 보인다(F-STRLST).
 const nearLimit = 5000.0;
 
+/// 기준 위치에서 점포까지의 직선거리(m). 위치나 점포 좌표가 없으면 null.
+double? distanceTo(Place? place, StoreSummary s) =>
+    place == null || s.lat == null || s.lng == null
+    ? null
+    : Geolocator.distanceBetween(place.lat, place.lng, s.lat!, s.lng!);
+
 /// 「58m 도보 1분」 · 「1.2km 도보 18분」. 도보 60분이 넘으면 거리만(F-STRLST).
 String distanceText(double meters) {
   final m = meters.round();
@@ -117,18 +123,7 @@ List<(StoreSummary, double?)> arrange(
 }) {
   final rows = <(StoreSummary, double?)>[
     for (final s in stores)
-      if (!openOnly || s.isOpen)
-        (
-          s,
-          place == null || s.lat == null || s.lng == null
-              ? null
-              : Geolocator.distanceBetween(
-                  place.lat,
-                  place.lng,
-                  s.lat!,
-                  s.lng!,
-                ),
-        ),
+      if (!openOnly || s.isOpen) (s, distanceTo(place, s)),
   ];
   // 좌표가 없는 점포는 5km 안인지 알 수 없어 위치가 있을 때 보이지 않는다.
   if (place != null) rows.removeWhere((r) => r.$2 == null || r.$2! > nearLimit);
@@ -158,70 +153,108 @@ List<(StoreSummary, double?)> arrange(
   return rows;
 }
 
-abstract final class HomeApi {
-  static Future<T> _call<T>(
-    String label,
-    Future<Object?> Function() send,
-    T Function(Json) parse,
-  ) async {
-    try {
-      return parse((await send())! as Json);
-    } on ApiException {
-      rethrow;
-    } catch (e, st) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: e,
-          stack: st,
-          library: 'HomeApi',
-          context: ErrorDescription(label),
-        ),
-      );
-      throw const ApiException(0, ApiClient.failMessage);
+/// 홈 · 검색 · 즐겨찾기가 함께 쓰는 카드. 사진 주소가 5분 뒤 만료되어 4분이 지난 카드는 다시 받는다.
+class StoreCards {
+  static const fresh = Duration(minutes: 4);
+
+  /// 테스트에서 시각을 바꿔 끼운다.
+  DateTime Function() now = DateTime.now;
+
+  /// 요청했는데 응답에 없던 점포(그사이 숨겨짐)는 card 가 null 이다.
+  final _got = <int, ({StoreCard? card, DateTime at})>{};
+
+  bool has(int id) => _got.containsKey(id);
+  bool hidden(int id) => has(id) && _got[id]!.card == null;
+  StoreCard? operator [](int id) => _got[id]?.card;
+
+  /// [ids] 가운데 받지 않았거나 오래된 것을 20곳씩 받는다. 실패하면 [ApiException].
+  Future<void> fetch(Iterable<int> ids) async {
+    final stale = ids.where(_old).toList();
+    for (var i = 0; i < stale.length; i += 20) {
+      final part = stale.sublist(i, math.min(i + 20, stale.length));
+      final got = {for (final c in await HomeApi.cards(part)) c.id: c};
+      for (final id in part) {
+        _got[id] = (card: got[id], at: now());
+      }
     }
   }
 
-  static List<T> _items<T>(Json j, T Function(Json) parse) => [
-    for (final i in j['items'] as List) parse(i as Json),
-  ];
+  bool _old(int id) => !has(id) || now().difference(_got[id]!.at) > fresh;
 
-  static Future<List<StoreSummary>> stores() => _call(
+  /// [ids] 가운데 다시 받아야 하는 것이 있는지.
+  bool needs(Iterable<int> ids) => ids.any(_old);
+}
+
+/// 테스트에서 시험마다 새로 만든다.
+var storeCards = StoreCards();
+
+/// 서버 응답을 읽는다. 모양이 다르면 원인을 보고하고 실패 안내로 바꾼다.
+Future<T> parsed<T>(
+  String label,
+  Future<Object?> Function() send,
+  T Function(Json) parse,
+) async {
+  try {
+    return parse((await send())! as Json);
+  } on ApiException {
+    rethrow;
+  } catch (e, st) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: e,
+        stack: st,
+        library: 'api',
+        context: ErrorDescription(label),
+      ),
+    );
+    throw const ApiException(0, ApiClient.failMessage);
+  }
+}
+
+/// `{ items: [...] }` 의 items.
+List<T> items<T>(Json j, T Function(Json) parse) => [
+  for (final i in j['items'] as List) parse(i as Json),
+];
+
+abstract final class HomeApi {
+  static Future<List<StoreSummary>> stores() => parsed(
     'GET /pickup/stores',
     () => api.get('/pickup/stores'),
-    (j) => _items(j, StoreSummary.fromJson),
+    (j) => items(j, StoreSummary.fromJson),
   );
 
   /// 한 번에 20곳까지.
-  static Future<List<StoreCard>> cards(List<int> ids) => _call(
+  static Future<List<StoreCard>> cards(List<int> ids) => parsed(
     'GET /pickup/stores/cards',
     () => api.get(
       '/pickup/stores/cards',
       query: {'ids': (ids.toList()..sort()).join(',')},
     ),
-    (j) => _items(j, StoreCard.fromJson),
+    (j) => items(j, StoreCard.fromJson),
   );
 
   static Future<({List<AddressItem> items, int total})> searchAddress(
     String keyword,
     int page,
-  ) => _call(
+  ) => parsed(
     'POST /pickup/addresses/search',
     () => api.post('/pickup/addresses/search', {
       'keyword': keyword,
       'page': page,
     }),
-    (j) => (items: _items(j, AddressItem.fromJson), total: j['total'] as int),
+    (j) => (items: items(j, AddressItem.fromJson), total: j['total'] as int),
   );
 
-  static Future<({double lat, double lng})> coordinates(AddressItem a) => _call(
-    'POST /pickup/addresses/coordinates',
-    () => api.post('/pickup/addresses/coordinates', {
-      if (a.roadAddressBase.isNotEmpty) 'roadAddress': a.roadAddressBase,
-      if (a.jibunAddress.isNotEmpty) 'jibunAddress': a.jibunAddress,
-    }),
-    (j) => (
-      lat: (j['latitude'] as num).toDouble(),
-      lng: (j['longitude'] as num).toDouble(),
-    ),
-  );
+  static Future<({double lat, double lng})> coordinates(AddressItem a) =>
+      parsed(
+        'POST /pickup/addresses/coordinates',
+        () => api.post('/pickup/addresses/coordinates', {
+          if (a.roadAddressBase.isNotEmpty) 'roadAddress': a.roadAddressBase,
+          if (a.jibunAddress.isNotEmpty) 'jibunAddress': a.jibunAddress,
+        }),
+        (j) => (
+          lat: (j['latitude'] as num).toDouble(),
+          lng: (j['longitude'] as num).toDouble(),
+        ),
+      );
 }

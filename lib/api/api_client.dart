@@ -19,6 +19,10 @@ const int? devCustomerId = kReleaseMode
 /// 앱이 쓰는 서버 호출부. 앱을 시작할 때 한 번 만든다.
 late ApiClient api;
 
+/// 로그인한 고객인지. 고객 인증이 생기기 전에는 가상 고객 번호가 있으면 회원으로 본다.
+/// 로그인 화면이 생기면 이것과 `askLogin` 만 바꾼다.
+bool get isMember => api.customerId != null;
+
 /// 서버가 거절했거나 닿지 않았다. [status] 0 은 연결 실패 · 시간 초과다.
 class ApiException implements Exception {
   const ApiException(this.status, this.message);

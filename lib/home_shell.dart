@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'favorites/favorite_state.dart';
+import 'favorites/favorites_tab.dart';
 import 'home/home_tab.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
@@ -41,11 +43,8 @@ class _HomeShellState extends State<HomeShell> {
       }
       return;
     }
-    // 홈 말고는 회원만 연다. 비회원이면 로그인 화면으로 보낸다(F-STRLST).
-    if (tab != AppScreen.home && !isMember) {
-      appNav.toast('로그인 화면은 준비 중입니다.');
-      return;
-    }
+    // 홈 말고는 회원만 연다. 비회원이면 로그인 화면으로 보낸다(F-STRLST · FAV-01).
+    if (tab != AppScreen.home && !isMember) return askLogin();
     appNav.tab.value = tab;
   }
 
@@ -54,8 +53,12 @@ class _HomeShellState extends State<HomeShell> {
     valueListenable: appNav.tab,
     builder: (context, tab, _) => ScreenFrame(
       screen: tab,
+      // 찜 탭 글자는 「찜」, 화면명은 「즐겨찾기」다(S-FVLIST).
+      title: tab == AppScreen.favorites ? '즐겨찾기' : null,
       background: Colors.white,
-      action: tab == AppScreen.home ? const CartButton() : null,
+      action: tab == AppScreen.home || tab == AppScreen.favorites
+          ? const CartButton()
+          : null,
       bottom: _TabBar(current: tab, onSelect: _select),
       child: IndexedStack(
         index: AppScreen.tabs.indexOf(tab),
@@ -63,9 +66,13 @@ class _HomeShellState extends State<HomeShell> {
           for (final t in AppScreen.tabs)
             PrimaryScrollController(
               controller: _scrolls[t]!,
-              child: t == AppScreen.home
-                  ? const HomeTab()
-                  : Center(child: Text('${t.title} 준비 중', style: AppText.body)),
+              child: switch (t) {
+                AppScreen.home => const HomeTab(),
+                AppScreen.favorites => const FavoritesTab(),
+                _ => Center(
+                  child: Text('${t.title} 준비 중', style: AppText.body),
+                ),
+              },
             ),
         ],
       ),
@@ -136,7 +143,3 @@ class _TabBar extends StatelessWidget {
     ),
   );
 }
-
-/// 로그인한 고객인지. 고객 인증이 생기기 전에는 가상 고객 번호가 있으면 회원으로 본다.
-/// 로그인 화면이 생기면 [HomeShell] 의 비회원 처리와 함께 이것만 바꾼다.
-bool get isMember => devCustomerId != null;

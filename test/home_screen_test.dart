@@ -150,7 +150,9 @@ void main() {
     expect(_device.requests, 0);
     final names = [
       for (final t in tester.widgetList<Text>(find.textContaining('점')))
-        if (t.data case final d? when d.endsWith('점')) d,
+        if ((t.data ?? t.textSpan?.toPlainText()) case final d?
+            when d.endsWith('점'))
+          d,
     ];
     expect(names, ['먼점', '중간점', '가까운점']);
     expect(find.text(' 중구 무교동'), findsNothing);
