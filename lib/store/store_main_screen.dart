@@ -89,13 +89,12 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
       (StoreHead?, StoreMenus?),
       (AsyncError?, AsyncError?)
     > catch (e) {
-      final err = e.errors.$1?.error ?? e.errors.$2?.error;
+      // StoreApi 는 ApiException 만 던진다.
+      final failure =
+          (e.errors.$1?.error ?? e.errors.$2?.error)! as ApiException;
       if (!mounted || seq != _loadSeq) return;
-      final failure = err is ApiException
-          ? err
-          : const ApiException(0, ApiClient.failMessage);
       // 보고 있던 화면은 유지하고 알리기만 한다.
-      // 위에 메뉴 상세 등이 떠 있으면 알리지 않는다.
+      // 이 화면이 맨 위일 때만 알린다(메뉴 상세 · 전체 분류 시트 · 사진 크게 보기가 떠 있으면 생략).
       if (_data != null) {
         if (ModalRoute.of(context)?.isCurrent ?? false) {
           appNav.toast(failure.message);

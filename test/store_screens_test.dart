@@ -317,6 +317,74 @@ void main() {
     expect(button.onPressed, isNull);
   });
 
+  testWidgets('점포 메인: 스크롤하면 탭이 따라오고, 맨 아래면 마지막 탭이다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    ChoiceChip chip(String name) =>
+        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name));
+    final list = find.byType(CustomScrollView);
+    // 40 씩 내리며 논커피 탭이 선택되는 순간을 찾는다.
+    for (var i = 0; i < 80 && !chip('논커피').selected; i++) {
+      await tester.drag(list, const Offset(0, -40));
+      await tester.pump();
+    }
+    expect(chip('논커피').selected, isTrue);
+    // 그 순간 논커피 분류의 윗변(제목보다 구분선 1 + 여백 20 위)이 탭 줄 아래 끝을 막 넘었다.
+    final tabsBottom = tester
+        .getRect(find.widgetWithText(ChoiceChip, '논커피'))
+        .bottom;
+    final sectionTop = tester.getTopLeft(find.text('논커피').last).dy - 21;
+    expect(sectionTop, inInclusiveRange(tabsBottom - 41, tabsBottom + 1));
+    await tester.fling(list, const Offset(0, -3000), 3000);
+    await tester.pumpAndSettle();
+    expect(chip('디저트').selected, isTrue);
+  });
+
+  testWidgets('점포 메인: 분류 없이 메뉴만 있으면 탭 없이 한 목록이다(SMN-03)', (tester) async {
+    _routes['/pickup/stores/1/menus'] = {
+      'sections': <Object>[],
+      'uncategorized': [_menu(10, '말차라떼')],
+    };
+    await _open(tester, AppScreen.storeMain);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('준비된 메뉴가 없습니다.'), findsNothing);
+    await _tap(tester, find.text('말차라떼'));
+    await tester.pumpAndSettle();
+    expect(find.text('옵션 설정'), findsOneWidget);
+  });
+
+  testWidgets('점포 메인: 다시 읽기가 실패해도 보던 목록은 유지하고 안내만 한다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    _routes.remove('/pickup/stores/1/menus');
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('말차라떼'), findsOneWidget);
+    expect(find.text('점포를 찾을 수 없습니다.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('메뉴 상세: 응답 모양이 틀리면 실패 문구와 다시 불러오기', (tester) async {
+    (_routes['/pickup/stores/1/menus/10']! as Map)['priceAmount'] = null;
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    // 원인은 오류 보고로 기록된다.
+    expect(tester.takeException(), isA<TypeError>());
+    expect(find.text(ApiClient.failMessage), findsOneWidget);
+    expect(find.text('다시 불러오기'), findsOneWidget);
+  });
+
+  testWidgets('메뉴 상세: 일시품절 메뉴는 필수를 선택해도 담기가 꺼진다', (tester) async {
+    (_routes['/pickup/stores/1/menus/10']! as Map)['isSoldOut'] = true;
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    await _tap(tester, find.text('HOT'));
+    await tester.pump();
+    final button = tester.widget<TextButton>(
+      find.ancestor(of: find.text('일시품절'), matching: find.byType(TextButton)),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   testWidgets('점포 정보: 영업시간 문구 · 전화 표기 · 빈 묶음 숨김', (tester) async {
     await _open(tester, AppScreen.storeInfo);
     expect(find.text('월화수목 07:30~21:00'), findsOneWidget);
@@ -327,5 +395,15 @@ void main() {
     expect(find.text('매장소개/공지'), findsNothing);
     expect(find.text('SNS'), findsNothing);
     expect(find.text('브레이크 타임'), findsNothing);
+  });
+
+  testWidgets('점포 정보: 웹 주소가 아닌 SNS 는 열지 않고 알린다', (tester) async {
+    (_routes['/pickup/stores/1/info']! as Map)['snsUrl'] =
+        'intent://x#Intent;end';
+    await _open(tester, AppScreen.storeInfo);
+    await _tap(tester, find.text('intent://x#Intent;end'));
+    await tester.pump();
+    expect(find.text('열 수 없는 주소입니다.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
   });
 }

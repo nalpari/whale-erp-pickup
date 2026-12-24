@@ -62,13 +62,24 @@ Future<void> _open(Uri uri) async {
   final ok = await launchUrl(
     uri,
     mode: LaunchMode.externalApplication,
-  ).catchError((Object _) => false);
+  ).catchError(_launchFailed);
   if (!ok) appNav.toast('열 수 있는 앱이 없습니다.');
 }
 
-/// SNS 주소. 스킴이 없으면(instagram.com/…) https 로 본다. 깨진 주소는 열 수 없다는 안내로 이어진다.
-Uri _snsUri(String url) =>
-    Uri.tryParse(url.contains('://') ? url : 'https://$url') ?? Uri();
+bool _launchFailed(Object e) {
+  debugPrint('launchUrl: $e');
+  return false;
+}
+
+/// SNS 주소. 점포가 넣는 값이라 웹 주소(http · https)만 연다. 스킴이 없으면(instagram.com/…) https 로 본다.
+Uri? _snsUri(String url) {
+  final u = Uri.tryParse(url.contains('://') ? url : 'https://$url');
+  return u != null &&
+          (u.isScheme('http') || u.isScheme('https')) &&
+          u.host.isNotEmpty
+      ? u
+      : null;
+}
 
 /// 카카오맵 앱, 없으면 카카오맵 웹 지도(SIF-03).
 Future<void> _openMap(StoreInfo i) async {
@@ -76,7 +87,7 @@ Future<void> _openMap(StoreInfo i) async {
   final opened = await launchUrl(
     app,
     mode: LaunchMode.externalApplication,
-  ).catchError((Object _) => false);
+  ).catchError(_launchFailed);
   if (opened) return;
   await _open(
     Uri.parse(
@@ -158,7 +169,10 @@ class _InfoBody extends StatelessWidget {
         if (i.snsUrl != null)
           _Group('SNS', [
             InkWell(
-              onTap: () => _open(_snsUri(i.snsUrl!)),
+              onTap: () {
+                final u = _snsUri(i.snsUrl!);
+                u == null ? appNav.toast('열 수 없는 주소입니다.') : _open(u);
+              },
               child: Row(
                 children: [
                   const Icon(Icons.camera_alt_outlined, size: 20),

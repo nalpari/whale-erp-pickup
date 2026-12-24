@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../api/api_client.dart';
 import '../widgets/badges.dart';
 
@@ -260,13 +262,22 @@ class MenuDetail {
   final List<OptionSet> optionSets;
 }
 
-/// 점포 화면 API. 응답 모양이 틀리면 연결 문제와 같이 실패로 본다.
+/// 점포 화면 API. 무엇이 실패하든 화면에는 ApiException 만 올라간다 — 응답 모양 오류 등은 status 0 으로 바꾸고 원인을 보고한다.
 abstract final class StoreApi {
   static Future<T> _read<T>(String path, T Function(Json) parse) async {
-    final body = await api.get(path);
     try {
-      return parse(body! as Json);
-    } on TypeError {
+      return parse((await api.get(path))! as Json);
+    } on ApiException {
+      rethrow;
+    } catch (e, st) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: st,
+          library: 'StoreApi',
+          context: ErrorDescription('GET $path'),
+        ),
+      );
       throw const ApiException(0, ApiClient.failMessage);
     }
   }

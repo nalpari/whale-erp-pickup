@@ -36,7 +36,10 @@ class AppPhoto extends StatelessWidget {
       fit: fit,
       width: double.infinity,
       height: double.infinity,
-      errorBuilder: (_, _, _) => empty,
+      errorBuilder: (_, e, _) {
+        debugPrint('AppPhoto: $e');
+        return empty;
+      },
     );
   }
 }
