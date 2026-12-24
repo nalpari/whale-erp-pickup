@@ -178,6 +178,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
   });
 
   Future<void> _submit() async {
+    if (_busy) return;
+    // 기다리는 사이에 약관이 열리면 가입 화면 대신 그 바텀시트가 완료 화면으로 바뀐다.
+    cancelTermsSheet();
     final session = MemberScope.read(context);
     final email = _email.text.trim();
     setState(() {

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
-import '../home_shell.dart' show isMember;
+import '../member/member_api.dart';
+import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
@@ -174,9 +175,20 @@ class _LocationSheetState extends State<LocationSheet> {
     )) {
       return;
     }
+    if (!mounted) return;
+    final session = MemberScope.read(context);
     try {
       await LocationStore.withdraw();
       appNav.close(LocationAction.withdrawn);
+      // 회원은 서버에 저장한 동의도 함께 철회한다(F-LOCSET).
+      if (session.value != null) {
+        await session.api.saveConsent(Consent.location, false);
+      }
+    } on MemberError catch (e) {
+      // 접속이 끝난 것은 MemberSession 이 알린다.
+      if (e != MemberError.signedOut) {
+        appNav.toast('이 기기에서는 철회했지만 회원 정보에 저장하지 못했습니다.\n환경설정에서 다시 꺼 주세요.');
+      }
     } catch (e, st) {
       reportLocationError(e, st, 'withdraw');
       appNav.toast('동의를 철회하지 못했습니다.');

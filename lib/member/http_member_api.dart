@@ -409,8 +409,11 @@ class HttpMemberApi implements MemberApi {
   }
 
   Future<void> _end() async {
-    await _clear();
-    onSignedOut?.call();
+    final cleared = _clear();
+    final login = _login;
+    await cleared;
+    // 저장소를 비우는 사이에 다시 로그인했으면 새 회원에게 만료를 알리지 않는다.
+    if (login == _login) onSignedOut?.call();
   }
 
   Future<Map<String, dynamic>> _send(

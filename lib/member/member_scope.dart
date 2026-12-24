@@ -48,10 +48,13 @@ Future<T?> loadOrLeave<T>(State state, Future<T> Function() load) async {
     } on MemberError catch (e) {
       // 접속이 끝난 것은 MemberSession 이 알리고 화면을 닫는다.
       if (!state.mounted || e == MemberError.signedOut) return null;
+      // 닫히는 중에도 mounted 는 참이다. 이미 나간 화면의 오류는 알리지 않는다.
+      final route = ModalRoute.of(state.context);
+      if (route?.isActive == false) return null;
       if (await appNav.confirm(e.message, ok: '다시 시도')) continue;
       if (!state.mounted) return null;
       // 그사이 위에 다른 창이 떠 있으면 그 창이 닫힌다. 화면을 나가지 않으니 다시 불러온다.
-      if (ModalRoute.of(state.context)?.isCurrent == false) continue;
+      if (route?.isCurrent == false) continue;
       appNav.close();
       return null;
     }

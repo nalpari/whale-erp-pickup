@@ -11,6 +11,9 @@ import '../member_scope.dart';
 /// 본문을 불러오는 중인 화면. 한 화면에서 연달아 누르면 바텀시트가 여러 장 열린다.
 ModalRoute<Object?>? _loading;
 
+/// 불러오는 중인 약관을 열지 않는다. 화면을 바꿀 요청(회원가입)을 보내기 전에 부른다.
+void cancelTermsSheet() => _loading = null;
+
 /// 불러온 뒤에도 누른 화면이 맨 위에 있을 때만 바텀시트를 연다.
 Future<T?> _load<T>(BuildContext context, Future<T> Function() work) async {
   final route = ModalRoute.of(context);
@@ -18,9 +21,11 @@ Future<T?> _load<T>(BuildContext context, Future<T> Function() work) async {
   _loading = route;
   try {
     final value = await work();
-    return context.mounted && route?.isCurrent != false ? value : null;
+    return context.mounted && _loading == route && route?.isCurrent != false
+        ? value
+        : null;
   } on MemberError catch (e) {
-    if (context.mounted && route?.isCurrent != false) {
+    if (context.mounted && _loading == route && route?.isCurrent != false) {
       await appNav.alert(e.message);
     }
     return null;

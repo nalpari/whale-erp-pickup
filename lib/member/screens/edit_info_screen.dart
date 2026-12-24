@@ -204,6 +204,7 @@ class _NewPasswordSheetState extends State<_NewPasswordSheet> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;

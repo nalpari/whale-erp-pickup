@@ -6,6 +6,7 @@ import '../../navigation/screens.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/form_parts.dart';
+import '../../home/location.dart';
 import '../member_api.dart';
 import '../member_rules.dart';
 import '../member_scope.dart';
@@ -39,6 +40,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     if (!_noticeRead) {
       await appNav.alert('탈퇴 유의사항 확인을 선택하지 않았습니다.');
       return;
@@ -50,6 +52,12 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         reasons: _selected,
         comment: _comment.text.trim(),
       );
+      try {
+        await LocationStore.purge();
+      } catch (e, st) {
+        // 탈퇴는 끝났으므로 안내와 화면 이동은 그대로 한다.
+        reportLocationError(e, st, 'purge');
+      }
       await appNav.alert('회원탈퇴가 완료되었습니다.');
       appNav.goTab(AppScreen.home);
       session.value = null;

@@ -298,6 +298,7 @@ class _FindPasswordState extends State<_FindPassword> {
     Future<void> Function(MemberApi api) work,
     void Function(MemberError e) onError,
   ) async {
+    if (_busy) return;
     final asked = (_email.text, _code.text);
     setState(() {
       _busy = true;

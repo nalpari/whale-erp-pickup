@@ -133,12 +133,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final api = MemberScope.read(context).api;
     final isLocation = consent == Consent.location;
     if (!agreed) {
-      final at = await api.saveConsent(consent, false);
-      // 홈은 이 기기의 동의로 현재 위치를 읽으므로 함께 철회한다(MBR-46).
+      // 홈은 이 기기의 동의로 현재 위치를 읽으므로 함께 철회한다(MBR-46). 서버의 답을 받지 못해도 위치를 읽지 않게 먼저 한다.
       if (isLocation && await LocationStore.agreed()) {
         await LocationStore.withdraw();
       }
-      return at;
+      return api.saveConsent(consent, false);
     }
     var terms = isLocation ? null : _marketing;
     while (true) {

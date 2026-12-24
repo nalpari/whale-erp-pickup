@@ -165,6 +165,23 @@ abstract final class LocationStore {
     withdrawals.value++;
   }
 
+  /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기한다(MBR-37). 마지막 주소는 기기 값이라 유지한다.
+  static Future<void> purge() async {
+    final p = await _prefs;
+    for (final key in [
+      _agreed,
+      _version,
+      _agreedAt,
+      _withdrawnAt,
+      _paused,
+      _records,
+      _history,
+    ]) {
+      await p.remove(key);
+    }
+    withdrawals.value++;
+  }
+
   /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.
   /// ponytail: 개수 · 보관 기간 제한 없음, 정해지면 넣는다.
   static Future<void> record() async {

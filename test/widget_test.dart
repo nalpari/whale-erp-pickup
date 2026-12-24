@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
 import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/home/location.dart';
+import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
@@ -109,6 +110,54 @@ class SlowApi extends DemoMemberApi {
     await Future<void>.delayed(const Duration(milliseconds: 10));
     onSignedOut?.call();
     throw MemberError.signedOut;
+  }
+}
+
+/// 실패하거나 답을 미루고, 부른 횟수를 센다.
+class FlakyApi extends DemoMemberApi {
+  bool fail = false;
+  Completer<void>? loading;
+  Completer<void>? termsGate;
+  Completer<void>? signUpGate;
+  int signUps = 0;
+  int withdrawals = 0;
+
+  @override
+  Future<Map<Consent, bool>> consents() async {
+    await loading?.future;
+    return super.consents();
+  }
+
+  @override
+  Future<DateTime> saveConsent(
+    Consent consent,
+    bool agreed, {
+    String? termsVersion,
+  }) {
+    if (fail) throw MemberError.network;
+    return super.saveConsent(consent, agreed, termsVersion: termsVersion);
+  }
+
+  @override
+  Future<Terms> terms(TermsType type) async {
+    await termsGate?.future;
+    return super.terms(type);
+  }
+
+  @override
+  Future<Member> signUp(SignUpInput input) async {
+    signUps++;
+    await signUpGate?.future;
+    return super.signUp(input);
+  }
+
+  @override
+  Future<void> withdraw({
+    required Set<WithdrawReason> reasons,
+    required String comment,
+  }) {
+    withdrawals++;
+    return super.withdraw(reasons: reasons, comment: comment);
   }
 }
 
@@ -856,6 +905,116 @@ void main() {
     await toastGone(t);
     await systemBack(t);
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('탈퇴하면 기기의 위치 동의 기록과 확인자료도 파기한다(MBR-37)', (t) async {
+    await start(t, member: true);
+    await LocationStore.agree();
+    await LocationStore.record();
+    appNav.push<void>(AppScreen.withdraw);
+    await t.pumpAndSettle();
+    await tap(t, find.text('탈퇴 유의사항을 확인했습니다.'));
+    await tap(t, button('회원탈퇴 및 데이터 삭제하기'));
+    await tap(t, button('확인'));
+    expect(session.value, isNull);
+    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.records(), isEmpty);
+    expect(await LocationStore.history(), isEmpty);
+  });
+
+  testWidgets('위치 시트에서 동의를 철회하면 회원 정보의 동의도 꺼진다', (t) async {
+    final flaky = FlakyApi();
+    await start(t, member: true, use: flaky);
+    await flaky.saveConsent(Consent.location, true);
+    for (final fail in [true, false]) {
+      flaky.fail = fail;
+      await LocationStore.agree();
+      unawaited(
+        appNav.sheet<Object>(
+          const LocationSheet(saved: null, agreed: true, paused: false),
+        ),
+      );
+      await t.pumpAndSettle();
+      await tap(t, find.text('위치기반서비스 동의 철회'));
+      await tap(t, button('철회'));
+      expect(await LocationStore.agreed(), isFalse);
+      expect(
+        find.textContaining('회원 정보에 저장하지 못했습니다.'),
+        fail ? findsOneWidget : findsNothing,
+      );
+      expect((await flaky.consents())[Consent.location], fail);
+      await toastGone(t);
+    }
+  });
+
+  testWidgets('서버가 답하지 않아도 환경설정에서 위치 동의를 끄면 기기는 위치를 쓰지 않는다', (t) async {
+    final flaky = FlakyApi();
+    await start(t, member: true, use: flaky);
+    await flaky.saveConsent(Consent.location, true);
+    await LocationStore.agree();
+    appNav.push<void>(AppScreen.settings);
+    await t.pumpAndSettle();
+    flaky.fail = true;
+    await tap(t, find.byType(Switch).last);
+    expect(await LocationStore.agreed(), isFalse);
+    await tap(t, button('확인'));
+    expect(t.widget<Switch>(find.byType(Switch).last).value, isTrue);
+  });
+
+  testWidgets('나가는 중인 화면의 조회 오류는 알리지 않는다', (t) async {
+    final flaky = FlakyApi()..loading = Completer<void>();
+    await start(t, member: true, use: flaky);
+    appNav.push<void>(AppScreen.settings);
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    appNav.back();
+    await t.pump();
+    flaky.loading!.completeError(MemberError.network);
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pumpAndSettle();
+    expect(button('다시 시도'), findsNothing);
+    expect(title(t), '홈');
+  });
+
+  testWidgets('회원가입 · 탈퇴를 연달아 눌러도 한 번만 보내고, 기다리는 사이 약관이 열리지 않는다', (t) async {
+    final flaky = FlakyApi();
+    await start(t, use: flaky);
+    await tap(t, button('회원가입'));
+    await type(t, '이메일', 'new@whale.test');
+    await tap(t, button('중복확인'));
+    await type(t, '비밀번호', 'abcd123!');
+    await type(t, '비밀번호 확인', 'abcd123!');
+    await type(t, '이름', '홍길동');
+    await type(t, '휴대폰번호', '010-1234-5678');
+    await tap(t, button('인증번호 받기'));
+    await type(t, '인증번호', '1234');
+    await tap(t, button('확인'));
+    await tap(t, find.text('전체 동의'));
+    flaky.termsGate = Completer<void>();
+    await t.tap(find.text('개인정보처리방침').last);
+    await t.pump();
+    flaky.signUpGate = Completer<void>();
+    final signUp = t.widget<TextButton>(button('회원가입')).onPressed!;
+    signUp();
+    signUp();
+    flaky.termsGate!.complete();
+    await t.pumpAndSettle();
+    expect(button('닫기'), findsNothing);
+    flaky.signUpGate!.complete();
+    await t.pumpAndSettle();
+    expect(flaky.signUps, 1);
+    expect(find.text('회원가입이 완료되었습니다'), findsOneWidget);
+
+    appNav.goTab(AppScreen.home);
+    appNav.push<void>(AppScreen.withdraw);
+    await t.pumpAndSettle();
+    await tap(t, find.text('탈퇴 유의사항을 확인했습니다.'));
+    final withdraw = t.widget<TextButton>(button('회원탈퇴 및 데이터 삭제하기')).onPressed!;
+    withdraw();
+    withdraw();
+    await t.pumpAndSettle();
+    expect(flaky.withdrawals, 1);
+    await tap(t, button('확인'));
   });
 
   testWidgets('작은 화면과 큰 글자에서도 넘치지 않는다', (t) async {

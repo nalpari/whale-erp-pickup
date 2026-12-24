@@ -55,6 +55,22 @@ class FakeServer {
   });
 }
 
+/// 삭제가 [gate] 를 기다린다.
+class _SlowDelete extends FakeTokenStore {
+  Completer<void>? gate;
+  bool waiting = false;
+
+  @override
+  Future<void> write(String key, String? value) async {
+    if (value == null && gate != null) {
+      waiting = true;
+      await gate!.future;
+      return;
+    }
+    await super.write(key, value);
+  }
+}
+
 void main() {
   late FakeServer server;
   late FakeTokenStore store;
@@ -275,6 +291,25 @@ void main() {
       async.flushMicrotasks();
       expect(signedOut, 1);
     });
+  });
+
+  test('앞 회원의 만료를 처리하는 사이에 다시 로그인하면 새 회원에게 만료를 알리지 않는다', () async {
+    final slow = _SlowDelete();
+    store = slow;
+    api = open();
+    await login();
+    server.replies['GET auth/me'] = (_) =>
+        FakeServer.json(401, {'message': ''});
+    server.replies['POST auth/refresh'] = (_) =>
+        FakeServer.json(401, {'message': '만료'});
+    slow.gate = Completer<void>();
+    final restored = api.restore();
+    await pumpEventQueue();
+    expect(slow.waiting, isTrue);
+    await login();
+    slow.gate!.complete();
+    await restored;
+    expect(signedOut, 0);
   });
 
   test('저장소가 답하지 않아도 첫 화면은 연다', () {
