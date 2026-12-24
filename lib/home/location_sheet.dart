@@ -36,7 +36,11 @@ Future<Located> locate() async {
 Future<Place?> _read() async {
   final r = await deviceLocation.read();
   if (r == null) return null;
-  await LocationStore.record();
+  try {
+    await LocationStore.record();
+  } catch (e, st) {
+    reportLocationError(e, st, 'LocationStore.record');
+  }
   return Place.current(
     r.lat,
     r.lng,
@@ -65,8 +69,6 @@ Future<Located> _useCurrentLocation() async {
     if (await appNav.sheet<bool>(const _TermsSheet()) != true) return stop;
     await LocationStore.agree();
   }
-  // 일시 중지 중에 누르면 다시 켠다(동의는 다시 받지 않는다).
-  await LocationStore.setPaused(false);
   var p = await deviceLocation.permission();
   if (p == LocationPermission.denied) {
     if (await appNav.sheet<bool>(const _PermissionGuide()) != true) return stop;
@@ -79,7 +81,10 @@ Future<Located> _useCurrentLocation() async {
     }
     return stop;
   }
-  if (!granted(p)) return stop;
+  if (!granted(p)) {
+    appNav.toast('현재 위치를 확인할 수 없습니다.');
+    return stop;
+  }
   if (!await deviceLocation.serviceOn()) {
     if (await appNav.confirm('기기의 위치 서비스가 꺼져 있습니다.', ok: '설정 열기')) {
       await deviceLocation.openLocationSettings();
@@ -87,7 +92,12 @@ Future<Located> _useCurrentLocation() async {
     return stop;
   }
   final place = await _read();
-  if (place == null) appNav.toast('현재 위치를 확인할 수 없습니다.');
+  if (place == null) {
+    appNav.toast('현재 위치를 확인할 수 없습니다.');
+  } else {
+    // 일시 중지 중에 눌렀으면 읽은 뒤 다시 켠다(동의는 다시 받지 않는다).
+    await LocationStore.setPaused(false);
+  }
   return (place: place, failed: place == null);
 }
 
@@ -115,15 +125,25 @@ class _LocationSheetState extends State<LocationSheet> {
 
   Future<void> _current() async {
     setState(() => _busy = true);
-    final r = await useCurrentLocation();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (r.place != null || r.failed) appNav.close(r);
+    try {
+      final r = await useCurrentLocation();
+      if (r.place != null || r.failed) appNav.close(r);
+    } catch (e, st) {
+      reportLocationError(e, st, 'useCurrentLocation');
+      appNav.toast('현재 위치를 확인할 수 없습니다.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _pause() async {
-    await LocationStore.setPaused(true);
-    appNav.close(LocationAction.paused);
+    try {
+      await LocationStore.setPaused(true);
+      appNav.close(LocationAction.paused);
+    } catch (e, st) {
+      reportLocationError(e, st, 'setPaused');
+      appNav.toast('일시 중지하지 못했습니다.');
+    }
   }
 
   Future<void> _withdraw() async {

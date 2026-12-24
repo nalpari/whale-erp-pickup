@@ -88,7 +88,10 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     try {
       final c = await HomeApi.coordinates(item);
       final place = Place.address(item.roadAddress, c.lat, c.lng);
-      await LocationStore.saveAddress(place);
+      // 저장하지 못해도 이번에는 그 주소를 쓴다.
+      await LocationStore.saveAddress(place).catchError(
+        (Object e, StackTrace st) => reportLocationError(e, st, 'saveAddress'),
+      );
       appNav.close(place);
     } on ApiException catch (e) {
       // 좌표를 찾지 못하면 기준 위치를 바꾸지 않는다.
@@ -130,7 +133,19 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     if (_keyword.isEmpty) return const _Examples();
     if (_items.isEmpty) {
       if (_loading) return const Center(child: CircularProgressIndicator());
-      return Center(child: Text(_error ?? '검색결과가 없습니다.', style: AppText.body));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error ?? '검색결과가 없습니다.', style: AppText.body),
+            if (_error != null)
+              TextButton(
+                onPressed: () => _load(fresh: true),
+                child: const Text('다시 시도'),
+              ),
+          ],
+        ),
+      );
     }
     final more = _items.length < _total;
     return NotificationListener<ScrollNotification>(

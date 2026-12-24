@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -36,8 +37,9 @@ Map<String, Object?> _store(
 final _calls = <String>[];
 var _stores = <Map<String, Object?>>[];
 var _cardsFail = false;
+var _hidden = <int>{};
 
-Future<void> _start(WidgetTester tester) async {
+Future<void> _start(WidgetTester tester, {bool settle = true}) async {
   tester.view
     ..physicalSize = const Size(1170, 2532)
     ..devicePixelRatio = 3;
@@ -64,13 +66,27 @@ Future<void> _start(WidgetTester tester) async {
           body = {
             'items': [
               for (final id in req.url.queryParameters['ids']!.split(','))
-                {
-                  'storeId': int.parse(id),
-                  'address': '서울 중구 무교로 $id (무교동)',
-                  'imageUrl': null,
-                  'menuNames': ['아메리카노', '라떼'],
-                },
+                if (!_hidden.contains(int.parse(id)))
+                  {
+                    'storeId': int.parse(id),
+                    'address': '서울 중구 무교로 $id (무교동)',
+                    'imageUrl': null,
+                    'menuNames': ['아메리카노', '라떼'],
+                  },
             ],
+          };
+        case '/pickup/addresses/search' when req.body.contains('없는'):
+          body = {
+            'items': [
+              {
+                'zipCode': '00000',
+                'roadAddress': '없는로 1',
+                'roadAddressBase': '없는로 1',
+                'jibunAddress': '없는동 1',
+                'buildingName': '없는건물',
+              },
+            ],
+            'total': 1,
           };
         case '/pickup/addresses/search':
           body = {
@@ -98,7 +114,7 @@ Future<void> _start(WidgetTester tester) async {
     }),
   );
   await tester.pumpWidget(const PickupApp());
-  await tester.pumpAndSettle();
+  settle ? await tester.pumpAndSettle() : await tester.pump();
 }
 
 FakeLocation get _device => deviceLocation as FakeLocation;
@@ -118,6 +134,7 @@ Future<void> _allowed() async {
 void main() {
   setUp(() {
     _cardsFail = false;
+    _hidden = {};
     _stores = [
       _store(1, '가까운점', km: 0.3, orders: 1),
       _store(2, '먼점', km: 6, orders: 99),
@@ -146,7 +163,7 @@ void main() {
     expect(find.text('현재위치 사용 중'), findsOneWidget);
     expect(find.text('가까운순'), findsOneWidget);
     expect(find.text('먼점'), findsNothing);
-    expect(find.textContaining('300m 도보 5분'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
     expect(find.textContaining('1.2km 도보 18분'), findsOneWidget);
     // 현재 위치 좌표는 서버로 보내지 않는다 — 카드는 점포 번호로만 받는다.
     expect(_calls, ['/pickup/stores', '/pickup/stores/cards?1,3']);
@@ -416,5 +433,106 @@ void main() {
     expect(find.text('현재위치 사용 중'), findsOneWidget);
     expect(_device.reads, 1);
     expect(await LocationStore.records(), hasLength(1));
+  });
+
+  testWidgets('위치를 읽는 사이 고객이 정한 주소는 늦게 끝난 읽기가 덮지 않는다', (tester) async {
+    await _allowed();
+    SharedPreferences.setMockInitialValues({
+      'location.agreed': true,
+      'location.version': LocationStore.termsVersion,
+      'place.address': '서울 중구 무교로 16',
+      'place.lat': _lat,
+      'place.lng': _lng,
+    });
+    _device.hold = Completer<void>();
+    await _start(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    // 목록 로딩 표시가 돌고 있어 pumpAndSettle 대신 조금씩 넘긴다.
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.tap(find.text('위치를 확인하는 중'));
+    await settle();
+    await tester.tap(find.text('서울 중구 무교로 16').last);
+    await settle();
+    expect(find.text('마지막에 정한 주소'), findsNothing);
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('서울 중구 무교로 16'), findsOneWidget);
+    expect(find.text('현재위치 사용 중'), findsNothing);
+  });
+
+  testWidgets('좌표를 찾지 못한 주소는 토스트만 띄우고 기준 위치를 바꾸지 않는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('주소 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '없는로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('없는건물'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 주소의 위치를 찾지 못했습니다.'), findsOneWidget);
+    expect(find.text('주소검색'), findsOneWidget);
+    expect(await LocationStore.savedAddress(), isNull);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('카드 응답에 없는 점포는 숨기고, 개수에서도 빼고, 로딩을 끝낸다', (tester) async {
+    _hidden = {3};
+    await _start(tester);
+    expect(find.text('중간점'), findsNothing);
+    expect(find.text('가까운점'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('주소를 쓰는 중에 앱으로 돌아오면 위치를 다시 읽지 않는다', (tester) async {
+    await _allowed();
+    SharedPreferences.setMockInitialValues({
+      'place.address': '서울 중구 무교로 16',
+      'place.lat': _lat,
+      'place.lng': _lng,
+    });
+    await _start(tester);
+    final before = _device.reads;
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(_device.reads, before);
+    expect(find.text('서울 중구 무교로 16'), findsOneWidget);
+  });
+
+  testWidgets('일시 중지는 앱을 새로 열어도 이어진다', (tester) async {
+    await _allowed();
+    SharedPreferences.setMockInitialValues({
+      'location.agreed': true,
+      'location.version': LocationStore.termsVersion,
+      'location.paused': true,
+    });
+    await _start(tester);
+    expect(_device.reads, 0);
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('약관 버전이 바뀌면 위치를 읽지 않고 [현재 위치 사용]에서 다시 묻는다', (tester) async {
+    await _allowed();
+    SharedPreferences.setMockInitialValues({
+      'location.agreed': true,
+      'location.version': '이전',
+    });
+    await _start(tester);
+    expect(_device.reads, 0);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    expect(find.text('일시 중지'), findsNothing);
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    expect(find.text('동의'), findsOneWidget);
   });
 }

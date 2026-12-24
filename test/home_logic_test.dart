@@ -39,12 +39,6 @@ void main() {
     expect(distanceText(4100), '4.1km');
   });
 
-  test('직선거리', () {
-    expect(distance(37.5665, 126.978, 37.5665, 126.978), 0);
-    // 위도 1도 ≈ 111km
-    expect(distance(37, 127, 38, 127), closeTo(111195, 10));
-  });
-
   test('동 단위 주소(F-STRLST)', () {
     expect(dongAddress('서울 중구 무교로 16 (무교동)'), '중구 무교동');
     expect(dongAddress('서울특별시 중구 을지로 1 (을지로1가, 무슨빌딩)'), '중구 을지로1가');

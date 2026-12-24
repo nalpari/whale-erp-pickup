@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -41,8 +42,8 @@ class DeviceLocation {
   static Future<T> _guard<T>(Future<T> call, T fallback, String label) async {
     try {
       return await call;
-    } catch (e) {
-      debugPrint('DeviceLocation.$label: $e');
+    } catch (e, st) {
+      reportLocationError(e, st, 'DeviceLocation.$label');
       return fallback;
     }
   }
@@ -67,14 +68,31 @@ class DeviceLocation {
             : const LocationSettings(timeLimit: limit),
       );
       return (lat: p.latitude, lng: p.longitude);
-    } catch (e) {
-      debugPrint('DeviceLocation.read: $e');
+    } on TimeoutException {
+      return null; // 실내 · 지하
+    } on LocationServiceDisabledException {
+      return null;
+    } on PermissionDeniedException {
+      return null; // 확인과 읽기 사이에 권한을 껐다
+    } catch (e, st) {
+      reportLocationError(e, st, 'DeviceLocation.read');
       return null;
     }
   }
 }
 
 DeviceLocation deviceLocation = const DeviceLocation();
+
+/// 위치 실패는 화면을 막지 않고 마지막 주소로 넘어가지만, 예상하지 못한 원인은 보고한다.
+void reportLocationError(Object e, StackTrace st, String where) =>
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: e,
+        stack: st,
+        library: 'location',
+        context: ErrorDescription(where),
+      ),
+    );
 
 bool granted(LocationPermission p) =>
     p == LocationPermission.always || p == LocationPermission.whileInUse;
@@ -90,6 +108,7 @@ abstract final class LocationStore {
   static const _withdrawnAt = 'location.withdrawnAt';
   static const _paused = 'location.paused';
   static const _records = 'location.records';
+  static const _history = 'location.history';
   static const _address = 'place.address';
   static const _lat = 'place.lat';
   static const _lng = 'place.lng';
@@ -108,7 +127,22 @@ abstract final class LocationStore {
     await p.setBool(_agreed, true);
     await p.setString(_version, termsVersion);
     await p.setString(_agreedAt, DateTime.now().toIso8601String());
+    await _log(p, '동의');
   }
+
+  /// 동의 · 철회 내력. 다시 동의해도 앞의 기록을 덮지 않는다.
+  static Future<void> _log(SharedPreferences p, String action) =>
+      p.setStringList(_history, [
+        ...?p.getStringList(_history),
+        jsonEncode({
+          'at': DateTime.now().toIso8601String(),
+          'action': action,
+          'version': termsVersion,
+        }),
+      ]);
+
+  static Future<List<String>> history() async =>
+      (await _prefs).getStringList(_history) ?? const [];
 
   /// 일시 중지: 동의는 그대로이고 위치를 읽지 않는다. 앱을 다시 열어도 이어진다.
   static Future<bool> paused() async =>
@@ -124,6 +158,7 @@ abstract final class LocationStore {
     await p.setString(_withdrawnAt, DateTime.now().toIso8601String());
     await p.remove(_records);
     await p.remove(_paused);
+    await _log(p, '철회');
   }
 
   /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:geolocator/geolocator.dart';
 import 'package:pickup/home/location.dart';
 
@@ -18,6 +20,9 @@ class FakeLocation extends DeviceLocation {
   int requests = 0;
   int reads = 0;
   int settingsOpened = 0;
+
+  /// 채워 두면 읽기가 이것이 끝날 때까지 기다린다.
+  Completer<void>? hold;
 
   @override
   Future<bool> serviceOn() async => service;
@@ -47,6 +52,7 @@ class FakeLocation extends DeviceLocation {
   @override
   Future<({double lat, double lng})?> read() async {
     reads++;
+    await hold?.future;
     return position;
   }
 }

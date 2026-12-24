@@ -66,10 +66,20 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void>? _relocating;
 
+  /// 기준 위치를 바꿀 때마다 올린다. 스스로 읽는 동안 고객이 위치를 정했으면 읽은 값을 버린다.
+  int _locSeq = 0;
+
   /// 겹쳐 부르면 앞의 것을 기다린다(위치를 두 번 읽지 않는다).
   Future<void> _relocate() => _relocating ??= () async {
-    final r = await locate();
-    if (mounted) _setLoc(r);
+    final seq = _locSeq;
+    Located r;
+    try {
+      r = await locate();
+    } catch (e, st) {
+      reportLocationError(e, st, 'locate');
+      r = (place: null, failed: true);
+    }
+    if (mounted && seq == _locSeq) _setLoc(r);
   }().whenComplete(() => _relocating = null);
 
   Future<void> _load() async {
@@ -88,6 +98,7 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   void _setLoc(Located loc) {
+    _locSeq++;
     setState(() {
       _loc = loc;
       _shown = HomeTab.page;
@@ -101,8 +112,12 @@ class _HomeTabState extends State<HomeTab> {
     return s == StoreSort.near && _place == null ? StoreSort.orders : s;
   }
 
+  /// 카드 응답에 없는 점포(숨김)는 빼고 센다.
   List<(StoreSummary, double?)> _rows({bool? openOnly}) => arrange(
-    _stores ?? const [],
+    [
+      for (final s in _stores ?? const <StoreSummary>[])
+        if (!_cards.containsKey(s.id) || _cards[s.id] != null) s,
+    ],
     place: _place,
     sort: _effectiveSort,
     openOnly: openOnly ?? _openOnly,

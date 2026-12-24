@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../api/api_client.dart';
 import '../store/store_models.dart' show Json;
@@ -75,25 +76,10 @@ enum StoreSort {
 /// 5km 안만 보인다(F-STRLST).
 const nearLimit = 5000.0;
 
-/// 직선거리(m).
-double distance(double lat1, double lng1, double lat2, double lng2) {
-  const r = 6371000.0;
-  double rad(double d) => d * math.pi / 180;
-  final dLat = rad(lat2 - lat1);
-  final dLng = rad(lng2 - lng1);
-  final a =
-      math.pow(math.sin(dLat / 2), 2) +
-      math.cos(rad(lat1)) *
-          math.cos(rad(lat2)) *
-          math.pow(math.sin(dLng / 2), 2);
-  return 2 * r * math.asin(math.sqrt(a));
-}
-
 /// 「58m 도보 1분」 · 「1.2km 도보 18분」. 도보 60분이 넘으면 거리만(F-STRLST).
 String distanceText(double meters) {
-  final d = meters < 1000
-      ? '${meters.round()}m'
-      : '${(meters / 1000).toStringAsFixed(1)}km';
+  final m = meters.round();
+  final d = m < 1000 ? '${m}m' : '${(meters / 1000).toStringAsFixed(1)}km';
   final walk = math.max(1, (meters / 67).ceil());
   return walk > 60 ? d : '$d 도보 $walk분';
 }
@@ -136,7 +122,12 @@ List<(StoreSummary, double?)> arrange(
           s,
           place == null || s.lat == null || s.lng == null
               ? null
-              : distance(place.lat, place.lng, s.lat!, s.lng!),
+              : Geolocator.distanceBetween(
+                  place.lat,
+                  place.lng,
+                  s.lat!,
+                  s.lng!,
+                ),
         ),
   ];
   // 좌표가 없는 점포는 5km 안인지 알 수 없어 위치가 있을 때 보이지 않는다.
@@ -203,7 +194,10 @@ abstract final class HomeApi {
   /// 한 번에 20곳까지.
   static Future<List<StoreCard>> cards(List<int> ids) => _call(
     'GET /pickup/stores/cards',
-    () => api.get('/pickup/stores/cards', query: {'ids': ids.join(',')}),
+    () => api.get(
+      '/pickup/stores/cards',
+      query: {'ids': (ids.toList()..sort()).join(',')},
+    ),
     (j) => _items(j, StoreCard.fromJson),
   );
 
