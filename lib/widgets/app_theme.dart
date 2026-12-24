@@ -1,20 +1,23 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
-/// 색 · 글자 값. Figma 「픽업오더 2026_Fin_Ver2.0」 화면에서 눈으로 옮긴 값이다.
+/// 색 · 글자 값. 디자인 가이드가 나오기 전의 임시값이라 화면 코드에 직접 쓰지 않고 여기서만 바꾼다.
+/// 글꼴은 기기 기본 글꼴이다.
 abstract final class AppColors {
   static const primary = Color(0xFF4D4DDC);
   static const ink = Color(0xFF172236);
-  static const label = Color(0xFF4B5A72);
   static const muted = Color(0xFF667389);
   static const soft = Color(0xFFDAE1EA);
   static const page = Color(0xFFF4F6FA);
-  static const line = Color(0xFFE3E7EF);
   static const fieldLine = Color(0xFFD8DDE8);
   static const error = Color(0xFFD92D43);
+  static const label = Color(0xFF4B5A72);
+  static const line = Color(0xFFE3E7EF);
   static const link = Color(0xFF1976D2);
   static const cardTop = Color(0xFF0C347C);
   static const cardBottom = Color(0xFF162C5E);
+  static const tabLine = Color(0xFFE9EDF3);
+  static const tabOff = Color(0xFFC4C7CC);
 }
 
 abstract final class AppText {
@@ -23,6 +26,7 @@ abstract final class AppText {
     fontWeight: FontWeight.w700,
     color: AppColors.ink,
   );
+  static const tab = TextStyle(fontSize: 10);
   static const body = TextStyle(
     fontSize: 15,
     height: 1.45,

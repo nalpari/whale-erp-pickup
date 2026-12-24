@@ -4,6 +4,7 @@
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 위치 권한 확인용 `geolocator` 플랫폼 패키지를 추가했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — iOS 에서 앱을 다시 설치하면 첫 실행에서 앞 로그인을 삭제한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면을 서버(`HttpMemberApi`)에 연결하고 `http` 를 추가했다. 약관 본문은 서버에서 받는다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면 이동 · 뒤로가기 공통 코드(`lib/navigation/`), 아래 탭, 서버 호출부(`lib/api/`), 테마를 Layout · Stack 에 반영했다.
 
 ## 2026-12-23
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면과 공통 화면 이동을 추가해 Layout 을 고쳤다. 약관 화면은 법무 검토 전 예시 문안(`lib/member/terms_draft.dart`)을 표시한다.

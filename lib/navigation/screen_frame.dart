@@ -12,6 +12,7 @@ class ScreenFrame extends StatelessWidget {
     required this.child,
     this.dirty = false,
     this.busy = false,
+    this.busyMessage,
     this.action,
     this.background = AppColors.page,
     this.bottom,
@@ -21,6 +22,7 @@ class ScreenFrame extends StatelessWidget {
   final Widget child;
   final bool dirty;
   final bool busy;
+  final String? busyMessage;
   final Widget? action;
   final Color background;
   final Widget? bottom;
@@ -31,6 +33,7 @@ class ScreenFrame extends StatelessWidget {
       screen: screen,
       dirty: dirty,
       busy: busy,
+      busyMessage: busyMessage,
       child: Scaffold(
         backgroundColor: background,
         appBar: AppBar(
@@ -38,7 +41,7 @@ class ScreenFrame extends StatelessWidget {
           automaticallyImplyLeading: false,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
-          shape: const Border(bottom: BorderSide(color: AppColors.line)),
+          shape: const Border(bottom: BorderSide(color: AppColors.page)),
           titleSpacing: screen.kind == ScreenKind.sub ? 8 : 22,
           title: Row(
             children: [
@@ -57,7 +60,7 @@ class ScreenFrame extends StatelessWidget {
                     color: AppColors.ink,
                   ),
                 ),
-              if (screen.kind == ScreenKind.sub) const SizedBox(width: 8),
+              if (screen.kind == ScreenKind.sub) const SizedBox(width: 14),
               Expanded(child: Text(screen.title, style: AppText.title)),
             ],
           ),
@@ -65,12 +68,19 @@ class ScreenFrame extends StatelessWidget {
             if (action != null)
               Padding(
                 padding: const EdgeInsets.only(right: 22),
-                child: Center(child: action),
+                child: Center(
+                  child: AbsorbPointer(absorbing: busy, child: action),
+                ),
               ),
           ],
         ),
-        body: SafeArea(child: child),
-        bottomNavigationBar: bottom,
+        body: AbsorbPointer(
+          absorbing: busy,
+          child: SafeArea(child: child),
+        ),
+        bottomNavigationBar: bottom == null
+            ? null
+            : AbsorbPointer(absorbing: busy, child: bottom),
       ),
     );
   }

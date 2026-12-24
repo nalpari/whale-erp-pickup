@@ -17,19 +17,22 @@ generated: { by: claude-code/opus-5.6, at: 2026-12-24T05:10:00Z }
 |---------------|---------|----------------------------------------------------|
 | Flutter       | stable  | Android · iOS 만. 웹 · 데스크톱 타깃 없음.          |
 | Dart SDK      | ^3.13.7 | `pubspec.yaml` `environment.sdk`.                   |
-| http          | ^1.6.0  | 서버 호출.                                         |
 | flutter_secure_storage | ^11.2.0 | 로그인 토큰 저장(Keychain · Keystore). Android 자동 백업은 끈다. iOS 는 앱을 삭제해도 Keychain 이 유지되어 설치 뒤 첫 실행에서 삭제한다(`ios/Runner/AppDelegate.swift`). |
 | geolocator_android · geolocator_apple · geolocator_platform_interface | ^5.0.2 · ^2.3.13 · ^4.2.6 | 기기 위치 권한 확인 · 요청. 묶음 패키지 `geolocator` 는 Windows 부품이 `flutter_secure_storage` 와 충돌해 쓰는 플랫폼만 넣었다. |
 | flutter_lints | ^6.0.0  | `analysis_options.yaml`(build · android · ios 제외). |
+| http          | ^1.6.0  | 서버 호출부(`lib/api/api_client.dart`).              |
 
 직원 근무 앱(`whale-erp-staff-mobile-app`)과 같은 기본 설정(최소 OS · 휴대전화 전용 · 세로 고정 · 출시 서명)이다.
 
 # Layout
 
-* `lib/main.dart` - 앱 진입점. 화면 목록의 화면마다 만들 위젯을 연결한다.
-* `lib/navigation/` - 화면 목록 · 공통 뒤로가기 · 공통 머리줄(PL-NAVBCK). 화면 코드는 Navigator 를 직접 쓰지 않는다.
+* `lib/main.dart` - 앱 진입점. `AppScreen` 마다 화면을 만드는 `_build` 가 있다. 점포 · 메뉴 화면은 아직 「준비 중」이다. 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다.
+* `lib/navigation/` - 화면 이동 · 뒤로가기 공통 코드(명세 보관소 PL-NAVBCK). `screens.dart` 화면 목록(NAV-15), `app_nav.dart` 이동(push · replace · reset) · 뒤로가기 · 확인창 · 바텀시트 · 토스트, `screen_frame.dart` 공통 머리줄. 화면 코드는 이것만 쓰고 `Navigator` · `PopScope` · `Scaffold` 를 직접 쓰지 않는다(`.github/scripts/back-navigation-check.mjs` 가 PR 에서 확인).
+* `lib/home_shell.dart` - 아래 탭 넷(홈 · 찜 · 주문내역 · 마이페이지). 비회원은 홈만 열리고 다른 탭을 누르면 로그인 화면이 열린다.
 * `lib/member/` - 회원 화면(로그인 · 가입 · 찾기 · 마이페이지 · 탈퇴 등). 서버 호출은 `HttpMemberApi`(whale-erp-api `/pickup/auth` · `/pickup/me` · `/pickup/terms`)이고 주소는 `--dart-define=PICKUP_API_URL=…` 로 준다. 주소가 없으면 로컬 확인용 `DemoMemberApi` 로 실행한다.
-* `lib/widgets/` - 색 · 글자 값과 버튼 · 입력 칸.
+* `lib/api/api_client.dart` - whale-erp-api `/pickup/*` 호출부. 서버 주소 `PICKUP_API_URL`, 개발 빌드의 가상 고객 번호 `PICKUP_DEV_CUSTOMER`(헤더 `x-pickup-dev-customer`).
+* `lib/widgets/` - 색 · 글자 테마(`app_theme.dart`)와 버튼 · 입력 칸.
+* `docs/화면-추가.md` - 화면을 얹는 방법.
 * `android/` · `ios/` - 플랫폼 설정. 번들 ID `kr.co.whaleerp.pickup` · 앱 이름 「웨일ERP 픽업」은 임시값이다.
 * 서버는 whale-erp-api 의 `/pickup/*` 모듈이다.
 * `docs/progress.md` - 계획 대비 진행 현황. 앱 코드를 바꾸는 커밋마다 갱신한다(`.githooks/pre-commit`).

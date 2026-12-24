@@ -18,7 +18,7 @@ class MemberSession extends ValueNotifier<Member?> {
   void _onSignedOut() {
     if (value == null) return;
     value = null;
-    if (appNav.navigatorKey.currentState == null) return;
+    if (!appNav.isReady) return;
     appNav.goTab(AppScreen.home);
     unawaited(appNav.alert(MemberError.signedOut.message));
   }

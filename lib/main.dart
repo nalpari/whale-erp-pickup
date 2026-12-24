@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'api/api_client.dart';
 import 'home_shell.dart';
 import 'member/demo_member_api.dart';
 import 'member/http_member_api.dart';
@@ -14,20 +15,23 @@ import 'member/screens/sign_up_screen.dart';
 import 'member/screens/withdraw_screen.dart';
 import 'member/secure_token_store.dart';
 import 'navigation/app_nav.dart';
+import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
 import 'widgets/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // 서버 주소는 `--dart-define=PICKUP_API_URL=https://…` 로 준다. 없으면 로컬 확인용으로 실행한다.
-  const url = String.fromEnvironment('PICKUP_API_URL');
-  if (url.isEmpty && kReleaseMode && !kIsWeb) {
+  if (apiUrl.isEmpty && kReleaseMode && !kIsWeb) {
     throw StateError('PICKUP_API_URL 없이 출시용으로 빌드했습니다.');
   }
-  final MemberApi api = url.isEmpty
+  api = ApiClient(apiUrl);
+  // 서버 주소가 없으면 회원 화면은 로컬 확인용으로 실행한다.
+  final MemberApi memberApi = apiUrl.isEmpty
       ? DemoMemberApi()
-      : HttpMemberApi(url, SecureTokenStore());
-  runApp(PickupApp(session: MemberSession(api, await api.restore())));
+      : HttpMemberApi(apiUrl, SecureTokenStore());
+  runApp(
+    PickupApp(session: MemberSession(memberApi, await memberApi.restore())),
+  );
 }
 
 class PickupApp extends StatefulWidget {
@@ -46,6 +50,7 @@ class _PickupAppState extends State<PickupApp> {
     appNav.builder = _build;
   }
 
+  // 화면을 만들면 여기에 한 줄을 더한다(docs/화면-추가.md).
   Widget _build(AppScreen screen, Object? args) => switch (screen) {
     AppScreen.home ||
     AppScreen.favorites ||
@@ -61,6 +66,12 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.withdraw => const WithdrawScreen(),
     AppScreen.settings => const SettingsScreen(),
     AppScreen.terms => const TermsScreen(),
+    AppScreen.storeMain ||
+    AppScreen.storeInfo ||
+    AppScreen.menuDetail => ScreenFrame(
+      screen: screen,
+      child: const Center(child: Text('준비 중', style: AppText.body)),
+    ),
   };
 
   @override

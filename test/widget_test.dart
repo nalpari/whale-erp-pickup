@@ -872,7 +872,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text(MemberError.signedOut.message), findsNothing);
     expect(appNav.tab.value, AppScreen.home);
-    expect(find.text('홈 화면 준비 중'), findsOneWidget);
+    expect(find.text('홈 준비 중'), findsOneWidget);
   });
 
   group('위치 권한', () {

@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,16 +26,19 @@ class AppNav {
   /// 맨 아래에 탭 화면이 있는지. 로그인 화면이나 푸시로 시작하면 없다.
   bool _hasShell = false;
 
+  /// 화면이 떠 있는지. 앱을 시작하는 중이면 아니다.
+  bool get isReady => navigatorKey.currentState != null;
+
   NavigatorState get _navigator => navigatorKey.currentState!;
 
   Route<T> route<T>(AppScreen screen, {Object? args}) {
     final settings = RouteSettings(name: screen.name);
     final context = navigatorKey.currentContext;
     // 움직임 줄이기 설정이면 움직이지 않는다(NAV-17).
-    // iOS 의 「동작 줄이기」는 reduceMotion 으로만 온다.
+    // iOS 의 「동작 줄이기」는 disableAnimations 가 아니라 reduceMotion 으로만 온다.
     if (context != null &&
         (MediaQuery.disableAnimationsOf(context) ||
-            MediaQuery.reduceMotionOf(context))) {
+            PlatformDispatcher.instance.accessibilityFeatures.reduceMotion)) {
       return _StillRoute<T>(
         settings: settings,
         builder: (_) => builder(screen, args),
@@ -69,11 +74,21 @@ class AppNav {
     tab.value = target;
     if (_hasShell) {
       _navigator.popUntil((r) => r.isFirst);
-      return;
+    } else {
+      // 위 화면을 먼저 닫으면 맨 아래의 로그인 화면이 잠깐 보이므로 한 번에 바꾼다.
+      reset(target);
     }
-    // 위 화면을 먼저 닫으면 맨 아래의 로그인 화면이 잠깐 보이므로 홈으로 한 번에 바꾼다.
-    _hasShell = true;
-    _navigator.pushAndRemoveUntil(route<void>(AppScreen.home), (_) => false);
+  }
+
+  /// 이동 기록을 모두 지우고 [screen] 을 연다(NAV-18 비우기 — 주문완료 · 로그아웃 · 회원 탈퇴 · 푸시로 바로 열기).
+  void reset(AppScreen screen, {Object? args}) {
+    final isTab = screen.kind == ScreenKind.tabRoot;
+    if (isTab) tab.value = screen;
+    _hasShell = isTab;
+    _navigator.pushAndRemoveUntil(
+      route<void>(isTab ? AppScreen.home : screen, args: args),
+      (_) => false,
+    );
   }
 
   /// 머리줄 ← 와 기기 뒤로가기가 함께 쓰는 뒤로가기. 위에 뜬 것부터 닫는다(NAV-12).
@@ -174,12 +189,7 @@ class AppNav {
     } else if (screen?.kind == ScreenKind.flowEnd) {
       goTab(AppScreen.home);
     } else if (isFirst) {
-      final fallback = screen!.fallback!;
-      if (fallback.kind == ScreenKind.tabRoot) {
-        goTab(fallback);
-      } else {
-        _navigator.pushAndRemoveUntil(route<void>(fallback), (_) => false);
-      }
+      reset(screen!.fallback!);
     } else {
       _navigator.pop();
     }
@@ -209,6 +219,7 @@ class BackScope extends StatelessWidget {
     this.screen,
     this.dirty = false,
     this.busy = false,
+    this.busyMessage,
     required this.child,
   });
 
@@ -220,6 +231,9 @@ class BackScope extends StatelessWidget {
   /// 서버 응답을 기다리는 중. 그사이 다른 화면이나 확인창이 위에 열리면
   /// 응답 뒤에 엉뚱한 화면이 닫히므로 누르기와 뒤로가기를 막는다.
   final bool busy;
+
+  /// [busy] 인 동안 뒤로가기를 누르면 보일 토스트(NAV-08 PG 결제 응답 대기).
+  final String? busyMessage;
   final Widget child;
 
   @override
@@ -236,13 +250,17 @@ class BackScope extends StatelessWidget {
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !busy) {
+        if (didPop) return;
+        if (busy) {
+          if (busyMessage != null) appNav.toast(busyMessage!);
+        } else {
           appNav._onBlocked(screen, dirty: dirty, isFirst: isFirst);
         }
       },
-      child: AbsorbPointer(
-        absorbing: busy,
-        child: _EdgeSwipe(enabled: edgeSwipe, child: child),
+      // 화면은 ScreenFrame 이 본문만 막는다 — 머리줄 ← · 가장자리 밀기는 살아 있어야 토스트가 뜬다.
+      child: _EdgeSwipe(
+        enabled: edgeSwipe,
+        child: AbsorbPointer(absorbing: busy && screen == null, child: child),
       ),
     );
   }

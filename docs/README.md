@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | [progress.md](progress.md) | 계획(명세 보관소 「WHALE ERP PICKUP」)과 현재 코드를 비교한 결과, 다음에 할 일 | 앱 코드를 바꾸는 커밋마다 |
 | [plans/](plans/) | 코드를 고치기 전에 보는 계획 문서 | 관련 코드를 고치기 전에 |
+| [화면-추가.md](화면-추가.md) | 화면을 얹는 방법 — 화면 목록 · `ScreenFrame` · `appNav` · 서버 호출 | 공통 코드(`lib/navigation/` · `lib/api/`)를 바꿀 때 |
 
 계획은 저장소에 복사하지 않고 명세 보관소 「WHALE ERP PICKUP」(PRD · 요구사항 · 기능 · 명세 · 정책)를 기준으로 한다. 화면 퍼블리싱은 `nalpari/whale-erp-pickup-app-pub`에 있다.
 
