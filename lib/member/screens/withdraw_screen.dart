@@ -6,7 +6,9 @@ import '../../navigation/screens.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/form_parts.dart';
+import '../../home/home_location.dart';
 import '../../home/location.dart';
+import '../../search/search_screen.dart';
 import '../member_api.dart';
 import '../member_rules.dart';
 import '../member_scope.dart';
@@ -57,6 +59,18 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
       } catch (e, st) {
         // 탈퇴는 끝났으므로 안내와 화면 이동은 그대로 한다.
         reportLocationError(e, st, 'purge');
+      }
+      homeLocation.set((place: null, failed: false));
+      try {
+        await RecentSearches.clear();
+      } catch (e, st) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: st,
+            library: 'RecentSearches',
+          ),
+        );
       }
       await appNav.alert('회원탈퇴가 완료되었습니다.');
       appNav.goTab(AppScreen.home);

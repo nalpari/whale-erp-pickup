@@ -165,7 +165,7 @@ abstract final class LocationStore {
     withdrawals.value++;
   }
 
-  /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기한다(MBR-37). 마지막 주소는 기기 값이라 유지한다.
+  /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기하고(MBR-37) 마지막 주소도 지운다(F-WTHDRW).
   static Future<void> purge() async {
     final p = await _prefs;
     for (final key in [
@@ -176,6 +176,9 @@ abstract final class LocationStore {
       _paused,
       _records,
       _history,
+      _address,
+      _lat,
+      _lng,
     ]) {
       await p.remove(key);
     }

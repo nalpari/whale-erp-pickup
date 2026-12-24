@@ -54,10 +54,11 @@ class _PickupAppState extends State<PickupApp> {
   void initState() {
     super.initState();
     appNav.builder = _build;
+    _email = widget.session.value?.email;
     widget.session.addListener(_onMember);
   }
 
-  late String? _email = widget.session.value?.email;
+  String? _email;
 
   /// 회원이 바뀌면 앞 회원의 찜을 버린다.
   void _onMember() {

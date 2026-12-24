@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
+import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/home/location.dart';
 import 'package:pickup/home/location_sheet.dart';
@@ -14,6 +15,8 @@ import 'package:pickup/member/member_api.dart';
 import 'package:pickup/member/member_scope.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/search/search_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
 
@@ -1038,6 +1041,24 @@ void main() {
     await t.pumpAndSettle();
     expect(flaky.withdrawals, 1);
     await tap(t, button('확인'));
+  });
+
+  testWidgets('탈퇴하면 기기의 마지막 주소와 최근 검색어도 지운다', (t) async {
+    await start(t, member: true);
+    const place = Place.address('서울 중구 세종대로 110', 37.5665, 126.978);
+    await LocationStore.saveAddress(place);
+    await RecentSearches.add('라떼');
+    homeLocation.set((place: place, failed: false));
+    appNav.push<void>(AppScreen.withdraw);
+    await t.pumpAndSettle();
+    await tap(t, find.text('탈퇴 유의사항을 확인했습니다.'));
+    await tap(t, button('회원탈퇴 및 데이터 삭제하기'));
+    await tap(t, button('확인'));
+    expect(await LocationStore.savedAddress(), isNull);
+    expect(await RecentSearches.load(), isEmpty);
+    expect(homeLocation.place, isNull);
+    final p = await SharedPreferences.getInstance();
+    expect(p.getKeys().where((k) => k.startsWith('place.')), isEmpty);
   });
 
   testWidgets('작은 화면과 큰 글자에서도 넘치지 않는다', (t) async {

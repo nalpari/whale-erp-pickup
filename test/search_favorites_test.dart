@@ -432,6 +432,42 @@ void main() {
       expect(_calls, isNotEmpty);
     });
 
+    testWidgets('비회원이 [찜] 탭을 눌러 로그인하면 찜 목록을 받는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester, member: false);
+      appNav.goTab(AppScreen.home);
+      await tester.pumpAndSettle();
+      // 서버의 찜 API 는 아직 가상 고객 번호로 회원을 가린다.
+      api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        DemoMemberApi.demoEmail,
+      );
+      await tester.enterText(
+        find.byType(TextField).last,
+        DemoMemberApi.demoPassword,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '로그인'));
+      await tester.pumpAndSettle();
+      expect(find.text('즐겨찾기'), findsOneWidget);
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
+    testWidgets('첫 로그아웃에서도 앞 회원의 찜을 버린다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(favorites.isFav(1), true);
+      MemberScope.read(tester.element(find.text('즐겨찾기'))).value = null;
+      expect(favorites.isFav(1), isNull);
+      appNav.goTab(AppScreen.home);
+      await tester.pumpAndSettle();
+    });
+
     test('회원이 바뀌면 앞 회원의 찜과 보내는 중인 요청을 버린다', () async {
       final gate = Completer<void>();
       final sent = <String>[];
