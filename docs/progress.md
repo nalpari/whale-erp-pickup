@@ -19,11 +19,13 @@
 | PR 규칙 검사 | `.github/workflows/pr-rules.yml` 「문구 규칙」(`.dart` 포함) | ✅ 「뒤로가기 규칙」은 웹 기준이라 삭제했다. 첫 화면을 만들 때 Dart 용으로 다시 만든다(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`) |
 | 커밋 훅 | `.githooks/pre-commit`(앱 코드 커밋에 이 문서 갱신 강제) | ✅ 클론마다 `git config core.hooksPath .githooks` |
 | 아이콘 · 스플래시 | Flutter 기본 | ❌ 시안이 나오면 넣는다 |
+| 화면 이동 · 뒤로가기 | `lib/navigation/`(화면 목록 · 공통 함수 · 공통 머리줄), `test/navigation_rule_test.dart` | 🟡 회원 화면까지 적용. PR 자동 검사는 아직 없다 |
+| 회원 화면 | `lib/member/` — 로그인 · 회원가입 · 아이디 / 비밀번호 찾기 · 마이페이지 · 내정보 수정 · 환경설정 · 약관 및 정책 · 회원탈퇴(ERPPICKUP-24 · 25 · 26 · 31 · 32 · 33 · 34) | 🟡 서버(`/pickup/auth` · `/pickup/me` · `/pickup/terms`)에 연결. 로그인 토큰은 기기 보안 저장소에 저장. 약관은 예시 문안, 실제 기기 확인 전 |
 
 ## 2. 다음에 할 일
 
 1. 번들 ID · 앱 이름 확정 (외부 등록 전)
-2. 첫 화면을 만들 때 화면 목록 · 공통 뒤로가기 · 공통 머리줄과 Dart 용 뒤로가기 검사(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`)
+2. Dart 용 뒤로가기 PR 검사(`docs/plans/2026-12-22-화면-이동-뒤로가기.md` 6)
 3. 저장소 시크릿(`OPENROUTER_KEY` · `BUZZ_PRIVATE_KEY`) 확인 — pr-agent 리뷰가 돌게
 4. 아이콘 · 스플래시 시안
 5. 결제창 방식 — 계약 PG 가 정해지면 정한다
@@ -46,3 +48,5 @@
 
 - 2026-12-15 · (첫 커밋) · `flutter create`(org `kr.co.whaleerp`, Android · iOS)로 시작하고 직원 앱의 기본 설정(서명 · 최소 OS · 휴대전화 전용 · 세로 고정 · lint · .gitignore · pre-commit · pr-agent)을 옮김. 앱 코드는 빈 화면 하나
 - 2026-12-22 · e6f18f2 · Flutter 프로젝트를 `whale-erp-pickup-app` 에서 이 저장소 루트로 옮기고 Next.js 코드 · 설정을 삭제. 앱 형태(Flutter 네이티브, 앱 전용)를 상태 표에 반영하고 웹 기준 뒤로가기 검사를 삭제. 앱 코드는 빈 화면 하나 그대로
+- 2026-12-23 · 8ea2008 · 회원 화면(로그인부터 탈퇴까지)과 공통 화면 이동 · 머리줄 · 아래 탭을 추가. 모양은 Figma 「픽업오더 2026_Fin_Ver2.0」, 동작 · 문구는 명세 보관소 기준. 서버 호출은 로컬 확인용 구현
+- 2026-12-24 · 8ea2008 · 회원 화면을 whale-erp-api 의 고객 회원 경로에 연결(`HttpMemberApi`, 주소는 `PICKUP_API_URL`). 액세스 토큰 갱신 · 접속 종료 · 연결 실패 안내, 로그인 토큰의 기기 보안 저장소(`flutter_secure_storage`) 저장을 추가

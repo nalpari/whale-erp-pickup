@@ -1,5 +1,11 @@
 # Bundle history
 
+## 2026-12-24
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면을 서버(`HttpMemberApi`)에 연결하고 `http` 를 추가했다. 약관 본문은 서버에서 받는다.
+
+## 2026-12-23
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면과 공통 화면 이동을 추가해 Layout 을 고쳤다. 약관 화면은 법무 검토 전 예시 문안(`lib/member/terms_draft.dart`)을 표시한다.
+
 ## 2026-12-22
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Next.js 모바일 웹을 Flutter 네이티브 앱으로 바꿨다. sources 를 package.json · src/app 에서 pubspec.yaml · lib 로 바꾸고 Stack · Layout 을 고쳤다.
 

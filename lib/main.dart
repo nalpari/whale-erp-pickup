@@ -1,19 +1,82 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-// 기본 설정만 들어간 상태다. 화면은 명세 보관소 whale-erp-pickup 기준으로 Flutter 로 만든다(docs/progress.md).
-void main() {
-  runApp(const PickupApp());
+import 'home_shell.dart';
+import 'member/demo_member_api.dart';
+import 'member/http_member_api.dart';
+import 'member/member_api.dart';
+import 'member/member_scope.dart';
+import 'member/screens/edit_info_screen.dart';
+import 'member/screens/find_account_screen.dart';
+import 'member/screens/login_screen.dart';
+import 'member/screens/settings_screen.dart';
+import 'member/screens/sign_up_screen.dart';
+import 'member/screens/withdraw_screen.dart';
+import 'member/secure_token_store.dart';
+import 'navigation/app_nav.dart';
+import 'navigation/screens.dart';
+import 'widgets/app_theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // 서버 주소는 `--dart-define=PICKUP_API_URL=https://…` 로 준다. 없으면 로컬 확인용으로 실행한다.
+  const url = String.fromEnvironment('PICKUP_API_URL');
+  if (url.isEmpty && kReleaseMode && !kIsWeb) {
+    throw StateError('PICKUP_API_URL 없이 출시용으로 빌드했습니다.');
+  }
+  final MemberApi api = url.isEmpty
+      ? DemoMemberApi()
+      : HttpMemberApi(url, SecureTokenStore());
+  runApp(PickupApp(session: MemberSession(api, await api.restore())));
 }
 
-class PickupApp extends StatelessWidget {
-  const PickupApp({super.key});
+class PickupApp extends StatefulWidget {
+  const PickupApp({super.key, required this.session});
+
+  final MemberSession session;
 
   @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
+  State<PickupApp> createState() => _PickupAppState();
+}
+
+class _PickupAppState extends State<PickupApp> {
+  @override
+  void initState() {
+    super.initState();
+    appNav.builder = _build;
+  }
+
+  Widget _build(AppScreen screen, Object? args) => switch (screen) {
+    AppScreen.home ||
+    AppScreen.favorites ||
+    AppScreen.orders ||
+    AppScreen.myPage => const HomeShell(),
+    AppScreen.login => const LoginScreen(),
+    AppScreen.signUp => const SignUpScreen(),
+    AppScreen.signUpDone => const SignUpDoneScreen(),
+    AppScreen.findAccount => FindAccountScreen(
+      initialTab: args as FindTab? ?? FindTab.email,
+    ),
+    AppScreen.editInfo => const EditInfoScreen(),
+    AppScreen.withdraw => const WithdrawScreen(),
+    AppScreen.settings => const SettingsScreen(),
+    AppScreen.terms => const TermsScreen(),
+  };
+
+  @override
+  Widget build(BuildContext context) => MemberScope(
+    session: widget.session,
+    child: MaterialApp(
       title: '웨일ERP 픽업',
       debugShowCheckedModeBanner: false,
-      home: Scaffold(body: Center(child: Text('웨일ERP 픽업'))),
-    );
-  }
+      theme: buildAppTheme(),
+      navigatorKey: appNav.navigatorKey,
+      scaffoldMessengerKey: appNav.messengerKey,
+      onGenerateRoute: (_) => null,
+      // 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다(App slide 5).
+      onGenerateInitialRoutes: (_) => appNav.initialRoutes(
+        widget.session.value == null ? AppScreen.login : AppScreen.home,
+      ),
+    ),
+  );
 }

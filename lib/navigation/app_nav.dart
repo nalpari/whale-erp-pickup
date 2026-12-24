@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../widgets/app_theme.dart';
+import '../widgets/buttons.dart';
+import 'screens.dart';
+
+/// 화면 이동 · 뒤로가기를 한 곳에서 처리한다(PL-NAVBCK NAV-18).
+/// 화면 코드는 Navigator · PopScope 를 직접 쓰지 않고 이 객체와 [BackScope] 만 쓴다.
+final appNav = AppNav();
+
+class AppNav {
+  final navigatorKey = GlobalKey<NavigatorState>();
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  // 다른 탭에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
+  late final tab = ValueNotifier<AppScreen>(AppScreen.home)
+    ..addListener(() => _exitAskedAt = null);
+
+  /// 화면 만들기. 앱 시작 때 한 번 등록한다. 탭 첫 화면 넷은 [AppScreen.home] 하나로 만든다.
+  late Widget Function(AppScreen screen, Object? args) builder;
+
+  DateTime? _exitAskedAt;
+
+  NavigatorState get _navigator => navigatorKey.currentState!;
+
+  Route<T> route<T>(AppScreen screen, {Object? args}) {
+    final settings = RouteSettings(name: screen.name);
+    final context = navigatorKey.currentContext;
+    // 움직임 줄이기 설정이면 움직이지 않는다(NAV-17).
+    // iOS 의 「동작 줄이기」는 reduceMotion 으로만 온다.
+    if (context != null &&
+        (MediaQuery.disableAnimationsOf(context) ||
+            MediaQuery.reduceMotionOf(context))) {
+      return _StillRoute<T>(
+        settings: settings,
+        builder: (_) => builder(screen, args),
+      );
+    }
+    return MaterialPageRoute<T>(
+      settings: settings,
+      builder: (_) => builder(screen, args),
+    );
+  }
+
+  /// 첫 화면. 앱을 새로 열 때마다 상태를 처음으로 되돌린다.
+  List<Route<dynamic>> initialRoutes(AppScreen screen) {
+    _exitAskedAt = null;
+    tab.value = AppScreen.home;
+    return [route<void>(screen)];
+  }
+
+  Future<T?> push<T>(AppScreen screen, {Object? args}) =>
+      _navigator.push(route<T>(screen, args: args));
+
+  void replace(AppScreen screen, {Object? args}) {
+    _navigator.pushReplacement(route<void>(screen, args: args));
+  }
+
+  /// 위에 쌓인 화면을 모두 닫고 탭 첫 화면을 연다.
+  void goTab(AppScreen target) {
+    assert(target.kind == ScreenKind.tabRoot);
+    tab.value = target;
+    // 로그인 화면이나 푸시로 시작했으면 맨 아래에 탭 화면이 없다.
+    var hasShell = false;
+    _navigator.popUntil((r) {
+      if (r.isFirst) hasShell = r.settings.name == AppScreen.home.name;
+      return r.isFirst;
+    });
+    if (!hasShell) {
+      _navigator.pushAndRemoveUntil(route<void>(AppScreen.home), (_) => false);
+    }
+  }
+
+  /// 머리줄 ← 와 기기 뒤로가기가 함께 쓰는 뒤로가기. 위에 뜬 것부터 닫는다(NAV-12).
+  Future<void> back() => _navigator.maybePop();
+
+  /// 열린 화면 · 바텀시트 · 확인창을 결과와 함께 닫는다. 돌아갈 화면이 없으면 홈으로 간다.
+  void close([Object? result]) {
+    if (_navigator.canPop()) {
+      _navigator.pop(result);
+    } else {
+      goTab(AppScreen.home);
+    }
+  }
+
+  void toast(String message) {
+    messengerKey.currentState!
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
+  Future<bool> confirmLeave() =>
+      confirm('입력한 내용이 저장되지 않습니다. 나가시겠습니까?', cancel: '계속 입력', ok: '나가기');
+
+  Future<bool> confirm(
+    String message, {
+    String ok = '확인',
+    String? cancel = '취소',
+  }) async {
+    final result = await showDialog<bool>(
+      context: navigatorKey.currentContext!,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppText.body.copyWith(fontSize: 16),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  if (cancel != null) ...[
+                    Expanded(
+                      child: AppButton.outline(
+                        cancel,
+                        onTap: () => close(false),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(child: AppButton(ok, onTap: () => close(true))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return result ?? false;
+  }
+
+  Future<void> alert(String message, {String ok = '확인'}) =>
+      confirm(message, ok: ok, cancel: null);
+
+  Future<T?> sheet<T>(Widget child) => showModalBottomSheet<T>(
+    context: navigatorKey.currentContext!,
+    isScrollControlled: true,
+    useSafeArea: true,
+    // 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않으므로 끈다.
+    enableDrag: false,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => child,
+  );
+
+  Future<void> _onBlocked(
+    AppScreen? screen, {
+    required bool dirty,
+    required bool isFirst,
+  }) async {
+    if (dirty && !await confirmLeave()) return;
+    if (screen?.kind == ScreenKind.tabRoot) {
+      _backOnTab();
+    } else if (screen?.kind == ScreenKind.flowEnd) {
+      goTab(AppScreen.home);
+    } else if (isFirst) {
+      final fallback = screen!.fallback!;
+      if (fallback.kind == ScreenKind.tabRoot) {
+        goTab(fallback);
+      } else {
+        _navigator.pushAndRemoveUntil(route<void>(fallback), (_) => false);
+      }
+    } else {
+      _navigator.pop();
+    }
+  }
+
+  /// 탭 첫 화면의 기기 뒤로가기(NAV-14).
+  void _backOnTab() {
+    if (tab.value != AppScreen.home) {
+      tab.value = AppScreen.home;
+      return;
+    }
+    final now = DateTime.now();
+    final asked = _exitAskedAt;
+    if (asked != null && now.difference(asked) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _exitAskedAt = now;
+    toast('한 번 더 누르면 앱이 종료됩니다.');
+  }
+}
+
+/// 화면이나 바텀시트를 감싸 뒤로가기 규칙을 적용한다. 바텀시트는 [screen] 없이 쓴다.
+class BackScope extends StatelessWidget {
+  const BackScope({
+    super.key,
+    this.screen,
+    this.dirty = false,
+    this.busy = false,
+    required this.child,
+  });
+
+  final AppScreen? screen;
+
+  /// 입력한 값이 있으면 나가기 전에 확인한다(NAV-13).
+  final bool dirty;
+
+  /// 서버 응답을 기다리는 중. 그사이 다른 화면이나 확인창이 위에 열리면
+  /// 응답 뒤에 엉뚱한 화면이 닫히므로 누르기와 뒤로가기를 막는다.
+  final bool busy;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFirst = ModalRoute.of(context)?.isFirst ?? true;
+    final plain = screen == null || screen!.kind == ScreenKind.sub;
+    final canPop = plain && !dirty && !busy && !isFirst;
+    // canPop 이 false 면 iOS 는 밀어서 뒤로가기를 아예 시작하지 않아 직접 받는다(NAV-11).
+    final edgeSwipe =
+        !canPop &&
+        screen != null &&
+        screen!.kind != ScreenKind.tabRoot &&
+        Theme.of(context).platform == TargetPlatform.iOS;
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !busy) {
+          appNav._onBlocked(screen, dirty: dirty, isFirst: isFirst);
+        }
+      },
+      child: AbsorbPointer(
+        absorbing: busy,
+        child: _EdgeSwipe(enabled: edgeSwipe, child: child),
+      ),
+    );
+  }
+}
+
+/// 켜고 끌 때 [child] 의 자리가 바뀌면 입력값이 사라지므로 늘 같은 구조로 감싼다.
+class _EdgeSwipe extends StatelessWidget {
+  const _EdgeSwipe({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      child,
+      if (enabled)
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 20,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
+            onHorizontalDragEnd: (d) {
+              // 밀다가 되돌리면 나가지 않는다.
+              final speed = d.primaryVelocity ?? 0;
+              if (speed > 300 || (speed >= 0 && d.localPosition.dx > 80)) {
+                appNav.back();
+              }
+            },
+          ),
+        ),
+    ],
+  );
+}
+
+/// 움직임 없이 열리는 화면. 밀어서 뒤로가기는 그대로 된다.
+class _StillRoute<T> extends MaterialPageRoute<T> {
+  _StillRoute({required super.builder, super.settings});
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+}
