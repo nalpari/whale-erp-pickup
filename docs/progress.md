@@ -16,14 +16,17 @@
 | 릴리즈 서명 | `android/key.properties`가 있으면 그 키, 없으면 debug 키 + 경고(`warnDebugSignedRelease`) | 🟡 실제 업로드 키와 보관자는 정하지 않았다. iOS 서명은 회사 Apple 계정이 생긴 뒤 |
 | 정적 분석 | `flutter_lints` + `analysis_options.yaml`(build · android · ios 제외) | ✅ |
 | PR 리뷰 | `.github/workflows/pr-agent.yml`(pr-agent 한국어 리뷰 → Buzz) | 🟡 저장소 시크릿 `OPENROUTER_KEY` · `BUZZ_PRIVATE_KEY`가 있어야 돈다 |
-| PR 규칙 검사 | `.github/workflows/pr-rules.yml` 「문구 규칙」(`.dart` 포함) | ✅ 「뒤로가기 규칙」은 웹 기준이라 삭제했다. 첫 화면을 만들 때 Dart 용으로 다시 만든다(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`) |
+| PR 규칙 검사 | `.github/workflows/pr-rules.yml` 「문구 규칙」(`.dart` 포함) · 「뒤로가기 규칙」(Dart, `back-navigation-check.mjs`) | ✅ |
 | 커밋 훅 | `.githooks/pre-commit`(앱 코드 커밋에 이 문서 갱신 강제) | ✅ 클론마다 `git config core.hooksPath .githooks` |
 | 아이콘 · 스플래시 | Flutter 기본 | ❌ 시안이 나오면 넣는다 |
+| 화면 이동 · 뒤로가기 | `lib/navigation/` — 화면 목록 · 공통 뒤로가기 · 공통 머리줄 · 위에 뜬 것부터 닫기 · 입력 중 이탈 · 결제 대기 막기(PL-NAVBCK) | 🟡 풀팝업 · 비회원 탭 → 로그인 · 푸시 주소 함수는 해당 화면을 만들 때(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`) |
+| 아래 탭 · 테마 | `lib/home_shell.dart` 홈 · 찜 · 주문내역 · 마이페이지, `lib/widgets/app_theme.dart` | 🟡 색 · 크기는 디자인 캡처에서 옮겼다. 글꼴은 확인하지 못해 기기 기본 글꼴. 탭 내용은 「준비 중」 |
+| 서버 호출부 | `lib/api/api_client.dart` — `PICKUP_API_URL`, 15초 제한, 오류 문구 변환, 개발 빌드의 가상 고객 번호(`PICKUP_DEV_CUSTOMER`) | ✅ 고객 인증이 생기면 가상 고객 번호 대신 로그인 토큰을 싣는다 |
 
 ## 2. 다음에 할 일
 
 1. 번들 ID · 앱 이름 확정 (외부 등록 전)
-2. 첫 화면을 만들 때 화면 목록 · 공통 뒤로가기 · 공통 머리줄과 Dart 용 뒤로가기 검사(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`)
+2. 점포 메인 · 점포 정보 · 메뉴 상세(지금은 「준비 중」, 화면 목록에는 등록됨)
 3. 저장소 시크릿(`OPENROUTER_KEY` · `BUZZ_PRIVATE_KEY`) 확인 — pr-agent 리뷰가 돌게
 4. 아이콘 · 스플래시 시안
 5. 결제창 방식 — 계약 PG 가 정해지면 정한다
@@ -46,3 +49,4 @@
 
 - 2026-12-15 · (첫 커밋) · `flutter create`(org `kr.co.whaleerp`, Android · iOS)로 시작하고 직원 앱의 기본 설정(서명 · 최소 OS · 휴대전화 전용 · 세로 고정 · lint · .gitignore · pre-commit · pr-agent)을 옮김. 앱 코드는 빈 화면 하나
 - 2026-12-22 · e6f18f2 · Flutter 프로젝트를 `whale-erp-pickup-app` 에서 이 저장소 루트로 옮기고 Next.js 코드 · 설정을 삭제. 앱 형태(Flutter 네이티브, 앱 전용)를 상태 표에 반영하고 웹 기준 뒤로가기 검사를 삭제. 앱 코드는 빈 화면 하나 그대로
+- 2026-12-24 · 8ea2008 · 화면 이동 · 뒤로가기 공통 코드(화면 목록 · `appNav` · `ScreenFrame`), 아래 탭 넷, 색 테마, 서버 호출부, Dart 용 뒤로가기 검사를 추가. 공통 코드는 닫힌 PR #5 의 틀을 가져와 회원 화면 연결을 빼고 풀팝업 이전 단계 · 결제 대기 토스트 · 비우기(reset) · 탭 다시 누르기를 더함. 화면 추가 방법은 `docs/화면-추가.md`
