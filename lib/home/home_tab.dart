@@ -3,14 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../favorites/favorite_state.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
-
 import '../store/store_widgets.dart' show Loading;
 import '../widgets/app_theme.dart';
-import '../widgets/photo.dart';
-import '../widgets/sheet_frame.dart';
+import 'home_location.dart';
 import 'home_models.dart';
+import 'list_parts.dart';
 import 'location.dart';
 import 'location_sheet.dart';
 
@@ -26,7 +26,6 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> {
-  Located? _loc;
   List<StoreSummary>? _stores;
   ApiException? _error;
 
@@ -34,89 +33,70 @@ class _HomeTabState extends State<HomeTab> {
   StoreSort? _sort;
   bool _openOnly = false;
 
-  /// 받은 카드. 요청했는데 오지 않은 점포(그사이 숨겨짐)는 null 이다.
-  final _cards = <int, StoreCard?>{};
   int _shown = HomeTab.page;
   bool _cardsLoading = false;
   bool _cardsFailed = false;
   late final AppLifecycleListener _life;
 
-  Place? get _place => _loc?.place;
+  late final _onWithdrawn = homeLocation.onWithdrawn;
+
+  Located? get _loc => homeLocation.value;
+  Place? get _place => homeLocation.place;
 
   @override
   void initState() {
     super.initState();
     _life = AppLifecycleListener(onResume: _onResume);
+    homeLocation.addListener(_onLocation);
     LocationStore.withdrawals.addListener(_onWithdrawn);
-    _relocate();
+    homeLocation.relocate();
     _load();
   }
 
   @override
   void dispose() {
     _life.dispose();
+    homeLocation.removeListener(_onLocation);
     LocationStore.withdrawals.removeListener(_onWithdrawn);
     super.dispose();
   }
 
-  /// 앱으로 돌아오면 현재 위치를 다시 본다 — 그사이 권한이나 기기 위치를 껐을 수 있다.
-  /// 고객이 정한 주소는 바꾸지 않는다.
+  /// 앱으로 돌아오면 위치와 함께 영업중 · 찜 수 · 오래된 카드를 다시 받는다. 보던 자리 · 개수는 유지한다.
   void _onResume() {
-    if (locationFlowBusy) return;
-    if (_place == null || _place!.isCurrent || _loc!.failed) _relocate();
+    homeLocation.onResume();
+    if (_stores != null) _load(keepView: true);
   }
 
-  /// 동의를 철회하면(위치 시트 · 환경설정) 읽어 둔 현재 위치를 버리고 마지막 주소를 쓴다.
-  Future<void> _onWithdrawn() async {
-    if (!(_place?.isCurrent ?? true)) return;
-    final saved = await LocationStore.savedAddress();
-    if (mounted && (_place?.isCurrent ?? true)) {
-      _setLoc((place: saved, failed: false));
-    }
-  }
-
-  Future<void>? _relocating;
-
-  /// 기준 위치를 바꿀 때마다 올린다. 스스로 읽는 동안 고객이 위치를 정했으면 읽은 값을 버린다.
-  int _locSeq = 0;
-
-  /// 겹쳐 부르면 앞의 것을 기다린다(위치를 두 번 읽지 않는다).
-  Future<void> _relocate() => _relocating ??= () async {
-    final seq = _locSeq;
-    Located r;
-    try {
-      r = await locate();
-    } catch (e, st) {
-      reportLocationError(e, st, 'locate');
-      r = (place: null, failed: true);
-    }
-    // 돌아올 때 다시 읽은 것은 보던 자리 · 개수를 유지한다.
-    if (mounted && seq == _locSeq) _setLoc(r, keepView: true);
-  }().whenComplete(() => _relocating = null);
-
-  Future<void> _load() async {
+  /// 기준 위치가 바뀌었다(홈 · 검색 · 즐겨찾기 어디서든).
+  void _onLocation() {
+    final keep = homeLocation.keepView;
     setState(() {
-      _error = null;
-      _stores = null;
+      if (!keep) _shown = HomeTab.page;
     });
+    if (!keep) _toTop();
+    _fillCards();
+  }
+
+  Future<void> _load({bool keepView = false}) async {
+    if (!keepView) {
+      setState(() {
+        _error = null;
+        _stores = null;
+      });
+    }
+    final v = favorites.version;
     try {
       final s = await HomeApi.stores();
+      favorites.seen([
+        for (final x in s) (id: x.id, count: x.favorites, fav: null),
+      ], since: v);
       if (!mounted) return;
       setState(() => _stores = s);
       _fillCards();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e);
+      // 다시 받다 실패하면 보던 목록을 유지한다.
+      if (mounted && !keepView) setState(() => _error = e);
     }
-  }
-
-  void _setLoc(Located loc, {bool keepView = false}) {
-    _locSeq++;
-    setState(() {
-      _loc = loc;
-      if (!keepView) _shown = HomeTab.page;
-    });
-    if (!keepView) _toTop();
-    _fillCards();
   }
 
   StoreSort get _effectiveSort {
@@ -128,33 +108,28 @@ class _HomeTabState extends State<HomeTab> {
   List<(StoreSummary, double?)> _rows({bool? openOnly}) => arrange(
     [
       for (final s in _stores ?? const <StoreSummary>[])
-        if (!_cards.containsKey(s.id) || _cards[s.id] != null) s,
+        if (!storeCards.hidden(s.id)) s,
     ],
     place: _place,
     sort: _effectiveSort,
     openOnly: openOnly ?? _openOnly,
   );
 
-  /// 보일 점포 가운데 카드가 없는 것을 20곳씩 받는다.
+  /// 보일 점포 가운데 카드가 없거나 오래된 것을 20곳씩 받는다.
   Future<void> _fillCards() async {
     if (_cardsLoading || _loc == null || _stores == null) return;
-    final ids = [
-      for (final r in _rows().take(_shown))
-        if (!_cards.containsKey(r.$1.id)) r.$1.id,
-    ];
-    if (ids.isEmpty) return;
+    final ids = [for (final r in _rows().take(_shown)) r.$1.id];
+    if (!storeCards.needs(ids)) {
+      // [초기화] · 정렬 변경으로 보일 카드가 모두 있으면 앞의 실패 표시를 거둔다.
+      if (_cardsFailed) setState(() => _cardsFailed = false);
+      return;
+    }
     setState(() {
       _cardsLoading = true;
       _cardsFailed = false;
     });
     try {
-      for (var i = 0; i < ids.length; i += HomeTab.page) {
-        final part = ids.sublist(i, math.min(i + HomeTab.page, ids.length));
-        final got = {for (final c in await HomeApi.cards(part)) c.id: c};
-        for (final id in part) {
-          _cards[id] = got[id];
-        }
-      }
+      await storeCards.fetch(ids);
     } on ApiException {
       _cardsFailed = true;
     }
@@ -178,43 +153,20 @@ class _HomeTabState extends State<HomeTab> {
     _fillCards();
   }
 
-  Future<void> _openLocation() async {
-    final saved = await LocationStore.savedAddress();
-    final agreed = await LocationStore.agreed();
-    final paused = await LocationStore.paused();
-    final r = await appNav.sheet<Object>(
-      LocationSheet(saved: saved, agreed: agreed, paused: paused),
-      drag: true,
-    );
-    switch (r) {
-      case Place p:
-        _setLoc((place: p, failed: false));
-      // 현재 위치를 읽지 못하면 앞서 읽은 현재 위치 대신 마지막 주소를 쓴다.
-      case (place: final Place? p, failed: final bool f):
-        _setLoc((place: p ?? saved, failed: f));
-      case LocationAction.search:
-        final p = await appNav.push<Place>(AppScreen.addressSearch);
-        if (p != null) _setLoc((place: p, failed: false));
-      // 처음 읽는 중(_loc 없음)이어도 바꿔서 늦게 끝난 읽기를 버리게 한다.
-      case LocationAction.withdrawn || LocationAction.paused:
-        if (_place?.isCurrent ?? true) _setLoc((place: saved, failed: false));
-    }
-    // 시트에서 위치 서비스 · 권한이 꺼진 것을 확인했으면 앞서 읽은 현재 위치를 더 쓰지 않는다.
-    if ((_place?.isCurrent ?? false) && !await currentUsable() && mounted) {
-      _setLoc((place: saved, failed: true));
-    }
-  }
-
   Future<void> _openSort() async {
     final s = await appNav.sheet<StoreSort>(
-      _SortSheet(_effectiveSort),
+      SortSheet(
+        values: StoreSort.values,
+        current: _effectiveSort,
+        label: (s) => s.label,
+      ),
       drag: true,
     );
     if (s == null) return;
     // 위치 없이 가까운순을 선택하면 위치부터 정한다. 정하지 않으면 정렬은 그대로다.
     if (s == StoreSort.near && _place == null) {
-      await _openLocation();
-      if (_place == null) return;
+      await homeLocation.open();
+      if (!mounted || _place == null) return;
     }
     _changed(() => _sort = s);
   }
@@ -223,8 +175,8 @@ class _HomeTabState extends State<HomeTab> {
     // 위치는 바꾸지 않고 정렬 · 필터를 기본값으로 돌린 뒤 다시 불러온다.
     _sort = null;
     _openOnly = false;
-    _cards.clear();
     _shown = HomeTab.page;
+    storeCards.forgetHidden();
     _load();
   }
 
@@ -247,8 +199,8 @@ class _HomeTabState extends State<HomeTab> {
     // 카드를 받은 데까지만 보인다. 받지 못한 다음 줄부터는 [다시 시도] 아래로 미룬다.
     final visible = <(StoreSummary, double?, StoreCard)>[];
     for (final r in rows.take(_shown)) {
-      if (!_cards.containsKey(r.$1.id)) break;
-      final c = _cards[r.$1.id];
+      if (!storeCards.has(r.$1.id)) break;
+      final c = storeCards[r.$1.id];
       if (c != null) visible.add((r.$1, r.$2, c));
     }
     final waiting = visible.length < math.min(_shown, rows.length);
@@ -285,7 +237,7 @@ class _HomeTabState extends State<HomeTab> {
           else ...[
             SliverToBoxAdapter(child: _Heading(rows.length)),
             SliverList.list(
-              children: [for (final (s, d, c) in visible) _StoreTile(s, d, c)],
+              children: [for (final (s, d, c) in visible) StoreRow(s, d, c)],
             ),
             SliverToBoxAdapter(
               child: Padding(
@@ -318,9 +270,9 @@ class _HomeTabState extends State<HomeTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Field(
+          ListField(
             color: AppColors.page,
-            onTap: () => appNav.toast('검색은 준비 중입니다.'),
+            onTap: () => appNav.push<void>(AppScreen.search),
             child: const Row(
               children: [
                 Expanded(child: Text('매장명, 메뉴검색', style: AppText.small)),
@@ -329,8 +281,9 @@ class _HomeTabState extends State<HomeTab> {
             ),
           ),
           const SizedBox(height: 8),
-          _Field(
-            onTap: _openLocation,
+          ListField(
+            label: '위치 설정',
+            onTap: homeLocation.open,
             child: Row(
               children: [
                 const Icon(Icons.place_outlined, color: AppColors.ink),
@@ -358,105 +311,16 @@ class _HomeTabState extends State<HomeTab> {
               ),
             ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _Chip(
-                  onTap: _openSort,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _effectiveSort.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const Icon(Icons.expand_more, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Semantics(
-                  toggled: _openOnly,
-                  child: _Chip(
-                    on: _openOnly,
-                    onTap: () => _changed(() => _openOnly = !_openOnly),
-                    child: const Text('영업중'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _Chip(
-                  onTap: _reset,
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.refresh, size: 18),
-                      SizedBox(width: 4),
-                      Text('초기화'),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          FilterBar(
+            sortLabel: _effectiveSort.label,
+            onSort: _openSort,
+            openOnly: _openOnly,
+            onOpen: () => _changed(() => _openOnly = !_openOnly),
+            onReset: _reset,
           ),
         ],
       ),
     ),
-  );
-}
-
-class _Field extends StatelessWidget {
-  const _Field({required this.child, required this.onTap, this.color});
-
-  final Widget child;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: color ?? Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppSpace.radius),
-      side: color == null
-          ? const BorderSide(color: AppColors.fieldLine)
-          : BorderSide.none,
-    ),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpace.radius),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: child,
-      ),
-    ),
-  );
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.child, required this.onTap, this.on = false});
-
-  final Widget child;
-  final VoidCallback onTap;
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      minimumSize: const Size.fromHeight(48),
-      backgroundColor: on ? AppColors.primary : Colors.white,
-      foregroundColor: on ? Colors.white : AppColors.ink,
-      side: on ? null : const BorderSide(color: AppColors.fieldLine),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      textStyle: const TextStyle(fontSize: 14),
-    ),
-    child: child,
   );
 }
 
@@ -482,142 +346,6 @@ class _Heading extends StatelessWidget {
             child: Text('$count', style: AppText.badge),
           ),
         ),
-      ],
-    ),
-  );
-}
-
-class _StoreTile extends StatelessWidget {
-  const _StoreTile(this.store, this.meters, this.card);
-
-  final StoreSummary store;
-  final double? meters;
-  final StoreCard card;
-
-  @override
-  Widget build(BuildContext context) {
-    final address = card.address;
-    final where = meters != null
-        ? distanceText(meters!)
-        : address == null
-        ? null
-        : dongAddress(address);
-    return InkWell(
-      onTap: () => appNav.push(
-        AppScreen.storeMain,
-        args: (storeId: store.id, productId: null),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.side,
-          vertical: 10,
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppSpace.radius),
-              child: SizedBox.square(
-                dimension: 84,
-                // 준비중이면 사진 대신 「준비중」(F-STRLST).
-                child: store.isOpen
-                    ? AppPhoto(card.imageUrl)
-                    : const ColoredBox(
-                        color: AppColors.soft,
-                        child: Center(
-                          child: Text('준비중', style: AppText.strong),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    store.name,
-                    style: AppText.strong,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (card.menuNames.isNotEmpty)
-                    Text(
-                      card.menuNames.join(', '),
-                      style: AppText.small,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        const WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Icon(
-                            Icons.star,
-                            size: 14,
-                            color: AppColors.tabOff,
-                          ),
-                        ),
-                        TextSpan(
-                          text: ' ${store.favorites}  주문수 : ${store.orders}',
-                        ),
-                      ],
-                    ),
-                    style: AppText.small,
-                  ),
-                  if (where != null)
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Icon(
-                              Icons.place,
-                              size: 14,
-                              color: AppColors.tabOff,
-                            ),
-                          ),
-                          TextSpan(text: ' $where'),
-                        ],
-                      ),
-                      style: AppText.small,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SortSheet extends StatelessWidget {
-  const _SortSheet(this.current);
-
-  final StoreSort current;
-
-  @override
-  Widget build(BuildContext context) => SheetFrame(
-    title: '정렬',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final s in StoreSort.values)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.side,
-            ),
-            title: Text(
-              s.label,
-              style: s == current ? AppText.strong : AppText.body,
-            ),
-            trailing: s == current
-                ? const Icon(Icons.check, color: AppColors.primary)
-                : null,
-            selected: s == current,
-            onTap: () => appNav.close(s),
-          ),
       ],
     ),
   );

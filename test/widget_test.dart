@@ -118,6 +118,8 @@ class FlakyApi extends DemoMemberApi {
   bool fail = false;
   Completer<void>? loading;
   Completer<void>? termsGate;
+  TermsType? failTerms;
+  Completer<void>? failGate;
   Completer<void>? signUpGate;
   int signUps = 0;
   int withdrawals = 0;
@@ -141,6 +143,10 @@ class FlakyApi extends DemoMemberApi {
   @override
   Future<Terms> terms(TermsType type) async {
     await termsGate?.future;
+    if (type == failTerms) {
+      await failGate?.future;
+      throw MemberError.network;
+    }
     return super.terms(type);
   }
 
@@ -308,7 +314,7 @@ void main() {
       await t.tap(find.text('찜'));
       await t.pumpAndSettle();
       await login(t);
-      expect(title(t), '찜');
+      expect(title(t), '즐겨찾기');
     });
 
     testWidgets('비회원이 누른 탭으로 로그인한 뒤 돌아간다', (t) async {
@@ -959,6 +965,23 @@ void main() {
     expect(await LocationStore.agreed(), isFalse);
     await tap(t, button('확인'));
     expect(t.widget<Switch>(find.byType(Switch).last).value, isTrue);
+  });
+
+  testWidgets('약관이 떠 있을 때 조회에 실패하면 [취소]로 약관과 화면을 차례로 나간다', (t) async {
+    final flaky = FlakyApi();
+    await start(t, use: flaky);
+    flaky.failTerms = TermsType.marketing;
+    flaky.failGate = Completer<void>();
+    await t.tap(button('회원가입'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await tap(t, find.text('개인정보처리방침').last);
+    flaky.failGate!.complete();
+    await t.pumpAndSettle();
+    await tap(t, button('취소'));
+    await tap(t, button('취소'));
+    expect(title(t), '로그인');
+    expect(button('다시 시도'), findsNothing);
   });
 
   testWidgets('나가는 중인 화면의 조회 오류는 알리지 않는다', (t) async {

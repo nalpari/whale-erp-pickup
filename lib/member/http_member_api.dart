@@ -82,6 +82,7 @@ class HttpMemberApi implements MemberApi {
           'auth/me',
         ).timeout(_restoreTimeout, onTimeout: () => throw MemberError.network),
       );
+      if (login != _login) return null;
       await _save({'member': _memberJson(member)});
       return member;
     } on MemberError catch (e) {
@@ -91,6 +92,8 @@ class HttpMemberApi implements MemberApi {
     // 끝났다고 답하면 로그아웃한다.
     try {
       final saved = await _saved();
+      // 기다리는 사이에 다시 로그인했으면 새 회원의 로그인을 건드리지 않는다.
+      if (login != _login) return null;
       final expiresAt = DateTime.tryParse(_field(saved, 'expiresAt'));
       if (expiresAt == null || !expiresAt.isAfter(DateTime.now())) {
         await _clear();
@@ -98,7 +101,7 @@ class HttpMemberApi implements MemberApi {
       }
       return _member(saved?['member']);
     } on MemberError catch (_) {
-      _login++;
+      if (login == _login) _login++;
       return null;
     }
   }

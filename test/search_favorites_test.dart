@@ -1,0 +1,712 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pickup/api/api_client.dart';
+import 'package:pickup/favorites/favorite_state.dart';
+import 'package:pickup/home/home_location.dart';
+import 'package:pickup/home/home_models.dart';
+import 'package:pickup/home/list_parts.dart';
+import 'package:pickup/home/location.dart';
+import 'package:pickup/member/demo_member_api.dart';
+import 'package:pickup/member/member_scope.dart';
+import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/search/search_screen.dart';
+import 'package:pickup/widgets/app_theme.dart';
+import 'package:pickup/widgets/photo.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app.dart';
+import 'fake_location.dart';
+
+/// 서울시청 근처. 위도 0.009 ≈ 1km.
+const _lat = 37.5665;
+const _lng = 126.978;
+
+Map<String, Object?> _store(
+  int id,
+  String name, {
+  double km = 0.3,
+  bool? open,
+  int orders = 0,
+}) => {
+  'storeId': id,
+  'name': name,
+  'latitude': _lat + km * 0.009,
+  'longitude': _lng,
+  'isOpen': open ?? !_closed.contains(id),
+  'orderCount': orders,
+  'favoriteCount': _count[id] ?? 0,
+};
+
+final _calls = <String>[];
+
+/// 가짜 서버 값. 시험마다 setUp 에서 다시 채운다.
+var _home = <Map<String, Object?>>[];
+var _searchStores = <Map<String, Object?>>[];
+var _searchMenus = <Map<String, Object?>>[];
+
+/// 점포별 찜 수와 이 고객이 찜한 점포(찜한 시각).
+var _count = <int, int>{};
+var _mine = <int, String>{};
+var _names = <int, String>{};
+var _closed = <int>{};
+
+/// 카드 응답에서 뺄 점포(숨김)와, 요청에 들어 있으면 실패로 답할 점포.
+var _hiddenCards = <int>{};
+var _failCards = <int>{};
+
+/// 찜 넣기 · 빼기를 붙잡는다. 시험이 complete 해야 응답한다.
+Completer<void>? _hold;
+
+/// 찜 목록 응답을 붙잡는다. 응답 값은 붙잡기 전에 정해진다(먼저 나간 요청).
+Completer<void>? _holdList;
+var _favStatus = 204;
+
+http.Response _json(Object? body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+
+Future<http.Response> _serve(http.Request req) async {
+  final path = req.url.path;
+  _calls.add(
+    path == '/pickup/stores/cards'
+        ? '$path?${req.url.queryParameters['ids']}'
+        : '${req.method} $path',
+  );
+  final fav = RegExp(r'^/pickup/me/favorites/(\d+)$').firstMatch(path);
+  if (fav != null) {
+    final id = int.parse(fav[1]!);
+    if (_hold != null) await _hold!.future;
+    if (_favStatus != 204) {
+      return _json({
+        'message': _favStatus == 409 ? '즐겨찾기는 100개까지 넣을 수 있습니다.' : '오류',
+      }, _favStatus);
+    }
+    if (req.method == 'PUT' && !_mine.containsKey(id)) {
+      _mine[id] = DateTime.now().toIso8601String();
+      _count[id] = (_count[id] ?? 0) + 1;
+    }
+    if (req.method == 'DELETE' && _mine.remove(id) != null) {
+      _count[id] = _count[id]! - 1;
+    }
+    return http.Response('', 204);
+  }
+  final head = RegExp(r'^/pickup/stores/(\d+)$').firstMatch(path);
+  if (head != null) {
+    final id = int.parse(head[1]!);
+    return _json({
+      'storeId': id,
+      'name': _names[id],
+      'introduction': null,
+      'notice': null,
+      'images': <Object>[],
+      'isOpen': true,
+      'orderCount': 34,
+      'favoriteCount': _count[id] ?? 0,
+      'isFavorite': _mine.containsKey(id),
+    });
+  }
+  if (RegExp(r'^/pickup/stores/\d+/menus$').hasMatch(path)) {
+    return _json({'sections': <Object>[], 'uncategorized': <Object>[]});
+  }
+  switch (path) {
+    case '/pickup/stores':
+      return _json({'items': _home, 'total': _home.length});
+    case '/pickup/stores/cards':
+      final ids = req.url.queryParameters['ids']!.split(',').map(int.parse);
+      if (ids.any(_failCards.contains)) return _json({'message': '오류'}, 500);
+      return _json({
+        'items': [
+          for (final id in ids.map((i) => '$i'))
+            if (!_hiddenCards.contains(int.parse(id)))
+              {
+                'storeId': int.parse(id),
+                'address': '서울 중구 무교로 $id (무교동)',
+                'imageUrl': null,
+                'menuNames': ['아메리카노', '라떼', '쿠키'],
+              },
+        ],
+      });
+    case '/pickup/stores/search':
+      return _json({
+        'stores': {'items': _searchStores, 'total': _searchStores.length},
+        'menuStores': {'items': _searchMenus, 'total': _searchMenus.length},
+      });
+    case '/pickup/me/favorites':
+      final q = req.url.queryParameters['q'] ?? '';
+      final items = [
+        for (final e in _mine.entries)
+          if (_names[e.key]!.contains(q))
+            {..._store(e.key, _names[e.key]!), 'favoritedAt': e.value},
+      ];
+      if (_holdList != null) await _holdList!.future;
+      return _json({'items': items, 'total': items.length});
+  }
+  return _json({'message': '없음'}, 404);
+}
+
+Future<void> _start(WidgetTester tester, {bool member = true}) async {
+  tester.view
+    ..physicalSize = const Size(1170, 2532)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  _calls.clear();
+  api = ApiClient(
+    'http://t',
+    customerId: member ? 7 : null,
+    client: MockClient(_serve),
+  );
+  await tester.pumpWidget(member ? memberApp() : guestApp());
+  await tester.pumpAndSettle();
+}
+
+/// 동의했고 권한이 있고 시청 앞에 있다.
+void _allowed() {
+  SharedPreferences.setMockInitialValues({
+    'location.agreed': true,
+    'location.version': LocationStore.termsVersion,
+  });
+  deviceLocation = FakeLocation(
+    current: LocationPermission.whileInUse,
+    position: (lat: _lat, lng: _lng),
+  );
+}
+
+Future<void> _toastGone(WidgetTester tester) =>
+    tester.pump(const Duration(seconds: 3));
+
+Future<void> _openSearch(WidgetTester tester) async {
+  await tester.tap(find.text('매장명, 메뉴검색'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _search(WidgetTester tester, String q) async {
+  await tester.enterText(find.byType(TextField), q);
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openStore(WidgetTester tester, int id) async {
+  appNav.push<void>(AppScreen.storeMain, args: (storeId: id, productId: null));
+  await tester.pumpAndSettle();
+}
+
+Finder get _starOn => find.byIcon(Icons.star);
+Finder get _starOff => find.byIcon(Icons.star_border);
+
+void main() {
+  setUp(() {
+    _hold = null;
+    _holdList = null;
+    _favStatus = 204;
+    _names = {1: '무교점', 2: '시청점', 3: '을지로점'};
+    _count = {1: 28, 2: 5, 3: 0};
+    _mine = {};
+    _closed = {};
+    _hiddenCards = {};
+    _failCards = {};
+    _home = [_store(1, '무교점', orders: 34)];
+    _searchStores = [];
+    _searchMenus = [];
+  });
+
+  group('최근 검색어', () {
+    test('맨 위에 넣고, 같은 말은 위로 옮기고, 10개까지 보관한다', () async {
+      for (var i = 0; i < 11; i++) {
+        await RecentSearches.add('말$i');
+      }
+      var r = await RecentSearches.load();
+      expect(r, hasLength(10));
+      expect(r.first, '말10');
+      expect(r, isNot(contains('말0')));
+      r = await RecentSearches.add('말5');
+      expect(r.first, '말5');
+      expect(r.where((x) => x == '말5'), hasLength(1));
+      r = await RecentSearches.remove('말5');
+      expect(r, isNot(contains('말5')));
+      expect(await RecentSearches.clear(), isEmpty);
+    });
+
+    testWidgets('누르면 찾고, [삭제] · [전체 삭제]는 확인 없이 지운다', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'search.recent': ['라떼', '커피'],
+      });
+      await _start(tester);
+      await _openSearch(tester);
+      expect(find.text('최근 검색어'), findsOneWidget);
+      await tester.tap(find.byTooltip('삭제').first);
+      await tester.pumpAndSettle();
+      expect(find.text('라떼'), findsNothing);
+      expect(find.text('커피'), findsOneWidget);
+      await tester.tap(find.text('전체 삭제'));
+      await tester.pumpAndSettle();
+      expect(find.text('최근 검색어'), findsNothing);
+      expect(await RecentSearches.load(), isEmpty);
+    });
+
+    testWidgets('최근 검색어를 누르면 그 말로 바로 찾는다', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'search.recent': ['무교'],
+      });
+      _searchStores = [_store(1, '무교점')];
+      await _start(tester);
+      await _openSearch(tester);
+      await tester.tap(find.text('무교'));
+      await tester.pumpAndSettle();
+      expect(_calls, contains('GET /pickup/stores/search'));
+      expect(find.text('매장'), findsOneWidget);
+    });
+  });
+
+  group('검색 결과', () {
+    testWidgets('한 섹션만 없으면 그 섹션을 표시하지 않고, 둘 다 없으면 문구', (tester) async {
+      _searchMenus = [
+        {
+          ..._store(2, '시청점'),
+          'menu': {'name': '더블샷 아메리카노', 'priceAmount': 3500},
+        },
+      ];
+      await _start(tester);
+      await _openSearch(tester);
+      await _search(tester, '아메리카노');
+      expect(find.text('매장'), findsNothing);
+      expect(find.text('이 메뉴를 파는 매장'), findsOneWidget);
+      expect(find.textContaining('더블샷 아메리카노 3,500원'), findsOneWidget);
+      expect(await RecentSearches.load(), ['아메리카노']);
+
+      _searchMenus = [];
+      await _search(tester, '없는말');
+      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('이 메뉴를 파는 매장'), findsNothing);
+    });
+
+    testWidgets('[영업중]으로 모두 가려지면 따로 알린다', (tester) async {
+      _closed = {1};
+      _searchStores = [_store(1, '무교점')];
+      await _start(tester);
+      await _openSearch(tester);
+      await _search(tester, '무교');
+      expect(find.text('매장'), findsOneWidget);
+      await tester.tap(find.text('영업중'));
+      await tester.pumpAndSettle();
+      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다.'), findsNothing);
+    });
+
+    testWidgets('[메뉴]만 5km 로 거르고, 일시 중지하면 옛 위치를 쓰지 않는다', (tester) async {
+      _allowed();
+      _searchStores = [_store(3, '을지로점', km: 8)];
+      _searchMenus = [
+        for (final (id, name, km) in [(1, '무교점', 0.3), (3, '을지로점', 8.0)])
+          {
+            ..._store(id, name, km: km),
+            'menu': {'name': '라떼', 'priceAmount': 4000},
+          },
+      ];
+      await _start(tester);
+      await _openSearch(tester);
+      await _search(tester, '라떼');
+      // [매장]은 거리 제한 없이 8km 점포도 보인다. [메뉴]는 5km 안만.
+      expect(find.text('을지로점'), findsOneWidget);
+      expect(find.text('무교점'), findsOneWidget);
+      expect(find.textContaining('도보'), findsOneWidget);
+      expect(find.text('가까운 순'), findsOneWidget);
+
+      // 검색 화면 위에서 위치 설정 바텀시트를 열어 일시 중지한다.
+      unawaited(homeLocation.open());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일시 중지'));
+      await tester.pumpAndSettle();
+      expect(homeLocation.place, isNull);
+      // 기준 위치가 없어 [메뉴]도 거리로 거르지 않고, 거리 대신 동 단위 주소 · 인기순이다.
+      expect(find.text('을지로점'), findsNWidgets(2));
+      expect(find.textContaining('도보'), findsNothing);
+      expect(find.text('인기순'), findsOneWidget);
+    });
+
+    test('일치한 글자만 파란색이고 대소문자를 가리지 않는다', () {
+      final s = highlight('Cafe 라떼 cafe', 'CAFE', AppText.body);
+      final blue = [
+        for (final c in s.children!.cast<TextSpan>())
+          if (c.style?.color == AppColors.primary) c.text,
+      ];
+      expect(blue, ['Cafe', 'cafe']);
+      expect(s.toPlainText(), 'Cafe 라떼 cafe');
+    });
+  });
+
+  group('찜', () {
+    testWidgets('빠르게 여러 번 눌러도 마지막 모양으로 맞춘다', (tester) async {
+      await _start(tester);
+      await _openStore(tester, 1);
+      expect(find.textContaining('★ 28'), findsOneWidget);
+      _hold = Completer();
+      // 켜기 · 끄기 · 켜기 — 첫 요청이 끝나기 전에 모두 누른다.
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text('찜'));
+        await tester.pump();
+      }
+      expect(_starOn, findsOneWidget);
+      expect(find.textContaining('★ 29'), findsOneWidget);
+      _hold!.complete();
+      await tester.pumpAndSettle();
+      // 마지막 모양(켜짐)이 첫 요청과 같아 더 보내지 않는다.
+      expect(_calls.where((c) => c.contains('/pickup/me/favorites/')), [
+        'PUT /pickup/me/favorites/1',
+      ]);
+
+      // 끄기 · 켜기 — 끄기를 보내는 사이 다시 켜면 끝난 뒤 한 번 더 보낸다.
+      _hold = Completer();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      _hold!.complete();
+      await tester.pumpAndSettle();
+      expect(_calls.where((c) => c.contains('/pickup/me/favorites/')), [
+        'PUT /pickup/me/favorites/1',
+        'DELETE /pickup/me/favorites/1',
+        'PUT /pickup/me/favorites/1',
+      ]);
+      expect(_starOn, findsOneWidget);
+      expect(find.textContaining('★ 29'), findsOneWidget);
+      expect(_mine.keys, [1]);
+    });
+
+    testWidgets('보내는 중에 다시 받은 서버 값은 쓰지 않는다', (tester) async {
+      await _start(tester);
+      await _openStore(tester, 1);
+      _hold = Completer();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      // 앱 복귀로 점포 메인을 다시 읽는다. 서버는 아직 찜 전 값(☆ · 28)이다.
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      expect(_calls.where((c) => c == 'GET /pickup/stores/1'), hasLength(2));
+      expect(_starOn, findsOneWidget);
+      expect(find.textContaining('★ 29'), findsOneWidget);
+      _hold!.complete();
+      await tester.pumpAndSettle();
+      expect(_starOn, findsOneWidget);
+    });
+
+    testWidgets('실패하면 누르기 전 모양으로 되돌리고 서버 문구를 보인다', (tester) async {
+      _favStatus = 409;
+      await _start(tester);
+      await _openStore(tester, 1);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(_starOff, findsOneWidget);
+      expect(find.textContaining('★ 28'), findsOneWidget);
+      expect(find.text('즐겨찾기는 100개까지 넣을 수 있습니다.'), findsOneWidget);
+      await _toastGone(tester);
+    });
+
+    testWidgets('비회원은 [찜]을 누르면 로그인 화면이고, 로그인하면 그 점포로 돌아와 다시 읽는다', (
+      tester,
+    ) async {
+      await _start(tester, member: false);
+      await _openStore(tester, 1);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('회원가입'), findsWidgets);
+      expect(_calls.where((c) => c.contains('/pickup/me/')), isEmpty);
+      _calls.clear();
+      final session = MemberScope.read(tester.element(find.text('회원가입').last));
+      session.value = await session.api.login(
+        DemoMemberApi.demoEmail,
+        DemoMemberApi.demoPassword,
+        keep: true,
+      );
+      appNav.close(true);
+      await tester.pumpAndSettle();
+      expect(_starOff, findsOneWidget);
+      expect(_calls, isNotEmpty);
+    });
+
+    test('회원이 바뀌면 앞 회원의 찜과 보내는 중인 요청을 버린다', () async {
+      final gate = Completer<void>();
+      final sent = <String>[];
+      api = ApiClient(
+        'http://t',
+        client: MockClient((r) async {
+          sent.add(r.method);
+          await gate.future;
+          return http.Response('', 204);
+        }),
+      );
+      final f = FavoriteState();
+      f.seen([(id: 1, count: 5, fav: false)], since: f.version);
+      final before = f.version;
+      f.toggle(1);
+      expect((f.isFav(1), f.count(1, 0)), (true, 6));
+      f.clear();
+      expect((f.isFav(1), f.count(1, 0)), (null, 5));
+      gate.complete();
+      await pumpEventQueue();
+      f.seen([(id: 2, count: 3, fav: true)], since: before);
+      expect(f.isFav(2), isNull);
+      expect(f.isFav(1), isNull);
+      expect(sent, ['PUT']);
+      f.toggle(1);
+      await pumpEventQueue();
+      expect((f.isFav(1), f.count(1, 0)), (true, 6));
+    });
+
+    testWidgets('점포 메인 · 즐겨찾기 · 홈의 찜 표시와 수가 같다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      expect(find.textContaining(' 28  주문수'), findsOneWidget);
+
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('즐겨찾기'), findsOneWidget);
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      expect(find.textContaining(' 28  주문수'), findsWidgets);
+
+      await tester.tap(find.text('무교점').last);
+      await tester.pumpAndSettle();
+      expect(_starOn, findsOneWidget);
+      expect(find.textContaining('★ 28'), findsOneWidget);
+      await tester.tap(find.text('찜').first);
+      await tester.pumpAndSettle();
+      expect(_starOff, findsOneWidget);
+      expect(find.textContaining('★ 27'), findsOneWidget);
+
+      await appNav.back();
+      await tester.pumpAndSettle();
+      // 뺀 점포는 목록에서 바로 사라진다.
+      expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(' 27  주문수'), findsOneWidget);
+    });
+
+    testWidgets('[★ 찜 삭제]는 바로 빼고, 실패하면 목록에 돌아온다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+
+      _favStatus = 500;
+      _hold = Completer();
+      await tester.tap(find.text('찜 삭제').first);
+      await tester.pump();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      _hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+      expect(find.text('요청을 처리하지 못했습니다.'), findsOneWidget);
+      await _toastGone(tester);
+
+      _favStatus = 204;
+      _hold = null;
+      await tester.tap(find.text('찜 삭제').first);
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+  });
+
+  group('즐겨찾기 목록', () {
+    testWidgets('누르기 전에 나간 목록 요청이 늦게 와도 뺀 찜이 돌아오지 않는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      // 탭을 다시 열어 목록을 다시 받는다. 응답(찜 2곳)은 붙잡는다.
+      _holdList = Completer();
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      await tester.tap(find.text('찜 삭제').first);
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      _holdList!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
+    testWidgets('숨김으로 받은 점포는 [초기화]에서 다시 받는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      _hiddenCards = {1};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      _hiddenCards = {};
+      await tester.tap(find.text('초기화'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+    });
+
+    testWidgets('보일 카드가 모두 있으면 [다시 시도]를 거둔다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      _closed = {2};
+      api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+      await storeCards.fetch([1]);
+      _failCards = {2};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('다시 시도'), findsOneWidget);
+      await tester.tap(find.text('영업중'));
+      await tester.pumpAndSettle();
+      expect(find.text('다시 시도'), findsNothing);
+    });
+
+    testWidgets('점포 메인 [찜] 전송이 끝나면 열린 찜 탭이 다시 받는다', (tester) async {
+      await _start(tester);
+      await _openStore(tester, 1);
+      _hold = Completer();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      appNav.reset(AppScreen.home);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
+      _hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
+    testWidgets('[검색]을 누르지 않은 입력값으로는 다시 받지 않는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '없는');
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+    });
+
+    testWidgets('위치가 없으면 최근 찜한 순이 기본이고 빈 문구 셋을 가른다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-22T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('최근 찜한 순'), findsOneWidget);
+      // 최근에 찜한 시청점이 위.
+      expect(
+        tester.getTopLeft(find.text('시청점')).dy,
+        lessThan(tester.getTopLeft(find.text('무교점')).dy),
+      );
+
+      await tester.enterText(find.byType(TextField), '없는');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(_calls.last, 'GET /pickup/me/favorites');
+
+      // [초기화]는 검색어도 지운다.
+      await tester.tap(find.text('초기화'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+
+      _mine = {};
+      await tester.tap(find.text('초기화'));
+      await tester.pumpAndSettle();
+      expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
+      expect(find.text('매장 화면의 찜으로 즐겨찾기에 추가합니다'), findsOneWidget);
+    });
+
+    testWidgets('[영업중]을 켜서 보일 찜이 없으면 따로 알린다', (tester) async {
+      _mine = {2: '2026-12-20T00:00:00Z'};
+      _closed = {2};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('준비중'), findsOneWidget);
+      await tester.tap(find.text('영업중'));
+      await tester.pumpAndSettle();
+      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('앱으로 돌아오면 4분이 지난 카드만 다시 받는다', (tester) async {
+    var now = DateTime(2026, 12, 24, 12);
+    storeCards.now = () => now;
+    await _start(tester);
+    int cardCalls() => _calls.where((c) => c.contains('/cards')).length;
+    expect(cardCalls(), 1);
+
+    Future<void> resume() async {
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    now = now.add(const Duration(minutes: 1));
+    await resume();
+    expect(cardCalls(), 1);
+    // 영업중 · 찜 수는 돌아올 때마다 다시 받는다.
+    expect(_calls.where((c) => c == 'GET /pickup/stores'), hasLength(2));
+
+    now = now.add(const Duration(minutes: 4));
+    await resume();
+    expect(cardCalls(), 2);
+  });
+
+  testWidgets('준비중 점포는 사진 위에 「준비중」, 사진이 없으면 글자만', (tester) async {
+    Future<void> show(StorePhoto p) =>
+        tester.pumpWidget(MaterialApp(home: Center(child: p)));
+    await show(const StorePhoto(false, 'http://t/a.jpg', size: 84));
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.byType(AppPhoto), findsOneWidget);
+    await show(const StorePhoto(false, null, size: 84));
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.byType(AppPhoto), findsNothing);
+    await show(const StorePhoto(true, 'http://t/a.jpg', size: 84));
+    expect(find.text('준비중'), findsNothing);
+  });
+
+  test('숨김으로 받은 점포도 4분이 지나면 다시 받는다', () async {
+    var now = DateTime(2026, 12, 24, 12);
+    storeCards.now = () => now;
+    api = ApiClient('http://t', customerId: null, client: MockClient(_serve));
+    _hiddenCards = {1};
+    await storeCards.fetch([1]);
+    expect(storeCards.hidden(1), isTrue);
+    expect(storeCards.needs([1]), isFalse);
+    now = now.add(const Duration(minutes: 5));
+    expect(storeCards.hidden(1), isFalse);
+    expect(storeCards.needs([1]), isTrue);
+  });
+
+  test('전송이 끝나기 전에 출발한 조회의 응답은 쓰지 않는다', () async {
+    api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+    favorites.seen([(id: 1, count: 28, fav: false)], since: favorites.version);
+    _hold = Completer();
+    favorites.toggle(1);
+    // 보내는 중에 조회가 출발한다(서버는 아직 찜 전).
+    final v = favorites.version;
+    _hold!.complete();
+    await pumpEventQueue();
+    expect(favorites.isFav(1), isTrue);
+    favorites.seen([(id: 1, count: 28, fav: false)], since: v);
+    expect(favorites.isFav(1), isTrue);
+    expect(favorites.count(1, 0), 29);
+  });
+
+  test('카드는 20곳씩 나눠 받는다', () async {
+    api = ApiClient('http://t', customerId: null, client: MockClient(_serve));
+    _calls.clear();
+    await storeCards.fetch(List.generate(25, (i) => i + 1));
+    expect(_calls, hasLength(2));
+    expect(storeCards.has(25), isTrue);
+  });
+}

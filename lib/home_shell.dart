@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'favorites/favorites_tab.dart';
 import 'home/home_tab.dart';
 import 'member/member_scope.dart';
 import 'member/screens/my_page.dart';
@@ -56,8 +57,12 @@ class _HomeShellState extends State<HomeShell> {
     valueListenable: appNav.tab,
     builder: (context, tab, _) => ScreenFrame(
       screen: tab,
+      // 찜 탭 글자는 「찜」, 화면명은 「즐겨찾기」다(S-FVLIST).
+      title: tab == AppScreen.favorites ? '즐겨찾기' : null,
       background: Colors.white,
-      action: tab == AppScreen.home ? const CartButton() : null,
+      action: tab == AppScreen.home || tab == AppScreen.favorites
+          ? const CartButton()
+          : null,
       bottom: _TabBar(current: tab, onSelect: _select),
       child: IndexedStack(
         index: AppScreen.tabs.indexOf(tab),
@@ -67,6 +72,10 @@ class _HomeShellState extends State<HomeShell> {
               controller: _scrolls[t]!,
               child: switch (t) {
                 AppScreen.home => const HomeTab(),
+                // 회원이 바뀌면 앞 회원의 목록 · 검색어를 버린다.
+                AppScreen.favorites => FavoritesTab(
+                  key: ValueKey(MemberScope.of(context).value?.email),
+                ),
                 AppScreen.myPage => const MyPage(),
                 _ => Center(
                   child: Text('${t.title} 준비 중', style: AppText.body),

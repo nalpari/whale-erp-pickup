@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'favorites/favorite_state.dart';
 import 'home/address_search_screen.dart';
 import 'home_shell.dart';
 import 'member/demo_member_api.dart';
@@ -17,6 +18,7 @@ import 'member/screens/withdraw_screen.dart';
 import 'member/secure_token_store.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screens.dart';
+import 'search/search_screen.dart';
 import 'store/menu_detail_screen.dart';
 import 'store/store_info_screen.dart';
 import 'store/store_main_screen.dart';
@@ -52,6 +54,23 @@ class _PickupAppState extends State<PickupApp> {
   void initState() {
     super.initState();
     appNav.builder = _build;
+    widget.session.addListener(_onMember);
+  }
+
+  late String? _email = widget.session.value?.email;
+
+  /// 회원이 바뀌면 앞 회원의 찜을 버린다.
+  void _onMember() {
+    final email = widget.session.value?.email;
+    if (email == _email) return;
+    _email = email;
+    favorites.clear();
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_onMember);
+    super.dispose();
   }
 
   // 화면을 만들면 여기에 한 줄을 더한다(docs/화면-추가.md).
@@ -73,6 +92,7 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.storeMain => StoreMainScreen(args! as StoreArgs),
     AppScreen.storeInfo => StoreInfoScreen(args! as StoreArgs),
     AppScreen.menuDetail => MenuDetailScreen(args! as StoreArgs),
+    AppScreen.search => const SearchScreen(),
     AppScreen.addressSearch => const AddressSearchScreen(),
   };
 

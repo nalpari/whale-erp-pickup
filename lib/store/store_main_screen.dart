@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../api/api_client.dart';
+import '../favorites/favorite_state.dart';
+import '../member/member_api.dart';
+import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/screen_frame.dart';
 import '../navigation/screens.dart';
@@ -73,6 +76,18 @@ class _StoreMainScreenState extends State<StoreMainScreen>
     _load();
   }
 
+  Member? _member;
+
+  /// 로그인하고 돌아오면 그 회원의 찜 여부를 다시 읽는다.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final member = MemberScope.of(context).value;
+    if (member?.email == _member?.email) return;
+    _member = member;
+    if (_data != null) _load();
+  }
+
   @override
   void dispose() {
     _life.dispose();
@@ -89,11 +104,19 @@ class _StoreMainScreenState extends State<StoreMainScreen>
       _loading ??= _fetch().whenComplete(() => _loading = null);
 
   Future<void> _fetch() async {
+    final v = favorites.version;
     try {
       final (head, menus) = await (
         StoreApi.head(_storeId),
         StoreApi.menus(_storeId),
       ).wait;
+      favorites.seen([
+        (
+          id: _storeId,
+          count: head.favoriteCount,
+          fav: _member != null ? head.isFavorite : null,
+        ),
+      ], since: v);
       if (!mounted) return;
       setState(() {
         _data = (head: head, menus: menus);
@@ -426,31 +449,51 @@ class _Head extends StatelessWidget {
             Text(head.introduction!, style: AppText.small),
           ],
           const SizedBox(height: 4),
-          Text(
-            '주문수 : ${head.orderCount}   ★ ${head.favoriteCount}',
-            style: AppText.small,
-            semanticsLabel: '주문수 ${head.orderCount}, 찜 ${head.favoriteCount}',
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton.outline(
-                  '매장정보',
-                  icon: Icons.place_outlined,
-                  onTap: _openInfo,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                // 넣고 빼는 동작은 즐겨찾기 일감에서 붙인다.
-                child: AppButton.outline(
-                  '찜',
-                  icon: head.isFavorite ? Icons.star : Icons.star_border,
-                  onTap: () => appNav.toast('찜은 준비 중입니다.'),
-                ),
-              ),
-            ],
+          // 찜 여부 · 수는 즐겨찾기 목록 · 홈과 같은 값을 보인다(FAV-07).
+          ListenableBuilder(
+            listenable: favorites,
+            builder: (context, _) {
+              final id = args.storeId;
+              final count = favorites.count(id, head.favoriteCount);
+              // 비회원에게는 늘 ☆(S-FVTOGL).
+              final isMember = MemberScope.of(context).value != null;
+              final on = isMember && (favorites.isFav(id) ?? head.isFavorite);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '주문수 : ${head.orderCount}   ★ $count',
+                    style: AppText.small,
+                    semanticsLabel: '주문수 ${head.orderCount}, 찜 $count',
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton.outline(
+                          '매장정보',
+                          icon: Icons.place_outlined,
+                          onTap: _openInfo,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Semantics(
+                          toggled: on,
+                          child: AppButton.outline(
+                            '찜',
+                            icon: on ? Icons.star : Icons.star_border,
+                            onTap: isMember
+                                ? () => favorites.toggle(id)
+                                : askLogin,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
           if (notice != null) ...[
             const SizedBox(height: 14),

@@ -13,6 +13,10 @@ PickupApp memberApp() => PickupApp(
   ),
 );
 
+/// 비회원으로 시작해 로그인 화면이 첫 화면인 앱.
+PickupApp guestApp() =>
+    PickupApp(key: UniqueKey(), session: MemberSession(DemoMemberApi()));
+
 /// 로그인을 거치지 않아 저장할 회원이 없다. 동의 저장은 받기만 한다.
 class _Api extends DemoMemberApi {
   @override

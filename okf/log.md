@@ -4,6 +4,7 @@
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면 브랜치에 홈 · 점포 화면을 합쳤다. 위치 권한은 `lib/home/location.dart` 하나로 확인한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — iOS 에서 앱을 다시 설치하면 첫 실행에서 앞 로그인을 삭제한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면을 서버(`HttpMemberApi`)에 연결하고 `http` 를 추가했다. 약관 본문은 서버에서 받는다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 검색(`lib/search/`) · 즐겨찾기(`lib/favorites/`), 함께 쓰는 기준 위치 · 카드 · 목록 조각을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 위치 설정 · 주소검색(`lib/home/`), 풀팝업 화면 종류, `geolocator` · `shared_preferences` 를 Layout · Stack · sources 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 점포 화면 셋(`lib/store/`)과 `url_launcher` 를 Layout · Stack · sources 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면 이동 · 뒤로가기 공통 코드(`lib/navigation/`), 아래 탭, 서버 호출부(`lib/api/`), 테마를 Layout · Stack 에 반영했다.

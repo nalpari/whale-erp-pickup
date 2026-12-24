@@ -53,8 +53,11 @@ Future<T?> loadOrLeave<T>(State state, Future<T> Function() load) async {
       if (route?.isActive == false) return null;
       if (await appNav.confirm(e.message, ok: '다시 시도')) continue;
       if (!state.mounted) return null;
-      // 그사이 위에 다른 창이 떠 있으면 그 창이 닫힌다. 화면을 나가지 않으니 다시 불러온다.
-      if (route?.isCurrent == false) continue;
+      // 그사이 위에 다른 창(약관)이 떠 있으면 그 창만 닫고 다시 불러온다. 닫지 않으면 실패할 때마다 같은 창이 되풀이된다.
+      if (route?.isCurrent == false) {
+        appNav.close();
+        continue;
+      }
       appNav.close();
       return null;
     }
