@@ -6,6 +6,7 @@ import 'home/address_search_screen.dart';
 import 'home_shell.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screens.dart';
+import 'search/search_screen.dart';
 import 'store/menu_detail_screen.dart';
 import 'store/store_info_screen.dart';
 import 'store/store_main_screen.dart';
@@ -43,6 +44,7 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.storeMain => StoreMainScreen(args! as StoreArgs),
     AppScreen.storeInfo => StoreInfoScreen(args! as StoreArgs),
     AppScreen.menuDetail => MenuDetailScreen(args! as StoreArgs),
+    AppScreen.search => const SearchScreen(),
     AppScreen.addressSearch => const AddressSearchScreen(),
   };
 
