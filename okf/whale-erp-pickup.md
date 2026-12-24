@@ -10,7 +10,7 @@ sources:
   - { id: store-dir, resource: ../lib/store, title: Store screens }
   - { id: home-dir, resource: ../lib/home, title: Home and location }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.5, at: 2026-12-24T07:40:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-24T09:30:00Z }
 ---
 
 # Stack

@@ -162,7 +162,7 @@ abstract final class LocationStore {
   }
 
   /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.
-  /// ponytail: 개수 · 보관 기간 제한 없음, 법무 확인 뒤 정한다.
+  /// ponytail: 개수 · 보관 기간 제한 없음, 정해지면 넣는다.
   static Future<void> record() async {
     final p = await _prefs;
     await p.setStringList(_records, [
@@ -178,13 +178,19 @@ abstract final class LocationStore {
   static Future<List<String>> records() async =>
       (await _prefs).getStringList(_records) ?? const [];
 
+  /// 저장값이 깨졌으면 없는 것으로 본다.
   static Future<Place?> savedAddress() async {
     final p = await _prefs;
-    final a = p.getString(_address);
-    final lat = p.getDouble(_lat);
-    final lng = p.getDouble(_lng);
-    if (a == null || lat == null || lng == null) return null;
-    return Place.address(a, lat, lng);
+    try {
+      final a = p.getString(_address);
+      final lat = (p.get(_lat) as num?)?.toDouble();
+      final lng = (p.get(_lng) as num?)?.toDouble();
+      if (a == null || lat == null || lng == null) return null;
+      return Place.address(a, lat, lng);
+    } catch (e, st) {
+      reportLocationError(e, st, 'savedAddress');
+      return null;
+    }
   }
 
   /// 기기에는 마지막 주소 하나만 저장한다(F-LOCSET).

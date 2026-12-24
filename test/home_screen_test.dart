@@ -10,6 +10,7 @@ import 'package:pickup/api/api_client.dart';
 import 'package:pickup/home/address_search_screen.dart';
 import 'package:pickup/home/location.dart';
 import 'package:pickup/main.dart';
+import 'package:pickup/navigation/app_nav.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
@@ -534,5 +535,138 @@ void main() {
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
     expect(find.text('동의'), findsOneWidget);
+  });
+
+  for (final act in ['위치기반서비스 동의 철회', '일시 중지']) {
+    testWidgets('처음 읽는 사이 $act 하면 늦게 끝난 읽기를 버리고 기록하지 않는다', (tester) async {
+      await _allowed();
+      _device.hold = Completer<void>();
+      await _start(tester, settle: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('위치를 확인하는 중'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text(act));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      if (find.text('철회').evaluate().isNotEmpty) {
+        await tester.tap(find.text('철회'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+      _device.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('현재위치 사용 중'), findsNothing);
+      expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+      expect(await LocationStore.records(), isEmpty);
+    });
+  }
+
+  testWidgets('읽는 중에 시트를 닫으면 결과를 버리고 위에 연 화면을 닫지 않는다', (tester) async {
+    await _allowed();
+    SharedPreferences.setMockInitialValues({
+      'location.agreed': true,
+      'location.version': LocationStore.termsVersion,
+      'location.paused': true,
+    });
+    await _start(tester);
+    _device.hold = Completer<void>();
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다시 켜기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // 시트 바깥을 눌러 닫고 주소검색을 연다.
+    await tester.tapAt(const Offset(200, 60));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('위치 설정'), findsNothing);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('주소 검색'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    _device.hold!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(find.text('주소검색'), findsOneWidget);
+    expect(appNav.navigatorKey.currentState!.canPop(), isTrue);
+    expect(await LocationStore.paused(), isTrue);
+    expect(await LocationStore.records(), isEmpty);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('앱으로 돌아와도 보던 자리 · 개수를 유지한다', (tester) async {
+    _stores = [for (var i = 1; i <= 60; i++) _store(i, '가$i점', km: i * 0.01)];
+    await _allowed();
+    await _start(tester);
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -700),
+      );
+      await tester.pumpAndSettle();
+    }
+    double offset() => PrimaryScrollController.of(
+      tester.element(find.byType(CustomScrollView).first),
+    ).offset;
+    final before = offset();
+    expect(before, greaterThan(0));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(_device.reads, 2);
+    expect(offset(), before);
+  });
+
+  testWidgets('시트에서 위치 서비스가 꺼진 것을 확인하면 앞서 읽은 현재 위치를 쓰지 않는다', (tester) async {
+    await _allowed();
+    await _start(tester);
+    _device.service = false;
+    await tester.tap(find.text('현재위치 사용 중'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    expect(find.text('기기의 위치 서비스가 꺼져 있습니다.'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsNothing);
+    expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('위치 권한을 끈 뒤 시트를 닫아도 현재 위치를 쓰지 않는다', (tester) async {
+    await _allowed();
+    await _start(tester);
+    _device.current = LocationPermission.deniedForever;
+    await tester.tap(find.text('현재위치 사용 중'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsNothing);
+  });
+
+  testWidgets('저장값이 깨져도 위치 버튼이 열린다', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'place.address': 'x',
+      'place.lat': 'y',
+      'place.lng': 1.0,
+    });
+    // 깨진 값은 보고된다. 보고는 모아서 확인한다.
+    final reported = <String>[];
+    final original = FlutterError.onError;
+    FlutterError.onError = (d) => reported.add(d.context.toString());
+    addTearDown(() => FlutterError.onError = original);
+    await _start(tester);
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치 설정'), findsOneWidget);
+    expect(reported, everyElement('savedAddress'));
+    FlutterError.onError = original;
   });
 }

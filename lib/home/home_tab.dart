@@ -61,7 +61,7 @@ class _HomeTabState extends State<HomeTab> {
   /// 고객이 정한 주소는 바꾸지 않는다.
   void _onResume() {
     if (locationFlowBusy) return;
-    if (_place == null || _place!.isCurrent) _relocate();
+    if (_place == null || _place!.isCurrent || _loc!.failed) _relocate();
   }
 
   Future<void>? _relocating;
@@ -79,7 +79,8 @@ class _HomeTabState extends State<HomeTab> {
       reportLocationError(e, st, 'locate');
       r = (place: null, failed: true);
     }
-    if (mounted && seq == _locSeq) _setLoc(r);
+    // 돌아올 때 다시 읽은 것은 보던 자리 · 개수를 유지한다.
+    if (mounted && seq == _locSeq) _setLoc(r, keepView: true);
   }().whenComplete(() => _relocating = null);
 
   Future<void> _load() async {
@@ -97,13 +98,13 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  void _setLoc(Located loc) {
+  void _setLoc(Located loc, {bool keepView = false}) {
     _locSeq++;
     setState(() {
       _loc = loc;
-      _shown = HomeTab.page;
+      if (!keepView) _shown = HomeTab.page;
     });
-    _toTop();
+    if (!keepView) _toTop();
     _fillCards();
   }
 
@@ -183,8 +184,13 @@ class _HomeTabState extends State<HomeTab> {
       case LocationAction.search:
         final p = await appNav.push<Place>(AppScreen.addressSearch);
         if (p != null) _setLoc((place: p, failed: false));
+      // 처음 읽는 중(_loc 없음)이어도 바꿔서 늦게 끝난 읽기를 버리게 한다.
       case LocationAction.withdrawn || LocationAction.paused:
-        if (_place?.isCurrent ?? false) _setLoc((place: saved, failed: false));
+        if (_place?.isCurrent ?? true) _setLoc((place: saved, failed: false));
+    }
+    // 시트에서 위치 서비스 · 권한이 꺼진 것을 확인했으면 앞서 읽은 현재 위치를 더 쓰지 않는다.
+    if ((_place?.isCurrent ?? false) && !await currentUsable() && mounted) {
+      _setLoc((place: saved, failed: true));
     }
   }
 

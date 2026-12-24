@@ -22,20 +22,34 @@ typedef Located = ({Place? place, bool failed});
 /// 앱을 열 때 · 앱으로 돌아올 때. 묻지 않고, 동의 · 권한이 있으면 현재 위치, 아니면 마지막 주소다.
 Future<Located> locate() async {
   final saved = await LocationStore.savedAddress();
-  if (!await LocationStore.agreed() ||
-      await LocationStore.paused() ||
-      !granted(await deviceLocation.permission())) {
+  if (!await _allowed() || !granted(await deviceLocation.permission())) {
     return (place: saved, failed: false);
   }
-  final current = await deviceLocation.serviceOn() ? await _read() : null;
+  final current = await deviceLocation.serviceOn()
+      ? await _read(_allowed)
+      : null;
+  // 읽는 사이 철회 · 일시 중지했으면 실패가 아니라 주소로 돌아간 것이다.
+  if (current == null && !await _allowed()) {
+    return (place: saved, failed: false);
+  }
   return current != null
       ? (place: current, failed: false)
       : (place: saved, failed: true);
 }
 
-Future<Place?> _read() async {
+Future<bool> _allowed() async =>
+    await LocationStore.agreed() && !await LocationStore.paused();
+
+/// 지금 현재 위치를 쓸 수 있는지(동의 · 일시 중지 · 권한 · 기기 위치 서비스).
+Future<bool> currentUsable() async =>
+    await _allowed() &&
+    granted(await deviceLocation.permission()) &&
+    await deviceLocation.serviceOn();
+
+/// [keep] 이 거짓이면(읽는 사이 철회 · 일시 중지 · 시트 닫힘) 좌표를 버리고 확인자료도 남기지 않는다.
+Future<Place?> _read(Future<bool> Function() keep) async {
   final r = await deviceLocation.read();
-  if (r == null) return null;
+  if (r == null || !await keep()) return null;
   try {
     await LocationStore.record();
   } catch (e, st) {
@@ -53,17 +67,17 @@ Future<Place?> _read() async {
 bool locationFlowBusy = false;
 
 /// [현재 위치 사용]: 동의 → 권한 사전 안내 → OS 팝업 → 읽기(F-LOCSET · F-FSTRUN).
-/// 고객이 그만두면 place 와 failed 가 모두 비어 있다.
-Future<Located> useCurrentLocation() async {
+/// 고객이 그만두면 place 와 failed 가 모두 비어 있다. [alive] 는 시트가 아직 열려 있는지다.
+Future<Located> useCurrentLocation({required bool Function() alive}) async {
   locationFlowBusy = true;
   try {
-    return await _useCurrentLocation();
+    return await _useCurrentLocation(alive);
   } finally {
     locationFlowBusy = false;
   }
 }
 
-Future<Located> _useCurrentLocation() async {
+Future<Located> _useCurrentLocation(bool Function() alive) async {
   const stop = (place: null, failed: false);
   if (!await LocationStore.agreed()) {
     if (await appNav.sheet<bool>(const _TermsSheet()) != true) return stop;
@@ -91,7 +105,11 @@ Future<Located> _useCurrentLocation() async {
     }
     return stop;
   }
-  final place = await _read();
+  // 일시 중지 중에 [다시 켜기]로 읽는 것이라 일시 중지는 보지 않는다.
+  final place = await _read(
+    () async => alive() && await LocationStore.agreed(),
+  );
+  if (!alive()) return stop;
   if (place == null) {
     appNav.toast('현재 위치를 확인할 수 없습니다.');
   } else {
@@ -126,8 +144,8 @@ class _LocationSheetState extends State<LocationSheet> {
   Future<void> _current() async {
     setState(() => _busy = true);
     try {
-      final r = await useCurrentLocation();
-      if (r.place != null || r.failed) appNav.close(r);
+      final r = await useCurrentLocation(alive: _alive);
+      if (_alive() && (r.place != null || r.failed)) appNav.close(r);
     } catch (e, st) {
       reportLocationError(e, st, 'useCurrentLocation');
       appNav.toast('현재 위치를 확인할 수 없습니다.');
@@ -135,6 +153,9 @@ class _LocationSheetState extends State<LocationSheet> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// 읽는 사이 시트를 닫았으면 결과를 버린다(닫히는 중에도 mounted 는 참이다).
+  bool _alive() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
   Future<void> _pause() async {
     try {
@@ -153,8 +174,13 @@ class _LocationSheetState extends State<LocationSheet> {
     )) {
       return;
     }
-    await LocationStore.withdraw();
-    appNav.close(LocationAction.withdrawn);
+    try {
+      await LocationStore.withdraw();
+      appNav.close(LocationAction.withdrawn);
+    } catch (e, st) {
+      reportLocationError(e, st, 'withdraw');
+      appNav.toast('동의를 철회하지 못했습니다.');
+    }
   }
 
   @override
@@ -234,7 +260,7 @@ class _TermsSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ponytail: 법무 검토 전 임시 본문. 본문을 바꾸면 LocationStore.termsVersion 도 바꾼다.
+          // ponytail: 임시 본문, 출시 전에 바꾼다. 본문을 바꾸면 LocationStore.termsVersion 도 바꾼다.
           const Text('약관 본문은 준비 중입니다.', style: AppText.body),
           const SizedBox(height: 8),
           const Text(
