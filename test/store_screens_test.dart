@@ -1,0 +1,302 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pickup/api/api_client.dart';
+import 'package:pickup/main.dart';
+import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/navigation/screens.dart';
+
+Map<String, Object?> _menu(int id, String name, {bool soldOut = false}) => {
+  'productId': id,
+  'name': name,
+  'description': '$name 설명',
+  'imageUrl': null,
+  'priceAmount': 6000,
+  'listPriceAmount': 8600,
+  'isSoldOut': soldOut,
+  'badges': [
+    {'name': '신메뉴', 'color': '#4D4DDC'},
+  ],
+};
+
+Map<String, Object?> _option(
+  int id,
+  String name,
+  int extra, {
+  int? max,
+  int? base,
+  bool isDefault = false,
+  bool soldOut = false,
+}) => {
+  'productOptionId': id,
+  'name': name,
+  'extraPriceAmount': extra,
+  'maxQuantity': max,
+  'defaultQuantity': base,
+  'isDefault': isDefault,
+  'isSoldOut': soldOut,
+};
+
+/// 가짜 서버. 고쳐 쓰는 값은 시험마다 바꾼다.
+late Map<String, Object?> _routes;
+
+Map<String, Object?> _base({bool open = true}) => {
+  '/pickup/stores/1': {
+    'storeId': 1,
+    'name': '힘이나는커피생활 무교점',
+    'introduction': '스페셜티 커피',
+    'notice': {
+      'content': '이번 신메뉴는 말차 음료입니다.',
+      'startDate': '2026-12-01',
+      'endDate': '2026-12-31',
+    },
+    'images': <Object>[],
+    'isOpen': open,
+    'orderCount': 34,
+    'favoriteCount': 28,
+    'isFavorite': false,
+  },
+  '/pickup/stores/1/menus': {
+    'sections': [
+      {
+        'categoryId': 1,
+        'name': '시그니처',
+        'menus': [_menu(10, '말차라떼'), _menu(11, '품절라떼', soldOut: true)],
+        'groups': [
+          {
+            'categoryId': 2,
+            'name': '커피',
+            'menus': [_menu(12, '아메리카노')],
+          },
+        ],
+      },
+      {
+        'categoryId': 3,
+        'name': '논커피',
+        'menus': [_menu(13, '레몬에이드')],
+        'groups': <Object>[],
+      },
+      {
+        'categoryId': 4,
+        'name': '디저트',
+        'menus': [for (var i = 0; i < 8; i++) _menu(20 + i, '케이크 $i')],
+        'groups': <Object>[],
+      },
+    ],
+    'uncategorized': <Object>[],
+  },
+  '/pickup/stores/1/menus/10': {
+    'productId': 10,
+    'name': '말차라떼',
+    'description': null,
+    'imageUrl': null,
+    'badges': <Object>[],
+    'priceAmount': 4500,
+    'listPriceAmount': null,
+    'isSoldOut': false,
+    'isOpen': open,
+    'optionSets': [
+      {
+        'name': '음료 온도',
+        'isRequired': true,
+        'isMultiple': false,
+        'options': [_option(1, 'HOT', 0), _option(2, 'ICE', 300)],
+      },
+      {
+        'name': '추가 선택',
+        'isRequired': false,
+        'isMultiple': true,
+        'options': [
+          _option(3, '샷 추가', 500, max: 5, base: 2, isDefault: true),
+          _option(4, '오트밀크로 변경', 500, soldOut: true),
+        ],
+      },
+    ],
+  },
+  '/pickup/stores/1/info': {
+    'storeId': 1,
+    'name': '힘이나는커피생활 무교점',
+    'bizCeoName': '대표',
+    'bizRegistrationNumber': '1005004111',
+    'address': '서울 성북구 월계로 52',
+    'latitude': 37.6,
+    'longitude': 127.0,
+    'phone': '07012400000',
+    'businessHours': [
+      for (final d in ['MON', 'TUE', 'WED', 'THU'])
+        {
+          'dayOfWeek': d,
+          'isRegularHoliday': false,
+          'openTime': '07:30',
+          'closeTime': '21:00',
+          'isOpen24Hours': false,
+          'closesNextDay': false,
+        },
+      for (final d in ['FRI', 'SUN'])
+        {
+          'dayOfWeek': d,
+          'isRegularHoliday': true,
+          'openTime': null,
+          'closeTime': null,
+          'isOpen24Hours': false,
+          'closesNextDay': false,
+        },
+    ],
+    'breakTimes': {'weekday': null, 'weekend': null},
+    'introduction': null,
+    'notice': null,
+    'amenities': [
+      {'value': 'PARKING', 'label': '주차시설'},
+    ],
+    'snsUrl': null,
+  },
+};
+
+/// 화면 밖이면 스크롤해 보이게 한 뒤 누른다.
+Future<void> _tap(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+}
+
+Future<void> _open(WidgetTester tester, AppScreen s, {int? productId}) async {
+  // 휴대폰 크기(390 × 844).
+  tester.view
+    ..physicalSize = const Size(1170, 2532)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  api = ApiClient(
+    'http://t',
+    customerId: null,
+    client: MockClient((req) async {
+      final body = _routes[req.url.path];
+      return body == null
+          ? http.Response.bytes(
+              utf8.encode(jsonEncode({'message': '점포를 찾을 수 없습니다.'})),
+              404,
+            )
+          : http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+    }),
+  );
+  await tester.pumpWidget(const PickupApp());
+  await tester.pumpAndSettle();
+  appNav.push<void>(s, args: (storeId: 1, productId: productId));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => _routes = _base());
+
+  testWidgets('점포 메인: 머리 · 분류 제목 · 일시품절 메뉴는 열리지 않는다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    expect(find.text('힘이나는커피생활 무교점'), findsOneWidget);
+    expect(find.text('준비중'), findsNothing);
+    expect(find.text('이번 신메뉴는 말차 음료입니다.'), findsOneWidget);
+    expect(find.text('| 커피'), findsOneWidget);
+    expect(find.text('시그니처'), findsWidgets);
+    expect(find.text('일시품절'), findsOneWidget);
+    await tester.tap(find.text('품절라떼'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('옵션 설정'), findsNothing);
+
+    await _tap(tester, find.text('말차라떼'));
+    await tester.pumpAndSettle();
+    expect(find.text('옵션 설정'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('옵션 설정'), findsNothing);
+  });
+
+  testWidgets('점포 메인: 준비중 점포는 이름 옆에 「준비중」, 메뉴가 없으면 안내', (tester) async {
+    _routes = _base(open: false);
+    _routes['/pickup/stores/1/menus'] = {
+      'sections': <Object>[],
+      'uncategorized': <Object>[],
+    };
+    await _open(tester, AppScreen.storeMain);
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.text('준비된 메뉴가 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('점포 메인: 없는 점포는 서버 문구를 보이고 다시 불러오기를 표시하지 않는다', (tester) async {
+    _routes.remove('/pickup/stores/1');
+    await _open(tester, AppScreen.storeMain);
+    expect(find.text('점포를 찾을 수 없습니다.'), findsOneWidget);
+    expect(find.text('다시 불러오기'), findsNothing);
+  });
+
+  testWidgets('점포 메인: 탭을 누르면 그 분류로 옮기고 탭이 바뀐다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    ChoiceChip chip(String name) => tester.widget<ChoiceChip>(
+      find.ancestor(
+        of: find.text(name).first,
+        matching: find.byType(ChoiceChip),
+      ),
+    );
+    expect(chip('시그니처').selected, isTrue);
+    await tester.tap(find.widgetWithText(ChoiceChip, '논커피'));
+    await tester.pumpAndSettle();
+    expect(chip('논커피').selected, isTrue);
+    // 분류 제목이 고정된 탭 줄 바로 아래에 온다(SMN-15).
+    final tabsBottom = tester
+        .getRect(find.widgetWithText(ChoiceChip, '논커피'))
+        .bottom;
+    final title = find.text('논커피').last;
+    expect(
+      tester.getTopLeft(title).dy,
+      inInclusiveRange(tabsBottom, tabsBottom + 40),
+    );
+    expect(find.text('레몬에이드'), findsOneWidget);
+  });
+
+  testWidgets('메뉴 상세: 필수를 선택하기 전에는 담기가 꺼지고, 선택하면 금액이 바뀐다', (tester) async {
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    expect(find.text('말차라떼'), findsWidgets);
+    TextButton add() => tester.widget<TextButton>(
+      find.ancestor(
+        of: find.textContaining('장바구니 담기'),
+        matching: find.byType(TextButton),
+      ),
+    );
+    // 샷은 기본 2개로 선택된 채(금액 0), 오트밀크는 일시품절.
+    expect(find.text('4,500원 장바구니 담기'), findsOneWidget);
+    expect(add().onPressed, isNull);
+    expect(find.text('오트밀크로 변경 · 일시품절', skipOffstage: false), findsOneWidget);
+
+    await _tap(tester, find.text('ICE'));
+    await tester.pump();
+    expect(find.text('4,800원 장바구니 담기'), findsOneWidget);
+    expect(add().onPressed, isNotNull);
+
+    await _tap(tester, find.byTooltip('샷 추가 더하기'));
+    await _tap(tester, find.byTooltip('수량 더하기'));
+    await tester.pump();
+    // (4,500 + 300 + 500) × 2
+    expect(find.text('10,600원 장바구니 담기'), findsOneWidget);
+    expect(find.text('+0원', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('메뉴 상세: 준비중 점포는 담기 대신 「준비중」', (tester) async {
+    _routes = _base(open: false);
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    final button = tester.widget<TextButton>(
+      find.ancestor(of: find.text('준비중'), matching: find.byType(TextButton)),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('점포 정보: 영업시간 문구 · 전화 표기 · 빈 묶음 숨김', (tester) async {
+    await _open(tester, AppScreen.storeInfo);
+    expect(find.text('월화수목 07:30~21:00'), findsOneWidget);
+    expect(find.text('금, 일'), findsOneWidget);
+    expect(find.text('070-1240-0000'), findsOneWidget);
+    expect(find.text('1005004111'), findsOneWidget);
+    expect(find.text('주차시설'), findsOneWidget);
+    expect(find.text('매장소개/공지'), findsNothing);
+    expect(find.text('SNS'), findsNothing);
+    expect(find.text('브레이크 타임'), findsNothing);
+  });
+}
