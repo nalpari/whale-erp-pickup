@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
@@ -14,6 +15,40 @@ import 'package:pickup/navigation/screens.dart';
 const _leaveAsk = '입력한 내용이 저장되지 않습니다. 나가시겠습니까?';
 
 /// [gate] 를 끝낼 때까지 응답하지 않는다.
+late FakeLocation location;
+
+class FakeLocation extends GeolocatorPlatform {
+  LocationPermission permission = LocationPermission.whileInUse;
+
+  /// 권한을 물었을 때의 답.
+  LocationPermission answer = LocationPermission.whileInUse;
+  int settingsOpened = 0;
+
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+
+  int requested = 0;
+
+  @override
+  Future<LocationPermission> requestPermission() async {
+    requested++;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    // Android 는 deniedForever 를 요청의 답으로만 준다.
+    permission =
+        defaultTargetPlatform == TargetPlatform.android &&
+            answer == LocationPermission.deniedForever
+        ? LocationPermission.denied
+        : answer;
+    return answer;
+  }
+
+  @override
+  Future<bool> openAppSettings() async {
+    settingsOpened++;
+    return true;
+  }
+}
+
 class SlowApi extends DemoMemberApi {
   Completer<void> gate = Completer<void>();
 
@@ -94,6 +129,7 @@ late MemberSession session;
 Future<void> start(
   WidgetTester tester, {
   bool member = false,
+  bool openLogin = true,
   DemoMemberApi? use,
 }) async {
   tester.view.physicalSize = const Size(375, 2000);
@@ -108,8 +144,13 @@ Future<void> start(
       keep: true,
     );
   }
+  GeolocatorPlatform.instance = location = FakeLocation();
   await tester.pumpWidget(PickupApp(key: UniqueKey(), session: session));
   await tester.pumpAndSettle();
+  if (!member && openLogin) {
+    unawaited(appNav.push<bool>(AppScreen.login));
+    await tester.pumpAndSettle();
+  }
 }
 
 Finder field(String label) => find.descendant(
@@ -155,11 +196,26 @@ Future<void> login(WidgetTester t, {String? password}) async {
 
 void main() {
   group('로그인', () {
-    testWidgets('비회원은 로그인 화면으로 시작하고 ← 를 누르면 홈으로 간다', (t) async {
-      await start(t);
+    testWidgets('비회원도 홈으로 시작하고, 로그인 화면의 ← 는 홈으로 돌아간다', (t) async {
+      await start(t, openLogin: false);
+      expect(title(t), '홈');
+      await tap(t, find.text('찜'));
       expect(title(t), '로그인');
       await tap(t, find.byTooltip('뒤로'));
       expect(title(t), '홈');
+    });
+
+    testWidgets('비회원도 로그인 화면에서 약관 및 정책을 본다', (t) async {
+      await start(t, openLogin: false);
+      await tap(t, find.text('마이페이지'));
+      await tap(t, button('약관 및 정책'));
+      expect(title(t), '약관 및 정책');
+      await tap(t, find.text('개인정보 처리방침'));
+      expect(button('닫기'), findsOneWidget);
+      await t.ensureVisible(button('닫기'));
+      await tap(t, button('닫기'));
+      await tap(t, find.byTooltip('뒤로'));
+      expect(title(t), '로그인');
     });
 
     testWidgets('로그인이 유효하면 홈으로 시작한다', (t) async {
@@ -225,7 +281,7 @@ void main() {
   });
 
   group('회원가입', () {
-    Future<void> fill(WidgetTester t) async {
+    Future<void> fill(WidgetTester t, {bool verify = true}) async {
       await tap(t, button('회원가입'));
       await type(t, '이메일', 'new@whale.test');
       await tap(t, button('중복확인'));
@@ -233,7 +289,79 @@ void main() {
       await type(t, '비밀번호 확인', 'abcd123!');
       await type(t, '이름', '홍길동');
       await type(t, '휴대폰번호', '010-1234-5678');
+      if (!verify) return;
+      await tap(t, button('인증번호 받기'));
+      await type(t, '인증번호', '1234');
+      await tap(t, button('확인'));
     }
+
+    testWidgets('인증번호를 확인해야 가입할 수 있다', (t) async {
+      await start(t);
+      await fill(t, verify: false);
+      await tap(t, find.text('전체 동의'));
+      expect(t.widget<TextField>(field('인증번호')).enabled, isFalse);
+      expect(find.text('1234'), findsNothing);
+
+      await tap(t, button('인증번호 받기'));
+      expect(find.text('1234'), findsOneWidget);
+      await type(t, '인증번호', '123');
+      expect(enabled(t, '확인'), isFalse);
+
+      const wrong = '인증번호가 일치하지 않습니다.';
+      await type(t, '인증번호', '0000');
+      await tap(t, button('확인'));
+      expect(find.text(wrong), findsOneWidget);
+      // 다른 칸을 고쳐도 틀린 번호가 그대로면 이유가 남는다.
+      await type(t, '이름', '김지영');
+      expect(find.text(wrong), findsOneWidget);
+
+      await tap(t, button('인증번호 다시 받기'));
+      expect(find.text(wrong), findsNothing);
+      expect(t.widget<TextField>(field('인증번호')).controller!.text, isEmpty);
+      await type(t, '인증번호', '1234');
+      expect(enabled(t, '회원가입'), isFalse);
+      await tap(t, button('확인'));
+      expect(find.text('휴대폰 인증이 완료되었습니다.'), findsOneWidget);
+      expect(enabled(t, '인증 완료'), isFalse);
+      expect(enabled(t, '회원가입'), isTrue);
+    });
+
+    testWidgets('인증한 뒤 휴대폰번호를 고치면 되돌려도 다시 인증한다', (t) async {
+      await start(t);
+      await fill(t);
+      await tap(t, find.text('전체 동의'));
+      expect(enabled(t, '회원가입'), isTrue);
+      await type(t, '휴대폰번호', '01099998888');
+      expect(t.widget<TextField>(field('인증번호')).controller!.text, isEmpty);
+      await type(t, '휴대폰번호', '01012345678');
+      expect(enabled(t, '회원가입'), isFalse);
+      expect(enabled(t, '인증번호 받기'), isTrue);
+    });
+
+    testWidgets('이메일을 고치면 인증번호 안내를 감추고, 다시 확인하면 이어서 인증한다', (t) async {
+      await start(t);
+      await fill(t, verify: false);
+      await tap(t, button('인증번호 받기'));
+      await type(t, '이메일', 'other@whale.test');
+      expect(find.text('1234'), findsNothing);
+      await tap(t, button('중복확인'));
+      expect(find.text('1234'), findsOneWidget);
+    });
+
+    testWidgets('좁은 화면에서 글자를 크게 해도 인증번호 안내가 넘치지 않는다', (t) async {
+      await start(t);
+      await fill(t, verify: false);
+      await tap(t, button('인증번호 받기'));
+      t.view.physicalSize = Size(320 * t.view.devicePixelRatio, 9000);
+      t.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      expect(
+        t.getTopLeft(find.text('1234')).dy,
+        greaterThan(t.getTopLeft(field('휴대폰번호')).dy),
+      );
+      expect(t.getTopRight(find.text('1234')).dx, lessThan(320));
+    });
 
     testWidgets('중복확인은 이메일 형식이 맞을 때 켜지고 색이 달라진다', (t) async {
       Color? color() => t
@@ -393,30 +521,33 @@ void main() {
     expect(title(t), '로그인');
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('다른 탭에 다녀오면 종료 안내부터 다시 보인다(NAV-14)', (t) async {
-    final calls = <String>[];
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        calls.add(call.method);
-        return null;
-      },
-    );
-    addTearDown(
-      () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+  for (final member in [true, false]) {
+    final from = member ? '다른 탭' : '로그인 화면';
+    testWidgets('$from에 다녀오면 종료 안내부터 다시 보인다(NAV-14)', (t) async {
+      final calls = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
-      ),
-    );
-    await start(t, member: true);
-    await systemBack(t);
-    await tap(t, find.text('찜'));
-    await systemBack(t);
-    await systemBack(t);
-    expect(calls, isNot(contains('SystemNavigator.pop')));
-    await systemBack(t);
-    expect(calls, contains('SystemNavigator.pop'));
-  });
+        (call) async {
+          calls.add(call.method);
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await start(t, member: member, openLogin: false);
+      await systemBack(t);
+      await tap(t, find.text('찜'));
+      await systemBack(t);
+      await systemBack(t);
+      expect(calls, isNot(contains('SystemNavigator.pop')));
+      await systemBack(t);
+      expect(calls, contains('SystemNavigator.pop'));
+    });
+  }
 
   group('아이디 / 비밀번호 찾기', () {
     testWidgets('이메일을 고치면 새 비밀번호를 다시 입력하고, 되돌리면 받은 번호를 쓴다', (t) async {
@@ -714,6 +845,69 @@ void main() {
     expect(find.text(MemberError.signedOut.message), findsNothing);
     expect(appNav.tab.value, AppScreen.home);
     expect(find.text('홈 화면 준비 중'), findsOneWidget);
+  });
+
+  group('위치 권한', () {
+    const off = '기기 설정에서 위치정보 권한이 꺼져 있어 위치정보 서비스를 쓸 수 없습니다.';
+    Future<void> open(WidgetTester t, LocationPermission permission) async {
+      await start(t, member: true);
+      location.permission = permission;
+      unawaited(appNav.push<void>(AppScreen.settings));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('켜져 있으면 안내하지 않는다', (t) async {
+      await open(t, LocationPermission.whileInUse);
+      expect(find.text(off), findsNothing);
+    });
+
+    testWidgets('꺼져 있으면 안내하고, 허용하면 사라진다', (t) async {
+      await open(t, LocationPermission.denied);
+      expect(find.text(off), findsOneWidget);
+      await tap(t, button('위치 권한 허용'));
+      expect(find.text(off), findsNothing);
+      expect(location.settingsOpened, 0);
+    });
+
+    void resume(WidgetTester t) {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+
+    testWidgets('더 물을 수 없으면 기기 설정을 열고, 켜고 돌아오면 사라진다', (t) async {
+      await open(t, LocationPermission.denied);
+      location.answer = LocationPermission.deniedForever;
+      await tap(t, button('위치 권한 허용'));
+      expect(location.settingsOpened, 0);
+      resume(t); // 권한 창이 닫힐 때
+      await t.pumpAndSettle();
+      await tap(t, button('기기 설정 열기'));
+      expect(location.settingsOpened, 1);
+      resume(t); // 켜지 않고 돌아왔을 때
+      await t.pumpAndSettle();
+      expect(button('기기 설정 열기'), findsOneWidget);
+
+      location.permission = LocationPermission.whileInUse;
+      resume(t);
+      await t.pumpAndSettle();
+      expect(find.text(off), findsNothing);
+    }, variant: TargetPlatformVariant.mobile());
+
+    testWidgets('한 번 거부하면 Android 는 다시 묻고 iOS 는 기기 설정을 연다', (t) async {
+      await open(t, LocationPermission.denied);
+      location.answer = LocationPermission.denied;
+      await tap(t, button('위치 권한 허용'));
+      final ios = defaultTargetPlatform == TargetPlatform.iOS;
+      expect(button(ios ? '기기 설정 열기' : '위치 권한 허용'), findsOneWidget);
+    }, variant: TargetPlatformVariant.mobile());
+
+    testWidgets('연달아 눌러도 권한을 한 번만 묻는다', (t) async {
+      await open(t, LocationPermission.denied);
+      await t.tap(button('위치 권한 허용'));
+      await t.tap(button('위치 권한 허용'));
+      await t.pumpAndSettle();
+      expect(location.requested, 1);
+    });
   });
 
   testWidgets('마케팅 약관이 바뀌었으면 새 약관에 동의해야 켜진다', (t) async {

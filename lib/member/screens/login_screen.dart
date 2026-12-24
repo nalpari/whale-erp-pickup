@@ -111,27 +111,40 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               Wrap(
                 children: [
-                  _link('아이디 찾기', FindTab.email),
-                  _link('비밀번호 찾기', FindTab.password),
+                  _link(
+                    '아이디 찾기',
+                    () =>
+                        appNav.push(AppScreen.findAccount, args: FindTab.email),
+                  ),
+                  _link(
+                    '비밀번호 찾기',
+                    () => appNav.push(
+                      AppScreen.findAccount,
+                      args: FindTab.password,
+                    ),
+                  ),
                 ],
               ),
             ],
           ),
           const SizedBox(height: 14),
           AppButton('회원가입', onTap: () => appNav.push(AppScreen.signUp)),
+          const SizedBox(height: 14),
+          // 비회원은 마이페이지를 열 수 없어 여기에서 약관을 본다(MBR-48).
+          Center(child: _link('약관 및 정책', () => appNav.push(AppScreen.terms))),
         ],
       ),
     );
   }
 
-  Widget _link(String text, FindTab tab) => TextButton(
+  Widget _link(String text, VoidCallback onPressed) => TextButton(
     style: TextButton.styleFrom(
       foregroundColor: AppColors.ink,
       padding: const EdgeInsets.symmetric(horizontal: 6),
       minimumSize: const Size(44, 44),
       textStyle: const TextStyle(fontSize: 14),
     ),
-    onPressed: () => appNav.push(AppScreen.findAccount, args: tab),
+    onPressed: onPressed,
     child: Text(text),
   );
 }

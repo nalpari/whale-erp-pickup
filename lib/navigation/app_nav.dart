@@ -12,7 +12,7 @@ final appNav = AppNav();
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
-  // 다른 탭에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
+  // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
   late final tab = ValueNotifier<AppScreen>(AppScreen.home)
     ..addListener(() => _exitAskedAt = null);
 
@@ -43,14 +43,16 @@ class AppNav {
   }
 
   /// 첫 화면. 앱을 새로 열 때마다 상태를 처음으로 되돌린다.
-  List<Route<dynamic>> initialRoutes(AppScreen screen) {
+  List<Route<dynamic>> initialRoutes() {
     _exitAskedAt = null;
     tab.value = AppScreen.home;
-    return [route<void>(screen)];
+    return [route<void>(AppScreen.home)];
   }
 
-  Future<T?> push<T>(AppScreen screen, {Object? args}) =>
-      _navigator.push(route<T>(screen, args: args));
+  Future<T?> push<T>(AppScreen screen, {Object? args}) {
+    _exitAskedAt = null;
+    return _navigator.push(route<T>(screen, args: args));
+  }
 
   void replace(AppScreen screen, {Object? args}) {
     _navigator.pushReplacement(route<void>(screen, args: args));
@@ -60,7 +62,7 @@ class AppNav {
   void goTab(AppScreen target) {
     assert(target.kind == ScreenKind.tabRoot);
     tab.value = target;
-    // 로그인 화면이나 푸시로 시작했으면 맨 아래에 탭 화면이 없다.
+    // 푸시로 시작했으면 맨 아래에 탭 화면이 없다.
     var hasShell = false;
     _navigator.popUntil((r) {
       if (r.isFirst) hasShell = r.settings.name == AppScreen.home.name;
