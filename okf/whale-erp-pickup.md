@@ -8,7 +8,7 @@ sources:
   - { id: pubspec, resource: ../pubspec.yaml, title: Dependency manifest }
   - { id: lib-dir, resource: ../lib, title: App entry }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.6, at: 2026-12-24T02:19:00Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-24T05:10:00Z }
 ---
 
 # Stack
@@ -19,6 +19,7 @@ generated: { by: claude-code/opus-5.6, at: 2026-12-24T02:19:00Z }
 | Dart SDK      | ^3.13.7 | `pubspec.yaml` `environment.sdk`.                   |
 | http          | ^1.6.0  | 서버 호출.                                         |
 | flutter_secure_storage | ^11.2.0 | 로그인 토큰 저장(Keychain · Keystore). Android 자동 백업은 끈다. iOS 는 앱을 삭제해도 Keychain 이 유지되어 설치 뒤 첫 실행에서 삭제한다(`ios/Runner/AppDelegate.swift`). |
+| geolocator_android · geolocator_apple · geolocator_platform_interface | ^5.0.2 · ^2.3.13 · ^4.2.6 | 기기 위치 권한 확인 · 요청. 묶음 패키지 `geolocator` 는 Windows 부품이 `flutter_secure_storage` 와 충돌해 쓰는 플랫폼만 넣었다. |
 | flutter_lints | ^6.0.0  | `analysis_options.yaml`(build · android · ios 제외). |
 
 직원 근무 앱(`whale-erp-staff-mobile-app`)과 같은 기본 설정(최소 OS · 휴대전화 전용 · 세로 고정 · 출시 서명)이다.
