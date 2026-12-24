@@ -60,6 +60,15 @@ void main() {
                 .then<Object>((_) => 'ok', onError: (Object e) => e)
             as ApiException;
     expect((html.status, html.message), (200, ApiClient.failMessage));
+    final crash =
+        await _client(
+              (_) async => http.Response(
+                jsonEncode({'message': 'Internal server error'}),
+                500,
+              ),
+            ).get('/x').then<Object>((_) => 'ok', onError: (Object e) => e)
+            as ApiException;
+    expect((crash.status, crash.message), (500, ApiClient.failMessage));
     final other = await fail({'statusCode': 400}) as ApiException;
     expect(other.message, '요청을 처리하지 못했습니다.');
   });

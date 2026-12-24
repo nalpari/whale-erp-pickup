@@ -80,17 +80,26 @@ void main() {
   });
 
   testWidgets('결제 응답을 기다리는 동안 뒤로가기를 막고 토스트를 보인다(NAV-08)', (tester) async {
+    var taps = 0;
     _override = (s, _) => s == AppScreen.storeMain
         ? ScreenFrame(
             screen: s,
             busy: true,
             busyMessage: '결제를 처리하고 있습니다.',
+            action: TextButton(onPressed: () => taps++, child: const Text('위')),
+            bottom: TextButton(
+              onPressed: () => taps++,
+              child: const Text('아래'),
+            ),
             child: const SizedBox(),
           )
         : const _Shell();
     await _start(tester);
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('위'), warnIfMissed: false);
+    await tester.tap(find.text('아래'), warnIfMissed: false);
+    expect(taps, 0);
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.text('결제를 처리하고 있습니다.'), findsOneWidget);

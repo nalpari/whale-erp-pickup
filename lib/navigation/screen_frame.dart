@@ -68,7 +68,9 @@ class ScreenFrame extends StatelessWidget {
             if (action != null)
               Padding(
                 padding: const EdgeInsets.only(right: 22),
-                child: Center(child: action),
+                child: Center(
+                  child: AbsorbPointer(absorbing: busy, child: action),
+                ),
               ),
           ],
         ),
@@ -76,7 +78,9 @@ class ScreenFrame extends StatelessWidget {
           absorbing: busy,
           child: SafeArea(child: child),
         ),
-        bottomNavigationBar: bottom,
+        bottomNavigationBar: bottom == null
+            ? null
+            : AbsorbPointer(absorbing: busy, child: bottom),
       ),
     );
   }

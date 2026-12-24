@@ -69,9 +69,11 @@ class ApiClient {
           });
     final http.Response res;
     try {
-      res = await http.Response.fromStream(
-        await _client.send(request).timeout(timeout),
-      ).timeout(timeout);
+      // 응답 머리와 본문을 합쳐 한 번만 잰다.
+      res = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
     } on TimeoutException {
       throw const ApiException(0, offlineMessage);
     } on http.ClientException {
@@ -89,7 +91,10 @@ class ApiClient {
     // Nest 오류 응답은 { message } 이고, 입력 검증 오류는 문구 목록이다.
     final raw = body is Map ? body['message'] : null;
     final first = raw is List && raw.isNotEmpty ? raw.first : raw;
-    final message = first is String ? first : failMessage;
+    // 5xx 문구(Internal server error 등)는 고객에게 보이지 않는다.
+    final message = first is String && res.statusCode < 500
+        ? first
+        : failMessage;
     throw ApiException(res.statusCode, message);
   }
 
