@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-24
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 점포 화면 셋(`lib/store/`)과 `url_launcher` 를 Layout · Stack · sources 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면 이동 · 뒤로가기 공통 코드(`lib/navigation/`), 아래 탭, 서버 호출부(`lib/api/`), 테마를 Layout · Stack 에 반영했다.
 
 ## 2026-12-22

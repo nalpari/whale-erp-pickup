@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'api/api_client.dart';
 import 'home_shell.dart';
 import 'navigation/app_nav.dart';
-import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
+import 'store/menu_detail_screen.dart';
+import 'store/store_info_screen.dart';
+import 'store/store_main_screen.dart';
+import 'store/store_models.dart';
 import 'widgets/app_theme.dart';
 
 void main() {
@@ -36,12 +39,9 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.favorites ||
     AppScreen.orders ||
     AppScreen.myPage => const HomeShell(),
-    AppScreen.storeMain ||
-    AppScreen.storeInfo ||
-    AppScreen.menuDetail => ScreenFrame(
-      screen: screen,
-      child: const Center(child: Text('준비 중', style: AppText.body)),
-    ),
+    AppScreen.storeMain => StoreMainScreen(args! as StoreArgs),
+    AppScreen.storeInfo => StoreInfoScreen(args! as StoreArgs),
+    AppScreen.menuDetail => MenuDetailScreen(args! as StoreArgs),
   };
 
   @override
@@ -50,7 +50,6 @@ class _PickupAppState extends State<PickupApp> {
     debugShowCheckedModeBanner: false,
     theme: buildAppTheme(),
     navigatorKey: appNav.navigatorKey,
-    scaffoldMessengerKey: appNav.messengerKey,
     onGenerateRoute: (_) => null,
     onGenerateInitialRoutes: (_) => appNav.initialRoutes(AppScreen.home),
   );
