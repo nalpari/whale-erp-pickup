@@ -39,19 +39,26 @@ class OptionPick {
     _qty[set][o.id] = o.defaultQuantity ?? 1;
   }
 
-  /// 옵션 수량 −/+ 를 누를 수 있는지. 기본 수량이 있으면 1 밑으로, 최대 수량 위로 가지 않는다.
+  /// 옵션 수량 −/+ 를 누를 수 있는지. 최대 수량 위로 가지 않고, 기본 수량이 있는 옵션 · 필수 라디오는
+  /// − 로 1 밑(선택 해제)으로 가지 않는다 — 줄을 눌렀을 때(toggle)와 같은 규칙이다.
   bool canStep(int set, MenuOption o, int delta) {
     if (o.isSoldOut || o.maxQuantity == null) return false;
-    final next = qtyOf(set, o) + delta;
-    return next >= (o.defaultQuantity == null ? 0 : 1) &&
-        next <= o.maxQuantity!;
+    final qty = qtyOf(set, o);
+    if (delta > 0) return qty < o.maxQuantity!;
+    final s = sets[set];
+    final floor = o.defaultQuantity != null || (!s.isMultiple && s.isRequired)
+        ? 1
+        : 0;
+    return qty - 1 >= floor;
   }
 
   void step(int set, MenuOption o, int delta) {
     if (!canStep(set, o, delta)) return;
-    final next = qtyOf(set, o) + delta;
+    final qty = qtyOf(set, o);
+    // 0 에서 올리면 줄을 눌렀을 때처럼 기본 수량부터 시작한다.
+    final next = qty == 0 ? (o.defaultQuantity ?? 1) : qty + delta;
     // 하나만 선택하는 SET 은 한 옵션만 수량을 가진다.
-    if (!sets[set].isMultiple && next > 0) _qty[set].updateAll((_, _) => 0);
+    if (!sets[set].isMultiple) _qty[set].updateAll((_, _) => 0);
     _qty[set][o.id] = next;
   }
 

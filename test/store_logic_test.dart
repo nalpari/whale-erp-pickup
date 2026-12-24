@@ -148,6 +148,26 @@ void main() {
             ..toggle(0, b);
       expect((pick.qtyOf(0, a), pick.qtyOf(0, b)), (0, 1));
     });
+
+    test('수량 −/+ 도 줄 누르기와 같은 규칙: 필수 라디오는 − 로 해제되지 않고, 0 에서 + 는 기본 수량부터', () {
+      const one = MenuOption(id: 7, name: '1샷', maxQuantity: 3);
+      const base = MenuOption(
+        id: 8,
+        name: '시럽',
+        extraPriceAmount: 200,
+        maxQuantity: 5,
+        defaultQuantity: 2,
+      );
+      final pick = OptionPick([
+        const OptionSet(name: '샷', isRequired: true, options: [one]),
+        const OptionSet(name: '추가', isMultiple: true, options: [base]),
+      ]);
+      pick.step(0, one, 1);
+      expect((pick.qtyOf(0, one), pick.canStep(0, one, -1)), (1, false));
+      pick.step(1, base, 1);
+      expect((pick.qtyOf(1, base), pick.optionsAmount), (2, 0));
+      expect(pick.canStep(1, base, 1), true);
+    });
   });
 
   test('전화번호 표기는 관리자 웹과 같다', () {

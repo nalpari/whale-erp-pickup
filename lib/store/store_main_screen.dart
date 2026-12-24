@@ -33,13 +33,16 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
   final _scroll = ScrollController();
   final _filled = ValueNotifier(false);
   final _selected = ValueNotifier(0);
-  late final _life = AppLifecycleListener(onResume: _load);
+  late final AppLifecycleListener _life;
   _Data? _data;
   ApiException? _error;
   List<GlobalKey> _sectionKeys = [];
   List<GlobalKey> _chipKeys = [];
   double _topBar = 0;
   double _photoHeight = 0;
+
+  /// 마지막으로 보낸 읽기 요청 번호 — 겹친 요청 가운데 늦게 끝난 옛 응답이 새 응답을 덮지 않게 한다.
+  int _loadSeq = 0;
 
   /// 탭 · [전체 카테고리]로 옮긴 뒤 고객이 다시 스크롤할 때까지 누른 탭을 유지한다(SMN-15).
   bool _held = false;
@@ -49,7 +52,7 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
   @override
   void initState() {
     super.initState();
-    _life;
+    _life = AppLifecycleListener(onResume: _load);
     _selected.addListener(_showChip);
     _load();
   }
@@ -65,17 +68,21 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
 
   /// 들어올 때 · 당겨서 새로고침 · 앱 복귀 때 다시 읽는다(SMN-10).
   Future<void> _load() async {
+    final seq = ++_loadSeq;
     try {
       final (head, menus) = await (
         StoreApi.head(_storeId),
         StoreApi.menus(_storeId),
       ).wait;
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _data = (head: head, menus: menus);
         _error = null;
-        _sectionKeys = [for (final _ in menus.sections) GlobalKey()];
-        _chipKeys = [for (final _ in menus.sections) GlobalKey()];
+        // 분류 수가 같으면 키를 유지해 탭 줄 가로 위치 · 분류 서브트리를 다시 만들지 않는다.
+        if (_sectionKeys.length != menus.sections.length) {
+          _sectionKeys = [for (final _ in menus.sections) GlobalKey()];
+          _chipKeys = [for (final _ in menus.sections) GlobalKey()];
+        }
         if (_selected.value >= menus.sections.length) _selected.value = 0;
       });
     } on ParallelWaitError<
@@ -83,13 +90,16 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
       (AsyncError?, AsyncError?)
     > catch (e) {
       final err = e.errors.$1?.error ?? e.errors.$2?.error;
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       final failure = err is ApiException
           ? err
           : const ApiException(0, ApiClient.failMessage);
       // 보고 있던 화면은 유지하고 알리기만 한다.
+      // 위에 메뉴 상세 등이 떠 있으면 알리지 않는다.
       if (_data != null) {
-        appNav.toast(failure.message);
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          appNav.toast(failure.message);
+        }
       } else {
         setState(() => _error = failure);
       }
@@ -116,7 +126,7 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
     if (!_held && _sectionKeys.isNotEmpty) {
       final m = n.metrics;
       var index = 0;
-      if (m.pixels >= m.maxScrollExtent - 1) {
+      if (m.maxScrollExtent > 0 && m.pixels >= m.maxScrollExtent - 1) {
         index = _sectionKeys.length - 1;
       } else {
         for (var i = 0; i < _sectionKeys.length; i++) {
@@ -342,7 +352,7 @@ class _PhotosState extends State<_Photos> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 child: Text(
-                  '${_page + 1}/${images.length}',
+                  '${min(_page, images.length - 1) + 1}/${images.length}',
                   style: AppText.badge,
                 ),
               ),

@@ -66,6 +66,10 @@ Future<void> _open(Uri uri) async {
   if (!ok) appNav.toast('열 수 있는 앱이 없습니다.');
 }
 
+/// SNS 주소. 스킴이 없으면(instagram.com/…) https 로 본다. 깨진 주소는 열 수 없다는 안내로 이어진다.
+Uri _snsUri(String url) =>
+    Uri.tryParse(url.contains('://') ? url : 'https://$url') ?? Uri();
+
 /// 카카오맵 앱, 없으면 카카오맵 웹 지도(SIF-03).
 Future<void> _openMap(StoreInfo i) async {
   final app = Uri.parse('kakaomap://look?p=${i.latitude},${i.longitude}');
@@ -154,7 +158,7 @@ class _InfoBody extends StatelessWidget {
         if (i.snsUrl != null)
           _Group('SNS', [
             InkWell(
-              onTap: () => _open(Uri.parse(i.snsUrl!)),
+              onTap: () => _open(_snsUri(i.snsUrl!)),
               child: Row(
                 children: [
                   const Icon(Icons.camera_alt_outlined, size: 20),

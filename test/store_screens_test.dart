@@ -8,6 +8,7 @@ import 'package:pickup/api/api_client.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/widgets/count_stepper.dart';
 
 Map<String, Object?> _menu(int id, String name, {bool soldOut = false}) => {
   'productId': id,
@@ -277,6 +278,34 @@ void main() {
     // (4,500 + 300 + 500) × 2
     expect(find.text('10,600원 장바구니 담기'), findsOneWidget);
     expect(find.text('+0원', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('메뉴 상세: 꺼진 −/+ 를 눌러도 옵션 선택이 바뀌지 않는다', (tester) async {
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    await tester.scrollUntilVisible(
+      find.text('오트밀크로 변경 · 일시품절'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // 샷 추가는 기본 2개 — − 는 1 까지, 기본 수량이 있어 1 에서 꺼진다. 꺼진 − 를 한 번 더 누른다.
+    // 꺼진 버튼에는 툴팁이 없어 아이콘으로 찾는다.
+    final minus = find.descendant(
+      of: find.byWidgetPredicate((w) => w is CountStepper && w.label == '샷 추가'),
+      matching: find.byIcon(Icons.remove),
+    );
+    await tester.tap(minus);
+    await tester.pump();
+    await tester.tap(minus, warnIfMissed: false);
+    await tester.pump();
+    final shot = tester.widget<CountStepper>(
+      find.byWidgetPredicate((w) => w is CountStepper && w.label == '샷 추가'),
+    );
+    expect(shot.count, 1);
+    // 추가 선택의 첫 체크박스가 샷 추가다.
+    expect(
+      tester.widgetList<Checkbox>(find.byType(Checkbox)).first.value,
+      isTrue,
+    );
   });
 
   testWidgets('메뉴 상세: 준비중 점포는 담기 대신 「준비중」', (tester) async {

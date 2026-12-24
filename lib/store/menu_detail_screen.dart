@@ -230,16 +230,21 @@ class _OptionRow extends StatelessWidget {
                 ),
               ),
               if (o.maxQuantity != null) ...[
-                CountStepper(
-                  compact: true,
-                  label: o.name,
-                  count: qty,
-                  onMinus: pick.canStep(set, o, -1)
-                      ? () => change(() => pick.step(set, o, -1))
-                      : null,
-                  onPlus: pick.canStep(set, o, 1)
-                      ? () => change(() => pick.step(set, o, 1))
-                      : null,
+                // 꺼진 −/+ 를 눌러도 줄 전체 누르기(선택 · 해제)로 넘어가지 않게 막는다.
+                GestureDetector(
+                  onTap: () {},
+                  behavior: HitTestBehavior.opaque,
+                  child: CountStepper(
+                    compact: true,
+                    label: o.name,
+                    count: qty,
+                    onMinus: pick.canStep(set, o, -1)
+                        ? () => change(() => pick.step(set, o, -1))
+                        : null,
+                    onPlus: pick.canStep(set, o, 1)
+                        ? () => change(() => pick.step(set, o, 1))
+                        : null,
+                  ),
                 ),
                 const SizedBox(width: 10),
               ],
