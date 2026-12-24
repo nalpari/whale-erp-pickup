@@ -59,7 +59,7 @@ class MemberFooter extends StatelessWidget {
         ),
         const Text(
           'Copyright © WHALE. All rights reserved.',
-          style: AppText.small,
+          style: AppText.note,
         ),
       ],
     ),

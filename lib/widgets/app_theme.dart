@@ -18,6 +18,16 @@ abstract final class AppColors {
   static const cardBottom = Color(0xFF162C5E);
   static const tabLine = Color(0xFFE9EDF3);
   static const tabOff = Color(0xFFC4C7CC);
+
+  /// 사진 위에 겹친 아이콘 바탕.
+  static const shade = Color(0x59000000);
+}
+
+/// 간격 · 모서리.
+abstract final class AppSpace {
+  static const side = 20.0;
+  static const gap = 12.0;
+  static const radius = 12.0;
 }
 
 abstract final class AppText {
@@ -27,6 +37,31 @@ abstract final class AppText {
     color: AppColors.ink,
   );
   static const tab = TextStyle(fontSize: 10);
+  static const name = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+  );
+  static const section = TextStyle(
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+  );
+  static const strong = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+  );
+  static const small = TextStyle(
+    fontSize: 13,
+    height: 1.4,
+    color: AppColors.muted,
+  );
+  static const badge = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    color: Colors.white,
+  );
   static const body = TextStyle(
     fontSize: 15,
     height: 1.45,
@@ -37,7 +72,7 @@ abstract final class AppText {
     fontWeight: FontWeight.w600,
     color: AppColors.label,
   );
-  static const small = TextStyle(
+  static const note = TextStyle(
     fontSize: 13.5,
     height: 1.5,
     color: AppColors.label,

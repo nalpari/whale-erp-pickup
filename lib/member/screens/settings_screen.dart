@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
+import 'package:geolocator/geolocator.dart' show LocationPermission;
 
+import '../../home/location.dart';
 import '../../navigation/app_nav.dart';
 import '../../navigation/screen_frame.dart';
 import '../../navigation/screens.dart';
@@ -61,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _checkPermission() async =>
-      _showPermission(await GeolocatorPlatform.instance.checkPermission());
+      _showPermission(await deviceLocation.permission());
 
   void _showPermission(LocationPermission permission, {bool asked = false}) {
     if (!mounted) return;
@@ -81,15 +82,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _allowLocation() async {
-    final device = GeolocatorPlatform.instance;
     if (_settingsOnly) {
-      await device.openAppSettings();
+      await deviceLocation.openAppSettings();
       return;
     }
     if (_asking) return;
     _asking = true;
     try {
-      _showPermission(await device.requestPermission(), asked: true);
+      _showPermission(await deviceLocation.request(), asked: true);
     } finally {
       _asking = false;
     }
@@ -131,8 +131,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 바뀌었으면 새 약관을 보이고 다시 받는다(MBR-47). 동의하지 않으면 null 이다.
   Future<DateTime?> _save(Consent consent, bool agreed) async {
     final api = MemberScope.read(context).api;
-    if (!agreed) return api.saveConsent(consent, false);
     final isLocation = consent == Consent.location;
+    if (!agreed) {
+      final at = await api.saveConsent(consent, false);
+      // 홈은 이 기기의 동의로 현재 위치를 읽으므로 함께 철회한다(MBR-46).
+      if (isLocation && await LocationStore.agreed()) {
+        await LocationStore.withdraw();
+      }
+      return at;
+    }
     var terms = isLocation ? null : _marketing;
     while (true) {
       if (terms == null) {

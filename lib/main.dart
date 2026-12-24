@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'home/address_search_screen.dart';
 import 'home_shell.dart';
 import 'member/demo_member_api.dart';
 import 'member/http_member_api.dart';
@@ -15,8 +16,11 @@ import 'member/screens/sign_up_screen.dart';
 import 'member/screens/withdraw_screen.dart';
 import 'member/secure_token_store.dart';
 import 'navigation/app_nav.dart';
-import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
+import 'store/menu_detail_screen.dart';
+import 'store/store_info_screen.dart';
+import 'store/store_main_screen.dart';
+import 'store/store_models.dart';
 import 'widgets/app_theme.dart';
 
 Future<void> main() async {
@@ -66,12 +70,10 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.withdraw => const WithdrawScreen(),
     AppScreen.settings => const SettingsScreen(),
     AppScreen.terms => const TermsScreen(),
-    AppScreen.storeMain ||
-    AppScreen.storeInfo ||
-    AppScreen.menuDetail => ScreenFrame(
-      screen: screen,
-      child: const Center(child: Text('준비 중', style: AppText.body)),
-    ),
+    AppScreen.storeMain => StoreMainScreen(args! as StoreArgs),
+    AppScreen.storeInfo => StoreInfoScreen(args! as StoreArgs),
+    AppScreen.menuDetail => MenuDetailScreen(args! as StoreArgs),
+    AppScreen.addressSearch => const AddressSearchScreen(),
   };
 
   @override
@@ -82,7 +84,6 @@ class _PickupAppState extends State<PickupApp> {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorKey: appNav.navigatorKey,
-      scaffoldMessengerKey: appNav.messengerKey,
       onGenerateRoute: (_) => null,
       // 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다(App slide 5). 비회원은 ← 로 홈에 가서 둘러본다.
       onGenerateInitialRoutes: (_) => appNav.initialRoutes(

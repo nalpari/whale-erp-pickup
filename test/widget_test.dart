@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
+import 'package:geolocator/geolocator.dart' show LocationPermission;
+import 'package:pickup/home/home_tab.dart';
+import 'package:pickup/home/location.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
@@ -12,43 +14,30 @@ import 'package:pickup/member/member_scope.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 
+import 'fake_location.dart';
+
 const _leaveAsk = '입력한 내용이 저장되지 않습니다. 나가시겠습니까?';
 
-/// [gate] 를 끝낼 때까지 응답하지 않는다.
-late FakeLocation location;
+late TestLocation location;
 
-class FakeLocation extends GeolocatorPlatform {
-  LocationPermission permission = LocationPermission.whileInUse;
-
-  /// 권한을 물었을 때의 답.
-  LocationPermission answer = LocationPermission.whileInUse;
-  int settingsOpened = 0;
+class TestLocation extends FakeLocation {
+  TestLocation() : super(current: LocationPermission.whileInUse);
 
   @override
-  Future<LocationPermission> checkPermission() async => permission;
-
-  int requested = 0;
-
-  @override
-  Future<LocationPermission> requestPermission() async {
-    requested++;
+  Future<LocationPermission> request() async {
+    requests++;
     await Future<void>.delayed(const Duration(milliseconds: 100));
     // Android 는 deniedForever 를 요청의 답으로만 준다.
-    permission =
+    current =
         defaultTargetPlatform == TargetPlatform.android &&
-            answer == LocationPermission.deniedForever
+            afterRequest == LocationPermission.deniedForever
         ? LocationPermission.denied
-        : answer;
-    return answer;
-  }
-
-  @override
-  Future<bool> openAppSettings() async {
-    settingsOpened++;
-    return true;
+        : afterRequest;
+    return afterRequest;
   }
 }
 
+/// [gate] 를 끝낼 때까지 응답하지 않는다.
 class SlowApi extends DemoMemberApi {
   Completer<void> gate = Completer<void>();
 
@@ -143,7 +132,7 @@ Future<void> start(
       keep: true,
     );
   }
-  GeolocatorPlatform.instance = location = FakeLocation();
+  deviceLocation = location = TestLocation();
   await tester.pumpWidget(PickupApp(key: UniqueKey(), session: session));
   await tester.pumpAndSettle();
 }
@@ -169,6 +158,9 @@ Future<void> type(WidgetTester t, String label, String value) async {
   await t.enterText(field(label), value);
   await t.pumpAndSettle();
 }
+
+/// 안내(2초)가 사라질 때까지 기다린다 — 타이머가 남으면 시험이 실패한다.
+Future<void> toastGone(WidgetTester t) => t.pump(const Duration(seconds: 3));
 
 Future<void> systemBack(WidgetTester t) async {
   await t.binding.handlePopRoute();
@@ -574,6 +566,7 @@ void main() {
       expect(calls, isNot(contains('SystemNavigator.pop')));
       await systemBack(t);
       expect(calls, contains('SystemNavigator.pop'));
+      await toastGone(t);
     });
   }
 
@@ -751,6 +744,7 @@ void main() {
       await tap(t, find.byType(Switch).first);
       expect(find.textContaining('저장되었습니다.'), findsOneWidget);
       expect((await api.consents())[Consent.marketingPush], isTrue);
+      await toastGone(t);
     });
 
     testWidgets('위치기반서비스는 약관에 동의해야 켜진다', (t) async {
@@ -761,6 +755,7 @@ void main() {
       await tap(t, find.byType(Switch).last);
       await tap(t, button('동의'));
       expect((await api.consents())[Consent.location], isTrue);
+      await toastGone(t);
     });
 
     testWidgets('약관 및 정책은 여섯 항목이고 본문이 열린다', (t) async {
@@ -844,14 +839,43 @@ void main() {
     expect(title(t), '마이페이지');
   });
 
+  testWidgets('환경설정에서 위치 동의를 끄면 기기 동의도 철회하고 홈은 현재 위치를 버린다(MBR-46)', (t) async {
+    await start(t, member: true);
+    await api.saveConsent(Consent.location, true);
+    await LocationStore.agree();
+    location.position = (lat: 37.5665, lng: 126.978);
+    t.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.text('설정한 위치가 없습니다'), findsNothing);
+    appNav.push<void>(AppScreen.settings);
+    await t.pumpAndSettle();
+    await tap(t, find.byType(Switch).last);
+    expect(await LocationStore.agreed(), isFalse);
+    await toastGone(t);
+    await systemBack(t);
+    expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
+  });
+
   testWidgets('작은 화면과 큰 글자에서도 넘치지 않는다', (t) async {
     await start(t, member: true);
     t.view.physicalSize = const Size(320, 568);
     t.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-    for (final s in AppScreen.values.where(
-      (s) => s.kind != ScreenKind.tabRoot,
-    )) {
+    // 회원 화면만 본다. 점포 · 홈 화면은 각자의 시험에서 본다.
+    await t.pumpAndSettle();
+    t.takeException();
+    for (final s in [
+      AppScreen.login,
+      AppScreen.signUp,
+      AppScreen.signUpDone,
+      AppScreen.findAccount,
+      AppScreen.editInfo,
+      AppScreen.withdraw,
+      AppScreen.settings,
+      AppScreen.terms,
+    ]) {
       appNav.push<void>(s);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull, reason: s.name);
@@ -872,14 +896,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text(MemberError.signedOut.message), findsNothing);
     expect(appNav.tab.value, AppScreen.home);
-    expect(find.text('홈 준비 중'), findsOneWidget);
+    expect(find.byType(HomeTab), findsOneWidget);
   });
 
   group('위치 권한', () {
     const off = '기기 설정에서 위치정보 권한이 꺼져 있어 위치정보 서비스를 쓸 수 없습니다.';
     Future<void> open(WidgetTester t, LocationPermission permission) async {
       await start(t, member: true);
-      location.permission = permission;
+      location.current = permission;
       unawaited(appNav.push<void>(AppScreen.settings));
       await t.pumpAndSettle();
     }
@@ -904,7 +928,7 @@ void main() {
 
     testWidgets('더 물을 수 없으면 기기 설정을 열고, 켜고 돌아오면 사라진다', (t) async {
       await open(t, LocationPermission.denied);
-      location.answer = LocationPermission.deniedForever;
+      location.afterRequest = LocationPermission.deniedForever;
       await tap(t, button('위치 권한 허용'));
       expect(location.settingsOpened, 0);
       resume(t); // 권한 창이 닫힐 때
@@ -915,7 +939,7 @@ void main() {
       await t.pumpAndSettle();
       expect(button('기기 설정 열기'), findsOneWidget);
 
-      location.permission = LocationPermission.whileInUse;
+      location.current = LocationPermission.whileInUse;
       resume(t);
       await t.pumpAndSettle();
       expect(find.text(off), findsNothing);
@@ -923,7 +947,7 @@ void main() {
 
     testWidgets('한 번 거부하면 Android 는 다시 묻고 iOS 는 기기 설정을 연다', (t) async {
       await open(t, LocationPermission.denied);
-      location.answer = LocationPermission.denied;
+      location.afterRequest = LocationPermission.denied;
       await tap(t, button('위치 권한 허용'));
       final ios = defaultTargetPlatform == TargetPlatform.iOS;
       expect(button(ios ? '기기 설정 열기' : '위치 권한 허용'), findsOneWidget);
@@ -934,7 +958,7 @@ void main() {
       await t.tap(button('위치 권한 허용'));
       await t.tap(button('위치 권한 허용'));
       await t.pumpAndSettle();
-      expect(location.requested, 1);
+      expect(location.requests, 1);
     });
   });
 
@@ -963,5 +987,6 @@ void main() {
     await t.tap(find.text('동의'));
     await t.pumpAndSettle();
     expect(slow.saved, ['v2']);
+    await toastGone(t);
   });
 }

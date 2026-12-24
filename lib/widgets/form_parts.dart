@@ -167,7 +167,7 @@ class FieldNote extends StatelessWidget {
         liveRegion: true,
         child: Text(
           text!,
-          style: AppText.small.copyWith(color: error ? AppColors.error : null),
+          style: AppText.note.copyWith(color: error ? AppColors.error : null),
         ),
       ),
     );

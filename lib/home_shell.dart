@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'home/home_tab.dart';
 import 'member/member_scope.dart';
 import 'member/screens/my_page.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
+import 'store/store_widgets.dart' show CartButton;
 import 'widgets/app_theme.dart';
 
 /// 탭 첫 화면 넷과 아래 탭. 각 탭 내용은 담당 일감에서 채운다.
@@ -55,6 +57,7 @@ class _HomeShellState extends State<HomeShell> {
     builder: (context, tab, _) => ScreenFrame(
       screen: tab,
       background: Colors.white,
+      action: tab == AppScreen.home ? const CartButton() : null,
       bottom: _TabBar(current: tab, onSelect: _select),
       child: IndexedStack(
         index: AppScreen.tabs.indexOf(tab),
@@ -62,9 +65,13 @@ class _HomeShellState extends State<HomeShell> {
           for (final t in AppScreen.tabs)
             PrimaryScrollController(
               controller: _scrolls[t]!,
-              child: t == AppScreen.myPage
-                  ? const MyPage()
-                  : Center(child: Text('${t.title} 준비 중', style: AppText.body)),
+              child: switch (t) {
+                AppScreen.home => const HomeTab(),
+                AppScreen.myPage => const MyPage(),
+                _ => Center(
+                  child: Text('${t.title} 준비 중', style: AppText.body),
+                ),
+              },
             ),
         ],
       ),

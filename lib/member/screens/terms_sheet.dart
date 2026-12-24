@@ -104,7 +104,7 @@ Future<void> _showLicenses(BuildContext context) async {
           lines.length,
           (i) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(lines[i], style: AppText.small),
+            child: Text(lines[i], style: AppText.note),
           ),
         );
       },

@@ -4,28 +4,31 @@ import 'app_theme.dart';
 
 /// 높이 52 의 넓은 버튼. [onTap] 이 없으면 꺼진 모양이다.
 class AppButton extends StatelessWidget {
-  const AppButton(this.text, {super.key, this.onTap})
+  const AppButton(this.text, {super.key, this.onTap, this.icon})
     : _back = AppColors.primary,
       _fore = Colors.white,
       _border = null;
 
-  const AppButton.dark(this.text, {super.key, this.onTap})
+  const AppButton.dark(this.text, {super.key, this.onTap, this.icon})
     : _back = AppColors.ink,
       _fore = Colors.white,
       _border = null;
 
-  const AppButton.soft(this.text, {super.key, this.onTap})
+  const AppButton.soft(this.text, {super.key, this.onTap, this.icon})
     : _back = AppColors.soft,
       _fore = AppColors.ink,
       _border = null;
 
-  const AppButton.outline(this.text, {super.key, this.onTap})
+  const AppButton.outline(this.text, {super.key, this.onTap, this.icon})
     : _back = Colors.white,
       _fore = AppColors.ink,
       _border = AppColors.fieldLine;
 
   final String text;
   final VoidCallback? onTap;
+
+  /// 글자 앞 아이콘.
+  final IconData? icon;
   final Color _back;
   final Color _fore;
   final Color? _border;
@@ -48,7 +51,16 @@ class AppButton extends StatelessWidget {
           ),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
-        child: Text(text, textAlign: TextAlign.center),
+        child: icon == null
+            ? Text(text, textAlign: TextAlign.center)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(text)),
+                ],
+              ),
       ),
     );
   }

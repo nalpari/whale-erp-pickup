@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
+import '../widgets/photo.dart';
 import 'screens.dart';
 
 /// 화면 이동 · 뒤로가기를 한 곳에서 처리한다(PL-NAVBCK NAV-18).
@@ -13,7 +15,6 @@ final appNav = AppNav();
 
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
-  final messengerKey = GlobalKey<ScaffoldMessengerState>();
   // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
   late final tab = ValueNotifier<AppScreen>(AppScreen.home)
     ..addListener(() => _exitAskedAt = null);
@@ -22,6 +23,8 @@ class AppNav {
   late Widget Function(AppScreen screen, Object? args) builder;
 
   DateTime? _exitAskedAt;
+  OverlayEntry? _toast;
+  Timer? _toastTimer;
 
   /// 맨 아래에 탭 화면이 있는지. 로그인 화면이나 푸시로 시작하면 없다.
   bool _hasShell = false;
@@ -32,7 +35,8 @@ class AppNav {
   NavigatorState get _navigator => navigatorKey.currentState!;
 
   Route<T> route<T>(AppScreen screen, {Object? args}) {
-    final settings = RouteSettings(name: screen.name);
+    // 바로 연 화면의 ← 가 fallback 을 같은 값으로 연다(점포 번호 등).
+    final settings = RouteSettings(name: screen.name, arguments: args);
     final context = navigatorKey.currentContext;
     // 움직임 줄이기 설정이면 움직이지 않는다(NAV-17).
     // iOS 의 「동작 줄이기」는 disableAnimations 가 아니라 reduceMotion 으로만 온다.
@@ -46,6 +50,8 @@ class AppNav {
     }
     return MaterialPageRoute<T>(
       settings: settings,
+      // 풀팝업은 아래에서 올라온다(NAV-17).
+      fullscreenDialog: screen.kind == ScreenKind.popup,
       builder: (_) => builder(screen, args),
     );
   }
@@ -103,16 +109,17 @@ class AppNav {
     }
   }
 
+  /// 2초 안내. 화면 맨 위 층에 띄워 바텀시트 · 확인창에 가려지지 않는다.
   void toast(String message) {
-    messengerKey.currentState!
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    _toast?.remove();
+    _toastTimer?.cancel();
+    final entry = OverlayEntry(builder: (_) => _Toast(message));
+    _navigator.overlay!.insert(entry);
+    _toast = entry;
+    _toastTimer = Timer(const Duration(seconds: 2), () {
+      entry.remove();
+      if (_toast == entry) _toast = null;
+    });
   }
 
   /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
@@ -165,23 +172,33 @@ class AppNav {
   Future<void> alert(String message, {String ok = '확인'}) =>
       confirm(message, ok: ok, cancel: null);
 
-  Future<T?> sheet<T>(Widget child) => showModalBottomSheet<T>(
+  /// 입력이 없는 바텀시트는 [drag] 로 끌어서 닫게 한다.
+  Future<T?> sheet<T>(Widget child, {bool drag = false}) =>
+      showModalBottomSheet<T>(
+        context: navigatorKey.currentContext!,
+        isScrollControlled: true,
+        useSafeArea: true,
+        // 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않으므로 끈다.
+        enableDrag: drag,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => child,
+      );
+
+  /// 사진을 화면 가득 보인다. 손가락으로 키우고 X · 뒤로가기로 닫는다.
+  Future<void> photo(String? url) => showGeneralDialog<void>(
     context: navigatorKey.currentContext!,
-    isScrollControlled: true,
-    useSafeArea: true,
-    // 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않으므로 끈다.
-    enableDrag: false,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => child,
+    barrierColor: Colors.black,
+    pageBuilder: (_, _, _) => _PhotoView(url),
   );
 
   Future<void> _onBlocked(
     AppScreen? screen, {
     required bool dirty,
     required bool isFirst,
+    Object? args,
   }) async {
     if (dirty && !await confirmLeave()) return;
     if (screen?.kind == ScreenKind.tabRoot) {
@@ -189,7 +206,7 @@ class AppNav {
     } else if (screen?.kind == ScreenKind.flowEnd) {
       goTab(AppScreen.home);
     } else if (isFirst) {
-      reset(screen!.fallback!);
+      reset(screen!.fallback!, args: args);
     } else {
       _navigator.pop();
     }
@@ -238,14 +255,19 @@ class BackScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isFirst = ModalRoute.of(context)?.isFirst ?? true;
-    final plain = screen == null || screen!.kind == ScreenKind.sub;
+    final route = ModalRoute.of(context);
+    final isFirst = route?.isFirst ?? true;
+    final plain =
+        screen == null ||
+        screen!.kind == ScreenKind.sub ||
+        screen!.kind == ScreenKind.popup;
     final canPop = plain && !dirty && !busy && !isFirst;
     // canPop 이 false 면 iOS 는 밀어서 뒤로가기를 아예 시작하지 않아 직접 받는다(NAV-11).
     final edgeSwipe =
         !canPop &&
         screen != null &&
-        screen!.kind != ScreenKind.tabRoot &&
+        (screen!.kind == ScreenKind.sub ||
+            screen!.kind == ScreenKind.flowEnd) &&
         Theme.of(context).platform == TargetPlatform.iOS;
     return PopScope(
       canPop: canPop,
@@ -254,7 +276,12 @@ class BackScope extends StatelessWidget {
         if (busy) {
           if (busyMessage != null) appNav.toast(busyMessage!);
         } else {
-          appNav._onBlocked(screen, dirty: dirty, isFirst: isFirst);
+          appNav._onBlocked(
+            screen,
+            dirty: dirty,
+            isFirst: isFirst,
+            args: route?.settings.arguments,
+          );
         }
       },
       // 화면은 ScreenFrame 이 본문만 막는다 — 머리줄 ← · 가장자리 밀기는 살아 있어야 토스트가 뜬다.
@@ -308,4 +335,66 @@ class _StillRoute<T> extends MaterialPageRoute<T> {
 
   @override
   Duration get reverseTransitionDuration => Duration.zero;
+}
+
+class _Toast extends StatelessWidget {
+  const _Toast(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: 24,
+    right: 24,
+    bottom:
+        MediaQuery.paddingOf(context).bottom +
+        MediaQuery.viewInsetsOf(context).bottom +
+        96,
+    child: IgnorePointer(
+      child: Semantics(
+        liveRegion: true,
+        child: Material(
+          color: AppColors.ink.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppText.body.copyWith(color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PhotoView extends StatelessWidget {
+  const _PhotoView(this.url);
+
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) => BackScope(
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            maxScale: 4,
+            child: AppPhoto(url, fit: BoxFit.contain, dark: true),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 8,
+          right: 8,
+          child: IconButton(
+            onPressed: appNav.back,
+            tooltip: '닫기',
+            icon: const Icon(Icons.close, color: Colors.white, size: 28),
+          ),
+        ),
+      ],
+    ),
+  );
 }

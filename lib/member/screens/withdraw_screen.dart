@@ -85,7 +85,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   style: AppText.title,
                 ),
                 const SizedBox(height: 6),
-                const Text('더 좋은 서비스를 제공하기 위해 노력하겠습니다.', style: AppText.small),
+                const Text('더 좋은 서비스를 제공하기 위해 노력하겠습니다.', style: AppText.note),
               ],
             ),
           ),
@@ -167,8 +167,8 @@ class _Notice extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('· ', style: AppText.small),
-        Expanded(child: Text(text, style: AppText.small)),
+        const Text('· ', style: AppText.note),
+        Expanded(child: Text(text, style: AppText.note)),
       ],
     ),
   );
