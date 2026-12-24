@@ -89,6 +89,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
             GestureDetector(
               onTap: () => appNav.photo(m.imageUrl),
               child: Semantics(
+                container: true,
                 image: true,
                 button: true,
                 label: '${m.name} 사진 크게 보기',
@@ -221,7 +222,8 @@ class _OptionRow extends StatelessWidget {
           height: 48,
           child: Row(
             children: [
-              SizedBox(width: 32, child: mark),
+              // 선택 상태는 줄의 Semantics 가 알린다.
+              SizedBox(width: 32, child: ExcludeSemantics(child: mark)),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -233,6 +235,7 @@ class _OptionRow extends StatelessWidget {
                 // 꺼진 −/+ 를 눌러도 줄 전체 누르기(선택 · 해제)로 넘어가지 않게 막는다.
                 GestureDetector(
                   onTap: () {},
+                  excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
                   child: CountStepper(
                     compact: true,

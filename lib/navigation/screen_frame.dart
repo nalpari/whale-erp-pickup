@@ -67,6 +67,21 @@ class ScreenFrame extends StatelessWidget {
           toolbarHeight: headerHeight,
           automaticallyImplyLeading: false,
           backgroundColor: clear ? Colors.transparent : Colors.white,
+          // 사진이 밝거나 없어도(기본 그림) 흰 상태 표시줄 · 아이콘이 읽히게 위쪽을 어둡게 한다.
+          // flexibleSpace 는 느슨한 제약을 받아 채우게 한다.
+          flexibleSpace: clear
+              ? const SizedBox.expand(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x66000000), Color(0x00000000)],
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,

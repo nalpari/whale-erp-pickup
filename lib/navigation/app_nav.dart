@@ -326,7 +326,10 @@ class _Toast extends StatelessWidget {
   Widget build(BuildContext context) => Positioned(
     left: 24,
     right: 24,
-    bottom: MediaQuery.paddingOf(context).bottom + 96,
+    bottom:
+        MediaQuery.paddingOf(context).bottom +
+        MediaQuery.viewInsetsOf(context).bottom +
+        96,
     child: IgnorePointer(
       child: Semantics(
         liveRegion: true,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -387,6 +388,8 @@ void main() {
 
   testWidgets('점포 정보: 영업시간 문구 · 전화 표기 · 빈 묶음 숨김', (tester) async {
     await _open(tester, AppScreen.storeInfo);
+    // 화면명은 시안대로 「매장정보」.
+    expect(find.text('매장정보'), findsOneWidget);
     expect(find.text('월화수목 07:30~21:00'), findsOneWidget);
     expect(find.text('금, 일'), findsOneWidget);
     expect(find.text('070-1240-0000'), findsOneWidget);
@@ -404,6 +407,70 @@ void main() {
     await _tap(tester, find.text('intent://x#Intent;end'));
     await tester.pump();
     expect(find.text('열 수 없는 주소입니다.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('점포 메인: 이동 중에 탭을 또 눌러도 끝까지 옮긴다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    final pos = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    final chip = find.widgetWithText(ChoiceChip, '디저트');
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    final target = pos.pixels;
+    pos.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(pos.pixels, target);
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+  });
+
+  testWidgets('점포 메인: 첫 읽기 중에 앱에 돌아와도 그 응답을 쓴다', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    var sent = 0;
+    final slow = Completer<void>();
+    api = ApiClient(
+      'http://t',
+      customerId: null,
+      client: MockClient((req) async {
+        // 첫 읽기(머리 · 메뉴)만 성공하고, 그 뒤 요청은 실패한다.
+        if (++sent > 2) return http.Response('{}', 500);
+        await slow.future;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(_routes[req.url.path])),
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(const PickupApp());
+    await tester.pumpAndSettle();
+    appNav.push<void>(AppScreen.storeMain, args: (storeId: 1, productId: null));
+    await tester.pump();
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(sent, 2);
+    expect(find.text('말차라떼'), findsOneWidget);
+  });
+
+  testWidgets('토스트는 키보드 위에 뜬다', (tester) async {
+    await _open(tester, AppScreen.storeInfo);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pump();
+    appNav.toast('안내');
+    await tester.pump();
+    expect(tester.getRect(find.text('안내')).bottom, lessThan(844 - 300 - 96));
     await tester.pump(const Duration(seconds: 3));
   });
 }

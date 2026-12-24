@@ -27,7 +27,8 @@ class StoreMainScreen extends StatefulWidget {
   State<StoreMainScreen> createState() => _StoreMainScreenState();
 }
 
-class _StoreMainScreenState extends State<StoreMainScreen> {
+class _StoreMainScreenState extends State<StoreMainScreen>
+    with SingleTickerProviderStateMixin {
   static const _tabsHeight = 56.0;
 
   final _scroll = ScrollController();
@@ -41,11 +42,26 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
   double _topBar = 0;
   double _photoHeight = 0;
 
-  /// 마지막으로 보낸 읽기 요청 번호 — 겹친 요청 가운데 늦게 끝난 옛 응답이 새 응답을 덮지 않게 한다.
-  int _loadSeq = 0;
+  /// 진행 중인 읽기. 겹쳐 부르면 이것을 함께 기다린다.
+  Future<void>? _loading;
 
   /// 탭 · [전체 카테고리]로 옮긴 뒤 고객이 다시 스크롤할 때까지 누른 탭을 유지한다(SMN-15).
   bool _held = false;
+
+  // 탭 이동. animateTo 는 이동하는 동안 누르기를 막아(IgnorePointer) 두 번째 탭이 이동만 끊고 멈춘다.
+  // 프레임마다 jumpTo 로 옮겨 이동 중에도 탭을 받는다.
+  late final _jump = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  )..addListener(_jumpStep);
+  var _jumpFrom = 0.0;
+  var _jumpTo = 0.0;
+
+  void _jumpStep() {
+    if (!_scroll.hasClients) return;
+    final t = Curves.easeOut.transform(_jump.value);
+    _scroll.jumpTo(_jumpFrom + (_jumpTo - _jumpFrom) * t);
+  }
 
   int get _storeId => widget.args.storeId;
 
@@ -60,6 +76,7 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
   @override
   void dispose() {
     _life.dispose();
+    _jump.dispose();
     _scroll.dispose();
     _filled.dispose();
     _selected.dispose();
@@ -67,14 +84,17 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
   }
 
   /// 들어올 때 · 당겨서 새로고침 · 앱 복귀 때 다시 읽는다(SMN-10).
-  Future<void> _load() async {
-    final seq = ++_loadSeq;
+  /// 읽는 중에 또 부르면 새로 보내지 않고 같은 읽기를 기다린다 — 첫 읽기 중 앱 복귀 등.
+  Future<void> _load() =>
+      _loading ??= _fetch().whenComplete(() => _loading = null);
+
+  Future<void> _fetch() async {
     try {
       final (head, menus) = await (
         StoreApi.head(_storeId),
         StoreApi.menus(_storeId),
       ).wait;
-      if (!mounted || seq != _loadSeq) return;
+      if (!mounted) return;
       setState(() {
         _data = (head: head, menus: menus);
         _error = null;
@@ -85,6 +105,10 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
         }
         if (_selected.value >= menus.sections.length) _selected.value = 0;
       });
+      // 목록 길이가 바뀌었을 수 있어 머리줄 · 탭을 스크롤 없이 다시 맞춘다.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _sync(_scroll.position);
+      });
     } on ParallelWaitError<
       (StoreHead?, StoreMenus?),
       (AsyncError?, AsyncError?)
@@ -92,7 +116,7 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
       // StoreApi 는 ApiException 만 던진다.
       final failure =
           (e.errors.$1?.error ?? e.errors.$2?.error)! as ApiException;
-      if (!mounted || seq != _loadSeq) return;
+      if (!mounted) return;
       // 보고 있던 화면은 유지하고 알리기만 한다.
       // 이 화면이 맨 위일 때만 알린다(메뉴 상세 · 전체 분류 시트 · 사진 크게 보기가 떠 있으면 생략).
       if (_data != null) {
@@ -120,10 +144,18 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
 
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
-    _filled.value = n.metrics.pixels >= _photoHeight - _topBar - 1;
-    if (n is UserScrollNotification) _held = false;
+    if (n is UserScrollNotification) {
+      _held = false;
+      _jump.stop();
+    }
+    _sync(n.metrics);
+    return false;
+  }
+
+  /// 스크롤 위치로 머리줄 색과 선택 탭을 맞춘다.
+  void _sync(ScrollMetrics m) {
+    _filled.value = m.pixels >= _photoHeight - _topBar - 1;
     if (!_held && _sectionKeys.isNotEmpty) {
-      final m = n.metrics;
       var index = 0;
       if (m.maxScrollExtent > 0 && m.pixels >= m.maxScrollExtent - 1) {
         index = _sectionKeys.length - 1;
@@ -135,7 +167,6 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
       }
       _selected.value = index;
     }
-    return false;
   }
 
   void _goTo(int i) {
@@ -144,11 +175,9 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
     _held = true;
     _selected.value = i;
     final p = _scroll.position;
-    _scroll.animateTo(
-      o.clamp(p.minScrollExtent, p.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
+    _jumpFrom = p.pixels;
+    _jumpTo = o.clamp(p.minScrollExtent, p.maxScrollExtent);
+    _jump.forward(from: 0);
   }
 
   /// 선택한 탭이 가로 스크롤 밖이면 보이게 옮긴다.
@@ -171,7 +200,8 @@ class _StoreMainScreenState extends State<StoreMainScreen> {
     final i = await appNav.sheet<int>(
       _CategorySheet([for (final s in sections) s.name], _selected.value),
     );
-    if (i != null) _goTo(i);
+    // 시트를 연 사이 다시 읽어 분류가 줄었을 수 있다.
+    if (i != null && i < _sectionKeys.length) _goTo(i);
   }
 
   @override

@@ -30,8 +30,8 @@ class OptionPick {
     if (o.isSoldOut) return;
     final s = sets[set];
     if (qtyOf(set, o) > 0) {
-      // 필수 라디오는 선택한 것을 해제하지 않는다.
-      if (!s.isMultiple && s.isRequired) return;
+      // 필수 라디오와 기본 수량이 있는 옵션은 선택한 것을 해제하지 않는다(MNU-07).
+      if (!s.isMultiple && s.isRequired || o.defaultQuantity != null) return;
       _qty[set][o.id] = 0;
       return;
     }

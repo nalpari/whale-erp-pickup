@@ -167,6 +167,9 @@ void main() {
       pick.step(1, base, 1);
       expect((pick.qtyOf(1, base), pick.optionsAmount), (2, 0));
       expect(pick.canStep(1, base, 1), true);
+      // 기본 수량이 있는 옵션은 줄 · 체크박스를 눌러도 해제되지 않는다(MNU-07).
+      pick.toggle(1, base);
+      expect(pick.qtyOf(1, base), 2);
     });
   });
 

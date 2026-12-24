@@ -187,6 +187,25 @@ void main() {
     await _toastGone(tester);
     expect(find.text('안내'), findsNothing);
   });
+
+  testWidgets('사진 위 머리줄은 위쪽을 어둡게 해 흰 상태 표시줄이 보인다', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ScreenFrame(
+          screen: AppScreen.storeMain,
+          header: HeaderLook.overPhoto,
+          child: ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    final shade = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).gradient != null,
+    );
+    expect(tester.getSize(shade).height, ScreenFrame.headerHeight);
+  });
 }
 
 class _Shell extends StatelessWidget {

@@ -13,7 +13,7 @@ enum AppScreen {
   orders(ScreenKind.tabRoot, '주문내역'),
   myPage(ScreenKind.tabRoot, '마이페이지'),
   storeMain(ScreenKind.sub, '점포 메인', fallback: home),
-  storeInfo(ScreenKind.sub, '점포 정보', fallback: storeMain),
+  storeInfo(ScreenKind.sub, '매장정보', fallback: storeMain),
   menuDetail(ScreenKind.sub, '메뉴 상세', fallback: storeMain);
 
   const AppScreen(this.kind, this.title, {this.fallback});
