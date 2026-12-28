@@ -352,6 +352,33 @@ class _ComponentsPageState extends State<ComponentsPage> {
       ),
     ),
     (
+      'Store_price — 상품 뱃지',
+      const PriceTile(
+        photo: _iced,
+        name: '말차코튼샷라떼',
+        description: '상큼한 복숭아의 달콤함과 부드러운 복숭아요거트',
+        price: 6000,
+        originalPrice: 8600,
+        badges: [
+          (name: '신메뉴', color: '#4C4DDC'),
+          (name: 'HOT', color: '#DC2F43'),
+          (name: 'ICE', color: '#4FBFFF'),
+        ],
+        onTap: _none,
+      ),
+    ),
+    (
+      'Store_price — 일시품절',
+      const PriceTile(
+        photo: _iced,
+        name: '말차코튼샷라떼',
+        description: '상큼한 복숭아의 달콤함과 부드러운 복숭아요거트',
+        price: 6000,
+        originalPrice: 8600,
+        soldOut: true,
+      ),
+    ),
+    (
       'Order Product — 금액은 시안 값 그대로다',
       OrderTile(
         name: '복숭아 아이스티',

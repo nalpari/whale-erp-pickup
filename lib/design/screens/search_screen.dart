@@ -11,6 +11,7 @@ import '../place_sheet.dart';
 import '../sample_stores.dart';
 import '../store_filter.dart';
 import '../store_parts.dart';
+import 'store_screen.dart';
 
 enum SearchSort {
   near('가까운 순'),
@@ -162,7 +163,7 @@ class _SearchSampleScreenState extends State<SearchSampleScreen>
                 address: stores[i].dong,
                 width: width,
                 closed: !stores[i].open,
-                onTap: noop,
+                onTap: () => openStore(book, stores[i]),
               ),
             ),
           ],

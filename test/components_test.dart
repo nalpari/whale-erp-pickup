@@ -88,7 +88,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 1400);
+      ..physicalSize = const Size(375, 1700);
     addTearDown(tester.view.reset);
     design.main();
     await tester.pumpAndSettle();
@@ -111,6 +111,8 @@ void main() {
         '주소검색',
         '검색하기',
         '즐겨찾기',
+        '매장',
+        '매장(준비중)',
       ],
     );
     await tester.tap(find.text('컴포넌트'));
@@ -140,7 +142,7 @@ void main() {
       (ReorderTile, 1),
       (StoreTile, 2),
       (SearchTile, 1),
-      (PriceTile, 1),
+      (PriceTile, 3),
       (OrderTile, 1),
     ]) {
       expect(find.byType(type), findsNWidgets(count), reason: '$type');

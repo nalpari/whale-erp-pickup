@@ -14,6 +14,7 @@ import 'design/screens/search_screen.dart';
 import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
 import 'design/screens/splash_screen.dart';
+import 'design/screens/store_screen.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
@@ -123,6 +124,25 @@ const _designs = <(String?, List<(String, Widget)>)>[
             places: samplePlaces,
             query: '아메리카노',
           ),
+        ),
+      ),
+    ],
+  ),
+  (
+    '매장',
+    [
+      (
+        '매장',
+        BackScope(
+          screen: AppScreen.storeMain,
+          child: StoreSampleScreen(open: true),
+        ),
+      ),
+      (
+        '매장(준비중)',
+        BackScope(
+          screen: AppScreen.storeMain,
+          child: StoreSampleScreen(open: false),
         ),
       ),
     ],

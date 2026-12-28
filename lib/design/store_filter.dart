@@ -6,6 +6,7 @@ import '../widgets/product_tiles.dart';
 import 'drink.dart';
 import 'place_sheet.dart';
 import 'sample_stores.dart';
+import 'screens/store_screen.dart';
 import 'store_parts.dart';
 
 /// 정렬 · 영업중 · 초기화. 홈 · 검색하기 · 즐겨찾기가 화면마다 따로 갖는다.
@@ -98,11 +99,11 @@ mixin StoreFilter<W extends StatefulWidget, T> on State<W> {
       menus: menuNames(s, menus),
       markedName: markedName,
       markedMenus: markedMenus,
-      favorites: s.favorites,
+      favorites: book.favoriteCount(s),
       orders: s.orders,
       distance: where(s),
       closed: !s.open,
-      onTap: noop,
+      onTap: () => openStore(book, s),
       onUnfavorite: onUnfavorite,
     ),
   );
