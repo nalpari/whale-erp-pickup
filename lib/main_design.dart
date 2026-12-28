@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'design/screens/components.dart';
 import 'design/screens/login_screen.dart';
+import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
 import 'design/screens/splash_screen.dart';
 import 'navigation/app_nav.dart';
@@ -28,6 +29,10 @@ const _designs = <(String?, List<(String, Widget)>)>[
       (
         '회원가입',
         BackScope(screen: AppScreen.search, child: SignUpSampleScreen()),
+      ),
+      (
+        '회원가입 완료',
+        BackScope(screen: AppScreen.search, child: SignUpDoneSampleScreen()),
       ),
     ],
   ),

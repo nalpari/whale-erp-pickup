@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../navigation/app_nav.dart';
+import '../../navigation/screens.dart';
 import '../../widgets/app_footer.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
@@ -10,6 +11,7 @@ import '../../widgets/input_text.dart';
 import '../../widgets/select_options.dart';
 import '../../widgets/top_nav.dart';
 import '../../widgets/white_card.dart';
+import 'sign_up_done_screen.dart';
 
 /// 약관(MBR-47). (글자, 필수, 「보기」 있음).
 const _terms = [
@@ -34,7 +36,7 @@ final _passwordRule = RegExp(
 enum _EmailCheck { none, usable, used }
 
 /// 회원가입. 모양은 시안(Figma 4:879), 내용과 동작은 명세(F-SIGNUP · PL-MEMBER)를 따른다.
-/// 참고용이라 실제 가입 · 약관 보기 · 가입 완료 화면은 없다.
+/// 참고용이라 실제 가입과 약관 보기는 없고, [회원가입] 은 완료 시안으로 이어진다.
 class SignUpSampleScreen extends StatefulWidget {
   const SignUpSampleScreen({super.key});
 
@@ -93,6 +95,19 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
         : _EmailCheck.usable,
   );
 
+  /// 완료 화면으로 바꿔 열어 뒤로 가도 입력 화면으로 돌아오지 않는다(NAV-10).
+  void _done() => appNav.replace(
+    AppScreen.search,
+    args: BackScope(
+      screen: AppScreen.search,
+      child: SignUpDoneSampleScreen(
+        email: _email.text.trim(),
+        name: _name.text.trim(),
+        phone: _phone.text.trim(),
+      ),
+    ),
+  );
+
   static void _none() {}
 
   @override
@@ -149,7 +164,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
       const SizedBox(height: 8),
       _termsCard(),
       const SizedBox(height: 20),
-      AppButton.look('회원가입', ButtonLook.active, onTap: _ready ? _none : null),
+      AppButton.look('회원가입', ButtonLook.active, onTap: _ready ? _done : null),
       const SizedBox(height: 20),
       const AppFooter(
         links: [
@@ -261,7 +276,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
 
   // 체크 줄은 누르는 칸(44)이 보이는 줄(28)보다 위아래로 8 크다. 시안의 간격에서 8 을 뺀다.
   Widget _termsCard() => WhiteCard(
-    bottom: 32 - 8,
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 32 - 8),
     children: [
       const InputTitle('약관 동의', required: true),
       const SizedBox(height: 8 + 4),

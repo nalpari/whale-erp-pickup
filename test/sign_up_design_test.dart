@@ -260,9 +260,6 @@ void main() {
     expect(_on(tester, '회원가입'), isFalse);
     await _enter(tester, '비밀번호 확인', 'whale12!');
 
-    // 눌러도 실제 가입과 이동은 없다.
-    await _tap(tester, find.widgetWithText(AppButton, '회원가입'));
-    expect(find.byType(SignUpSampleScreen), findsOneWidget);
     await _enter(tester, '이메일', 'whale3@example.com');
     expect(_on(tester, '회원가입'), isFalse);
   });

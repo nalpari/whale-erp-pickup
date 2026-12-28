@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원가입 완료 참고용 화면과 `WhiteCard` 의 여백 값을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 입력칸 이름 · 안내 문구(`input_text.dart`)와 흰 묶음 카드(`white_card.dart`)를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 진한색 로고(`PickupLogo.dark`)를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Figma 기본 컴포넌트 위젯과 애니메이션 값(`lib/widgets/motion.dart`), 아이콘(`assets/icons/`)을 Layout 에 반영했다.
