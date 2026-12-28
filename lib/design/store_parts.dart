@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,13 +31,17 @@ class SampleFrame extends StatelessWidget {
   const SampleFrame({
     super.key,
     required this.header,
-    required this.sections,
+    this.sections = const [],
+    this.body,
     this.controller,
     this.nav,
   });
 
   final Widget header;
   final List<Widget> sections;
+
+  /// 가운데를 직접 만들 때 [sections] 대신 넣는다.
+  final Widget? body;
   final ScrollController? controller;
   final Widget? nav;
 
@@ -56,26 +62,14 @@ class SampleFrame extends StatelessWidget {
               child: SafeArea(bottom: false, child: header),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                controller: controller,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, section) in sections.indexed) ...[
-                      if (i > 0)
-                        const ColoredBox(
-                          color: AppColors.page,
-                          child: SizedBox(height: 10),
-                        ),
-                      section,
-                    ],
-                    if (nav == null)
-                      SizedBox(height: MediaQuery.paddingOf(context).bottom),
-                  ],
-                ),
-              ),
+              child:
+                  body ??
+                  SingleChildScrollView(
+                    controller: controller,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: SampleSections(sections, safeBottom: nav == null),
+                  ),
             ),
             if (keyboard > 0) SizedBox(height: keyboard) else ?nav,
           ],
@@ -83,6 +77,29 @@ class SampleFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 위에서 아래로 놓은 묶음. 사이에 회색이 10 보인다.
+class SampleSections extends StatelessWidget {
+  const SampleSections(this.sections, {super.key, this.safeBottom = true});
+
+  final List<Widget> sections;
+
+  /// 끝에 기기의 아래 안전 영역만큼 자리를 더한다.
+  final bool safeBottom;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, section) in sections.indexed) ...[
+        if (i > 0)
+          const ColoredBox(color: AppColors.page, child: SizedBox(height: 10)),
+        section,
+      ],
+      if (safeBottom) SizedBox(height: MediaQuery.paddingOf(context).bottom),
+    ],
+  );
 }
 
 /// 하단 메뉴 네 칸. [onTab] 이 없으면 눌러도 이동하지 않는다.
@@ -102,6 +119,28 @@ class SampleNav extends StatelessWidget {
     ],
     index: index,
     onChanged: onTab ?? (_) {},
+  );
+}
+
+/// 화면 아래에 붙는 버튼 자리. 명세에만 있어 고정된 막대의 선과 여백은 시안에 없다.
+class SampleBottomBar extends StatelessWidget {
+  const SampleBottomBar(this.button, {super.key});
+
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.fromLTRB(
+      22,
+      11,
+      22,
+      max(12, MediaQuery.paddingOf(context).bottom),
+    ),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: BorderSide(color: AppColors.tabLine)),
+    ),
+    child: button,
   );
 }
 

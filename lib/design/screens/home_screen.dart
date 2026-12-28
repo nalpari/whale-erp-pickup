@@ -10,6 +10,7 @@ import '../../widgets/pickup_logo.dart';
 import '../../widgets/product_tiles.dart';
 import '../../widgets/top_nav.dart';
 import '../drink.dart';
+import '../on_entered.dart';
 import '../place_sheet.dart';
 import '../sample_stores.dart';
 import '../store_filter.dart';
@@ -83,9 +84,7 @@ class HomeSampleScreen extends StatefulWidget {
 }
 
 class _HomeSampleScreenState extends State<HomeSampleScreen>
-    with StoreFilter<HomeSampleScreen, HomeSort> {
-  Animation<double>? _entering;
-
+    with StoreFilter<HomeSampleScreen, HomeSort>, OnEntered {
   @override
   PlaceBook get book => widget.book;
 
@@ -101,34 +100,11 @@ class _HomeSampleScreenState extends State<HomeSampleScreen>
   HomeSort get unplaced => HomeSort.orders;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.sheet == null || _entering != null) return;
-    // 화면이 다 들어온 뒤에 시트를 띄운다.
-    _entering = ModalRoute.of(context)!.animation!
-      ..addStatusListener(_openFirstSheet);
-    _openFirstSheet(_entering!.status);
-  }
-
-  void _openFirstSheet(AnimationStatus status) {
-    if (status != AnimationStatus.completed) return;
-    _entering!.removeStatusListener(_openFirstSheet);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      switch (widget.sheet!) {
-        case HomeSheet.place:
-          choosePlace(book);
-        case HomeSheet.sort:
-          openSort();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _entering?.removeStatusListener(_openFirstSheet);
-    super.dispose();
-  }
+  VoidCallback? get onEntered => switch (widget.sheet) {
+    HomeSheet.place => () => choosePlace(book),
+    HomeSheet.sort => openSort,
+    null => null,
+  };
 
   void _openSearch() => appNav.push<void>(
     AppScreen.search,
