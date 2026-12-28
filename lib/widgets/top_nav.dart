@@ -5,7 +5,8 @@ import 'app_theme.dart';
 import 'motion.dart';
 
 /// 화면 위 머리줄(Figma 「Top Nav」). 뒤로가기 · 제목 · 장바구니.
-/// 뒤로가기는 직접 처리하지 않고 [onBack] 으로 공통 함수를 받는다.
+/// 풀팝업은 뒤로가기 대신 오른쪽 끝에 X 를 보인다(NAV-02).
+/// 뒤로가기와 닫기는 직접 처리하지 않고 [onBack] · [onClose] 로 공통 함수를 받는다.
 class TopNav extends StatelessWidget {
   const TopNav({
     super.key,
@@ -13,7 +14,8 @@ class TopNav extends StatelessWidget {
     this.onBack,
     this.cartCount = 0,
     this.onCart,
-  });
+    this.onClose,
+  }) : assert(onBack == null || onClose == null);
 
   final String title;
 
@@ -24,11 +26,18 @@ class TopNav extends StatelessWidget {
   /// 없으면 장바구니를 숨긴다.
   final VoidCallback? onCart;
 
+  /// 있으면 오른쪽 끝에 X 를 보인다.
+  final VoidCallback? onClose;
+
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 54),
     color: Colors.white,
-    padding: EdgeInsets.only(left: onBack == null ? 24 : 14, right: 24),
+    padding: EdgeInsets.only(
+      left: onBack == null ? 24 : 14,
+      // X(32)는 누르는 칸(44) 가운데에 있어 6 을 빼야 여백 24 에 맞는다.
+      right: onClose == null ? 24 : 18,
+    ),
     child: Row(
       children: [
         if (onBack != null) ...[
@@ -64,6 +73,16 @@ class TopNav extends StatelessWidget {
           ),
         ),
         if (onCart != null) CartButton(count: cartCount, onTap: onCart),
+        if (onClose != null)
+          Tappable(
+            onTap: onClose,
+            label: '닫기',
+            scale: 0.9,
+            child: const SizedBox.square(
+              dimension: 44,
+              child: Center(child: AppIcon('close', size: 32)),
+            ),
+          ),
       ],
     ),
   );

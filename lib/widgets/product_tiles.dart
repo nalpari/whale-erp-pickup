@@ -63,13 +63,20 @@ class StoreTile extends StatelessWidget {
     required this.favorites,
     required this.orders,
     required this.distance,
+    this.markedName,
+    this.markedMenus,
     this.closed = false,
     this.onTap,
+    this.onUnfavorite,
   });
 
   final Widget photo;
   final String name;
   final String menus;
+
+  /// 검색어만 색을 바꾼 이름과 메뉴. 있으면 [name] · [menus] 대신 보인다.
+  final InlineSpan? markedName;
+  final InlineSpan? markedMenus;
   final int favorites;
   final int orders;
 
@@ -80,16 +87,28 @@ class StoreTile extends StatelessWidget {
   final bool closed;
   final VoidCallback? onTap;
 
+  /// 있으면 사진 아래에 [★ 찜 삭제]를 보인다. 누르는 칸 때문에 카드가 시안보다 15 길다.
+  final VoidCallback? onUnfavorite;
+
   @override
   Widget build(BuildContext context) => _PhotoRow(
     photo: photo,
     gap: 28,
     closed: closed,
     onTap: onTap,
+    under: onUnfavorite == null
+        ? null
+        : _Unfavorite(store: name, onTap: onUnfavorite!),
     children: [
-      KeepWordsText(name, style: AppText.itemName),
+      KeepWordsText.rich(
+        markedName ?? TextSpan(text: name),
+        style: AppText.itemName,
+      ),
       const SizedBox(height: 5),
-      KeepWordsText(menus, style: AppText.itemSub),
+      KeepWordsText.rich(
+        markedMenus ?? TextSpan(text: menus),
+        style: AppText.itemSub,
+      ),
       // 시안의 줄은 앞줄의 줄 높이와 1 겹친다.
       Transform.translate(
         offset: const Offset(0, -1),
@@ -107,6 +126,49 @@ class StoreTile extends StatelessWidget {
   );
 }
 
+/// 찜 목록의 [★ 찜 삭제]. 글은 사진 아래 8 에 보이고 누르는 칸은 44 다.
+class _Unfavorite extends StatelessWidget {
+  const _Unfavorite({required this.store, required this.onTap});
+
+  final String store;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    label: '$store 찜 삭제',
+    child: ConstrainedBox(
+      constraints: const BoxConstraints.tightFor(width: _Photo.size)
+          .copyWith(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 15),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            spacing: 6,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.page,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: Center(child: AppIcon('star', size: 10)),
+                ),
+              ),
+              Text(
+                '찜 삭제',
+                style: AppText.itemSub.copyWith(color: AppColors.primary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// 검색 결과 점포 카드(Figma 「Store_search」). 옆으로 나란히 놓는다.
 class SearchTile extends StatelessWidget {
   const SearchTile({
@@ -114,6 +176,8 @@ class SearchTile extends StatelessWidget {
     required this.photo,
     required this.name,
     required this.address,
+    this.width = 110,
+    this.closed = false,
     this.onTap,
   });
 
@@ -122,18 +186,24 @@ class SearchTile extends StatelessWidget {
   /// 검색어만 색을 바꾼 이름.
   final InlineSpan name;
   final String address;
+
+  /// 글자를 크게 쓰면 넓힌다.
+  final double width;
+
+  /// 준비중이면 사진 위에 「준비중」을 겹친다.
+  final bool closed;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => _tappable(
     onTap,
     SizedBox(
-      width: 110,
+      width: width,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Photo(photo),
+          _Photo(photo, closed: closed),
           const SizedBox(height: 10),
           Column(
             children: [
@@ -345,6 +415,7 @@ class _PhotoRow extends StatelessWidget {
     required this.photo,
     required this.gap,
     this.closed = false,
+    this.under,
     required this.onTap,
     required this.children,
   });
@@ -352,6 +423,9 @@ class _PhotoRow extends StatelessWidget {
   final Widget photo;
   final double gap;
   final bool closed;
+
+  /// 사진 아래.
+  final Widget? under;
   final VoidCallback? onTap;
   final List<Widget> children;
 
@@ -361,7 +435,12 @@ class _PhotoRow extends StatelessWidget {
     Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Photo(photo, closed: closed),
+        Column(
+          children: [
+            _Photo(photo, closed: closed),
+            ?under,
+          ],
+        ),
         SizedBox(width: gap),
         Expanded(
           child: Padding(
@@ -380,6 +459,8 @@ class _PhotoRow extends StatelessWidget {
 class _Photo extends StatelessWidget {
   const _Photo(this.child, {this.closed = false});
 
+  static const size = 84.0;
+
   final Widget child;
   final bool closed;
 
@@ -387,7 +468,7 @@ class _Photo extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(28),
     child: SizedBox.square(
-      dimension: 84,
+      dimension: size,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -403,8 +484,9 @@ class _Photo extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     '준비중',
+                    // 시안은 500 이다. 얇아 보여 한 단계 굵게 했다(2026-12-28 오너 지적).
                     style: AppText.itemSub.copyWith(
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                   ),

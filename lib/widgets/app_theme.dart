@@ -31,6 +31,9 @@ abstract final class AppColors {
   static const strike = Color(0xFF777777);
   static const handle = Color(0xFF808080);
   static const sheetLine = Color(0xFFEDEDED);
+
+  /// 검색 결과 줄 사이의 선.
+  static const rowLine = Color(0xFFF2F0F0);
   static const footer = Color(0xFF6F6F6F);
   static const footerStrong = Color(0xFF333333);
   static const footerLine = Color(0xFFCDCDCD);

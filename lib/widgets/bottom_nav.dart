@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import 'app_icon.dart';
@@ -7,7 +9,8 @@ import 'motion.dart';
 /// 하단 메뉴 한 칸. [icon] 은 `assets/icons/` 의 이름이다.
 typedef BottomNavItem = ({String icon, String label});
 
-/// 하단 메뉴(Figma 「Bottom Nav」). 아래 안전 영역은 쓰는 화면이 더한다.
+/// 하단 메뉴(Figma 「Bottom Nav」). 글자 아래 여백은 시안 값과 기기의 아래 안전 영역 가운데 큰 쪽이다.
+/// 안전 영역을 여기서 쓰므로 바깥에서 SafeArea 로 더하지 않는다.
 class BottomNav extends StatelessWidget {
   const BottomNav({
     super.key,
@@ -63,8 +66,10 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = on ? AppColors.dark : AppColors.tabOff;
+    // 글자 줄 높이에 든 아래 여백 4 를 뺀다. 시안의 13 은 9 + 4 다.
+    final bottom = max(9.0, MediaQuery.paddingOf(context).bottom - 4);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 9),
+      padding: EdgeInsets.fromLTRB(4, 10, 4, bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
