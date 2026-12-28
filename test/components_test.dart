@@ -9,6 +9,7 @@ import 'package:pickup/widgets/bottom_nav.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/count_stepper.dart';
 import 'package:pickup/widgets/input_box.dart';
+import 'package:pickup/widgets/input_text.dart';
 import 'package:pickup/widgets/motion.dart';
 import 'package:pickup/widgets/product_tiles.dart';
 import 'package:pickup/widgets/segment_tab.dart';
@@ -76,7 +77,7 @@ void main() {
     }
   });
 
-  testWidgets('가이드 목록은 두 줄이고 컴포넌트를 열고 돌아온다', (tester) async {
+  testWidgets('가이드 목록에서 컴포넌트를 열고 돌아온다', (tester) async {
     design.main();
     await tester.pumpAndSettle();
     expect(
@@ -97,7 +98,7 @@ void main() {
   testWidgets('모든 컴포넌트가 한 화면에 있다', (tester) async {
     await _show(tester, const ComponentsPage());
     for (final (type, count) in [
-      (InputBox, 4),
+      (InputBox, 6),
       (AppButton, 6),
       (CheckOption, 2),
       (ToggleOption, 2),
@@ -158,12 +159,12 @@ void main() {
   });
 
   testWidgets('키보드가 올라와도 입력칸이 가려지지 않는다', (tester) async {
-    for (var i = 0; i < 4; i++) {
+    for (final i in [0, 1, 2, 3, 5]) {
       tester.view.viewInsets = FakeViewPadding.zero;
       await _show(tester, const ComponentsPage(), size: const Size(375, 667));
       final box = find.byType(InputBox).at(i);
       // 마지막 칸은 그대로면 키보드(위쪽 끝 367)에 가려지는 자리다.
-      if (i == 3) expect(tester.getRect(box).bottom, greaterThan(367));
+      if (i >= 3) expect(tester.getRect(box).bottom, greaterThan(367));
       await tester.showKeyboard(
         find.descendant(of: box, matching: find.byType(EditableText)),
       );
@@ -584,6 +585,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(hidden(), isTrue);
     handle.dispose();
+  });
+
+  testWidgets('입력칸: 오류 테두리와 남은 시간, 고치면 오류가 사라진다', (tester) async {
+    final handle = tester.ensureSemantics();
+    const message = '인증번호가 맞지 않아요.';
+    final code = TextEditingController(text: '1234');
+    addTearDown(code.dispose);
+    var wrong = true;
+    await _show(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => _center(
+          Column(
+            children: [
+              InputBox(
+                label: '인증번호',
+                showLabel: true,
+                required: true,
+                error: wrong ? message : null,
+                timeLeft: const Duration(minutes: 2, seconds: 5),
+                controller: code,
+                onChanged: (_) => setState(() => wrong = false),
+              ),
+              InputNote(message, error: true, visible: wrong),
+            ],
+          ),
+        ),
+      ),
+    );
+    Color edge() =>
+        ((tester
+                            .widget<AnimatedContainer>(
+                              find.descendant(
+                                of: find.byType(InputBox),
+                                matching: find.byType(AnimatedContainer),
+                              ),
+                            )
+                            .decoration!
+                        as BoxDecoration)
+                    .border!
+                as Border)
+            .top
+            .color;
+    double note() => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(
+            of: find.byType(InputNote),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(find.text('2:05'), findsOneWidget);
+    expect(find.bySemanticsLabel('남은 시간 2분 5초'), findsOneWidget);
+    expect(find.bySemanticsLabel('인증번호, 필수, 오류, $message'), findsOneWidget);
+    expect(edge(), AppColors.alert);
+    expect(note(), 1);
+    await tester.enterText(find.byType(TextField), '123');
+    await tester.pumpAndSettle();
+    expect(edge(), AppColors.primary);
+    expect(note(), 0);
+    expect(find.bySemanticsLabel('인증번호, 필수'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('꺼진 입력칸은 입력할 수 없고 눈 아이콘도 눌리지 않는다', (tester) async {
+    await _show(
+      tester,
+      _center(const InputBox(label: '비밀번호', password: true, enabled: false)),
+    );
+    await tester.tap(find.byType(TextField), warnIfMissed: false);
+    await tester.tap(find.bySemanticsLabel('비밀번호 보기'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).obscureText,
+      isTrue,
+    );
   });
 
   testWidgets('읽기 전용 입력칸은 값을 바꿀 수 없다', (tester) async {

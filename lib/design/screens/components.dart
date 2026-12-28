@@ -10,6 +10,7 @@ import '../../widgets/bottom_nav.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/count_stepper.dart';
 import '../../widgets/input_box.dart';
+import '../../widgets/input_text.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/product_tiles.dart';
 import '../../widgets/segment_tab.dart';
@@ -43,6 +44,8 @@ class _ComponentsPageState extends State<ComponentsPage> {
   final _keys = {
     for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드']) name: GlobalKey(),
   };
+  static const _codeError = '인증번호가 맞지 않아요. 다시 확인해 주세요.';
+  final _code = TextEditingController(text: '1234');
   final _fixed = TextEditingController(text: 'whale@example.com');
   final _checks = [false, true];
   final _toggles = [false, true];
@@ -55,6 +58,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
 
   @override
   void dispose() {
+    _code.dispose();
     _fixed.dispose();
     super.dispose();
   }
@@ -158,6 +162,26 @@ class _ComponentsPageState extends State<ComponentsPage> {
         hint: '비밀번호를 입력해 주세요',
         password: true,
         readOnly: true,
+      ),
+    ),
+    ('꺼짐', const InputBox(label: '이름', hint: '이름을 입력해 주세요', enabled: false)),
+    (
+      '오류 · 남은 시간',
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InputBox(
+            label: '인증번호',
+            showLabel: true,
+            required: true,
+            error: _codeError,
+            timeLeft: const Duration(minutes: 2, seconds: 41),
+            controller: _code,
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 12),
+          const InputNote(_codeError, error: true),
+        ],
       ),
     ),
   ];

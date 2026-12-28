@@ -33,6 +33,11 @@ abstract final class AppColors {
   static const footerStrong = Color(0xFF333333);
   static const footerLine = Color(0xFFCDCDCD);
 
+  /// 가입 시안(Figma 4:879)의 색. 필수 표시와 입력 오류 · 흰 카드 테두리 · 「보기」 글자.
+  static const alert = Color(0xFFDC2F43);
+  static const cardEdge = Color(0xFFE6ECF3);
+  static const view = Color(0xFF0070F0);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 }

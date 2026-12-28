@@ -6,22 +6,64 @@ import 'motion.dart';
 
 const _box = 28.0;
 
-/// 체크박스 한 줄(Figma 「Form」).
+/// 체크박스 한 줄(Figma 「Form」). 약관이면 [required] 와 [onView] 를 넣는다.
 class CheckOption extends StatelessWidget {
   const CheckOption(
     this.label, {
     super.key,
     required this.value,
     required this.onChanged,
+    this.required,
+    this.strong = false,
+    this.onView,
   });
 
   final String label;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
+  /// 글자 앞에 붙는 「필수」(true) · 「선택」(false). null 이면 붙이지 않는다.
+  final bool? required;
+
+  /// 「전체 동의」처럼 굵은 글자.
+  final bool strong;
+
+  /// 있으면 줄 오른쪽 끝에 「보기」를 표시한다. 체크와 따로 눌린다.
+  final VoidCallback? onView;
+
   @override
-  Widget build(BuildContext context) => _OptionRow(
+  Widget build(BuildContext context) {
+    final row = _row();
+    if (onView == null) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        Tappable(
+          onTap: onView,
+          label: '$label 보기',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            child: Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                '보기',
+                style: AppText.itemSub.copyWith(color: AppColors.view),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row() => _OptionRow(
     label: label,
+    required: required,
+    style: strong
+        ? AppText.itemName.copyWith(color: AppColors.sub)
+        : AppText.item,
     on: value,
     checked: value,
     onTap: onChanged == null ? null : () => onChanged!(!value),
@@ -147,6 +189,8 @@ class ToggleOption extends StatelessWidget {
 class _OptionRow extends StatelessWidget {
   const _OptionRow({
     required this.label,
+    this.required,
+    this.style = AppText.item,
     required this.on,
     this.checked,
     this.toggled,
@@ -156,6 +200,8 @@ class _OptionRow extends StatelessWidget {
   });
 
   final String label;
+  final bool? required;
+  final TextStyle style;
   final bool on;
   final bool? checked;
   final bool? toggled;
@@ -186,10 +232,24 @@ class _OptionRow extends StatelessWidget {
               child: AnimatedDefaultTextStyle(
                 duration: AppMotion.check,
                 curve: AppMotion.curve,
-                style: AppText.item.copyWith(
-                  color: on ? AppColors.primary : AppColors.ink,
-                ),
-                child: Text(label),
+                style: on ? style.copyWith(color: AppColors.primary) : style,
+                child: required == null
+                    ? Text(label)
+                    : Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: required! ? '필수' : '선택',
+                              style: TextStyle(
+                                color: required!
+                                    ? AppColors.alert
+                                    : AppColors.hint,
+                              ),
+                            ),
+                            TextSpan(text: '  $label'),
+                          ],
+                        ),
+                      ),
               ),
             ),
           ],

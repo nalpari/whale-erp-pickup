@@ -1,6 +1,8 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 입력칸 이름 · 안내 문구(`input_text.dart`)와 흰 묶음 카드(`white_card.dart`)를 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 진한색 로고(`PickupLogo.dark`)를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Figma 기본 컴포넌트 위젯과 애니메이션 값(`lib/widgets/motion.dart`), 아이콘(`assets/icons/`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 디자인 가이드(`lib/main_design.dart` · `lib/design/`)와 로고 위젯 · 그림(`assets/images/`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 앱 글꼴 Pretendard 1.3.9(`assets/fonts/`)를 Layout 에 반영했다.
