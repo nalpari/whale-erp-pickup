@@ -39,6 +39,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
   static const _looks = {
     ButtonLook.dark: 'Default',
     ButtonLook.active: 'Active',
+    ButtonLook.pay: '결제',
     ButtonLook.gray: 'Gray',
     ButtonLook.line: 'Line',
     ButtonLook.darkSmall: '8r',

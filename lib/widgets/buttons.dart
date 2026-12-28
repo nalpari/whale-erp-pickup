@@ -8,6 +8,7 @@ import 'motion.dart';
 enum ButtonLook {
   dark(AppColors.ink, Colors.white),
   active(AppColors.primary, Colors.white),
+  pay(AppColors.pay, Colors.white),
   gray(AppColors.soft, AppColors.ink),
   line(Colors.white, AppColors.ink, border: AppColors.soft),
 

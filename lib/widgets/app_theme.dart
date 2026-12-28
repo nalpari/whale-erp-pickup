@@ -49,6 +49,11 @@ abstract final class AppColors {
   static const point = Color(0xFF4FBFFF);
   static const clear = Color(0xFFD9D9D9);
 
+  /// 결제 실패(Figma 19:6306)의 아이콘 바탕과 주문 진행 단계(22:1534)의 색.
+  static const failed = Color(0xFFF8F8F8);
+  static const step = Color(0xFF2F83E4);
+  static const stepNext = Color(0xFFBABFC9);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 

@@ -136,7 +136,7 @@ void main() {
     await _show(tester, const ComponentsPage());
     for (final (type, count) in [
       (InputBox, 6),
-      (AppButton, 12), // 팝업의 버튼 넷과 [팝업 열기], 바텀시트의 버튼 하나.
+      (AppButton, 13), // 팝업의 버튼 넷과 [팝업 열기], 바텀시트의 버튼 하나.
       (LayerPopup, 3),
       (EmptyView, 4),
       (CheckOption, 2),

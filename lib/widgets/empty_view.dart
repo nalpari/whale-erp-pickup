@@ -12,6 +12,7 @@ class EmptyView extends StatelessWidget {
     required this.title,
     this.message,
     this.action,
+    this.circle = AppColors.page,
   });
 
   /// `assets/icons/` 의 66 크기 아이콘 이름.
@@ -24,6 +25,9 @@ class EmptyView extends StatelessWidget {
   /// 글 아래 버튼 자리. 너비는 이 위젯을 놓은 곳을 따른다.
   final Widget? action;
 
+  /// 아이콘 뒤 원의 색.
+  final Color circle;
+
   // 시안은 제목 글자의 위아래 여백을 뺀 간격(22 · 13)이다. 줄 높이의 여백 8 씩 줄인다.
   @override
   Widget build(BuildContext context) => Column(
@@ -33,10 +37,7 @@ class EmptyView extends StatelessWidget {
         width: 120,
         height: 120,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: AppColors.page,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: circle, shape: BoxShape.circle),
         child: AppIcon(icon, size: 66),
       ),
       const SizedBox(height: 14),
