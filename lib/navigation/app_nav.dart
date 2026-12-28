@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
+import '../widgets/layer_popup.dart';
+import '../widgets/motion.dart';
 import '../widgets/photo.dart';
 import 'screens.dart';
 
@@ -161,6 +163,56 @@ class AppNav {
 
   Future<void> alert(String message, {String ok = '확인'}) =>
       confirm(message, ok: ok, cancel: null);
+
+  /// 어둠 위에 뜨는 레이어 팝업. [확인] 이면 true, [취소] · 뒤로가기 · 어둠을 누르면 false 다.
+  /// [cancel] 이 없으면 버튼 하나다.
+  Future<bool> popup({
+    required String title,
+    InlineSpan? body,
+    String ok = '확인',
+    String? cancel = '취소',
+  }) async {
+    final result = await showGeneralDialog<bool>(
+      context: navigatorKey.currentContext!,
+      barrierDismissible: true,
+      barrierLabel: '닫기',
+      barrierColor: AppColors.dim,
+      transitionDuration: AppMotion.popup,
+      pageBuilder: (_, _, _) => SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            // 열리면 낭독기가 제목을 읽고 팝업 안에 머문다.
+            child: Semantics(
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: title,
+              child: LayerPopup(
+                title: title,
+                body: body,
+                ok: ok,
+                onOk: () => close(true),
+                cancel: cancel,
+                onCancel: () => close(false),
+              ),
+            ),
+          ),
+        ),
+      ),
+      transitionBuilder: (context, animation, _, child) {
+        final t = animation.drive(CurveTween(curve: AppMotion.curve));
+        final start = AppMotion.still(context) ? 1.0 : AppMotion.popupScale;
+        return FadeTransition(
+          opacity: t,
+          child: ScaleTransition(
+            scale: t.drive(Tween(begin: start, end: 1.0)),
+            child: child,
+          ),
+        );
+      },
+    );
+    return result ?? false;
+  }
 
   /// 입력이 없는 바텀시트는 [drag] 로 끌어서 닫게 한다.
   Future<T?> sheet<T>(Widget child, {bool drag = false}) =>

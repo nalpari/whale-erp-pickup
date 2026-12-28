@@ -11,6 +11,8 @@ abstract final class AppMotion {
   static const number = Duration(milliseconds: 150);
   static const field = Duration(milliseconds: 150);
 
+  static const popup = Duration(milliseconds: 200);
+
   /// 장바구니 숫자가 커지는 시간. 돌아오는 시간도 같다.
   static const badge = Duration(milliseconds: 100);
 
@@ -19,6 +21,9 @@ abstract final class AppMotion {
 
   static const pressScale = 0.97;
   static const badgeScale = 1.15;
+
+  /// 팝업이 커지기 시작하는 크기.
+  static const popupScale = 0.95;
 
   /// 「동작 줄이기」면 이동과 크기 변화를 없앤다. 색은 그대로 바뀐다.
   static bool still(BuildContext context) =>

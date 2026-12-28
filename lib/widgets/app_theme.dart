@@ -40,6 +40,9 @@ abstract final class AppColors {
 
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
+
+  /// 팝업 뒤 어둠.
+  static const dim = Color(0x80000000);
 }
 
 /// 간격 · 모서리.
@@ -78,6 +81,42 @@ abstract final class AppText {
     height: 1.5,
     leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: -0.35,
+    color: AppColors.sub,
+  );
+
+  /// 레이어 팝업과 결과 없음 시안의 글자.
+  static const popupTitle = TextStyle(
+    fontFamily: family,
+    fontSize: 18,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.45,
+    fontWeight: FontWeight.w700,
+    color: AppColors.dark,
+  );
+  static const popupBody = TextStyle(
+    fontFamily: family,
+    fontSize: 14,
+    height: 1.4,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.35,
+    color: AppColors.dark,
+  );
+  static const emptyTitle = TextStyle(
+    fontFamily: family,
+    fontSize: 20,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.5,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+  );
+  static const emptyBody = TextStyle(
+    fontFamily: family,
+    fontSize: 13,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.325,
     color: AppColors.sub,
   );
 

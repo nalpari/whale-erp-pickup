@@ -9,8 +9,10 @@ import '../../widgets/app_theme.dart';
 import '../../widgets/bottom_nav.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/count_stepper.dart';
+import '../../widgets/empty_view.dart';
 import '../../widgets/input_box.dart';
 import '../../widgets/input_text.dart';
+import '../../widgets/layer_popup.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/product_tiles.dart';
 import '../../widgets/segment_tab.dart';
@@ -42,7 +44,8 @@ class _ComponentsPageState extends State<ComponentsPage> {
   static const _iced = _Drink('coffee_iced');
 
   final _keys = {
-    for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드']) name: GlobalKey(),
+    for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드', '팝업', '결과 없음'])
+      name: GlobalKey(),
   };
   static const _codeError = '인증번호가 맞지 않아요. 다시 확인해 주세요.';
   final _code = TextEditingController(text: '1234');
@@ -113,6 +116,8 @@ class _ComponentsPageState extends State<ComponentsPage> {
                 _section('선택', _selects()),
                 _section('탭과 이동', _navs()),
                 _section('카드', _cards()),
+                _section('팝업', _popups()),
+                _section('결과 없음', _empties()),
               ],
             ),
           ),
@@ -343,6 +348,103 @@ class _ComponentsPageState extends State<ComponentsPage> {
       ),
     ),
   ];
+
+  static const _making = (
+    title: '[접수완료] 아메리카노 1개',
+    body: TextSpan(
+      children: [
+        TextSpan(text: '픽업번호 : '),
+        TextSpan(text: '100', style: LayerPopup.strong),
+        TextSpan(text: '\n상품이 제조중 입니다.'),
+      ],
+    ),
+  );
+
+  List<_Part> _popups() => [
+    (
+      '주문 알림 — 접수완료',
+      _dim(LayerPopup(title: _making.title, body: _making.body, onOk: _none)),
+    ),
+    (
+      '주문 알림 — 제조완료',
+      _dim(
+        const LayerPopup(
+          title: '[제조완료] 아메리카노 1개',
+          body: TextSpan(
+            children: [
+              TextSpan(text: '픽업번호 : '),
+              TextSpan(text: '100', style: LayerPopup.strong),
+              TextSpan(text: '\n픽업대에서 받을 수 있습니다.'),
+            ],
+          ),
+          onOk: _none,
+        ),
+      ),
+    ),
+    (
+      '버튼 두 개 — 주문내역 삭제 확인',
+      _dim(
+        const LayerPopup(
+          title: '주문 내역에서 정말로 삭제하시겠습니까?',
+          body: TextSpan(text: '삭제한 주문은 영수증도 다시 볼 수 없습니다.'),
+          ok: '삭제',
+          onOk: _none,
+          cancel: '취소',
+          onCancel: _none,
+        ),
+      ),
+    ),
+    (
+      '어둠과 함께 뜨는 모습',
+      AppButton.look(
+        '팝업 열기',
+        ButtonLook.active,
+        onTap: () => appNav.popup(
+          title: _making.title,
+          body: _making.body,
+          cancel: null,
+        ),
+      ),
+    ),
+  ];
+
+  List<_Part> _empties() => const [
+    (
+      '매장',
+      EmptyView(
+        icon: 'empty_store',
+        title: '주변 매장이 없습니다.',
+        message: '위치를 바꾸거나 검색으로 찾을 수 있습니다',
+      ),
+    ),
+    (
+      '주문내역 목록',
+      EmptyView(
+        icon: 'empty_orders',
+        title: '주문 내역이 없습니다.',
+        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다',
+      ),
+    ),
+    (
+      '즐겨찾기',
+      EmptyView(
+        icon: 'empty_favorite',
+        title: '즐겨찾는 매장이 없습니다.',
+        message: '매장 화면의 찜으로 즐겨찾기에 추가합니다',
+      ),
+    ),
+    ('장바구니', EmptyView(icon: 'empty_cart', title: '장바구니에 담은 메뉴가 없습니다.')),
+  ];
+
+  static Widget _dim(Widget popup) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: AppColors.dim,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: popup,
+  );
 
   static Widget _column(List<Widget> children) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

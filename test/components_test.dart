@@ -8,8 +8,10 @@ import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/bottom_nav.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/count_stepper.dart';
+import 'package:pickup/widgets/empty_view.dart';
 import 'package:pickup/widgets/input_box.dart';
 import 'package:pickup/widgets/input_text.dart';
+import 'package:pickup/widgets/layer_popup.dart';
 import 'package:pickup/widgets/motion.dart';
 import 'package:pickup/widgets/product_tiles.dart';
 import 'package:pickup/widgets/segment_tab.dart';
@@ -42,6 +44,9 @@ Future<void> _show(
   await tester.pumpAndSettle();
 }
 
+/// 컴포넌트 화면의 본문 스크롤. 앞의 것은 묶음 이름 줄이고, 뒤에는 팝업 안의 스크롤이 있다.
+final _page = find.byType(SingleChildScrollView).at(1);
+
 Widget _center(Widget child) => Material(child: Center(child: child));
 
 /// 값이 바뀌면 다시 그리는 틀.
@@ -71,6 +76,7 @@ void main() {
       AppMotion.menu,
       AppMotion.number,
       AppMotion.field,
+      AppMotion.popup,
       AppMotion.badge * 2,
     ]) {
       expect(d, lessThan(const Duration(milliseconds: 300)));
@@ -99,7 +105,9 @@ void main() {
     await _show(tester, const ComponentsPage());
     for (final (type, count) in [
       (InputBox, 6),
-      (AppButton, 6),
+      (AppButton, 11), // 팝업의 버튼 넷과 [팝업 열기].
+      (LayerPopup, 3),
+      (EmptyView, 4),
       (CheckOption, 2),
       (ToggleOption, 2),
       (RadioOption<int>, 2),
@@ -128,8 +136,10 @@ void main() {
       );
       // 첫 글자는 위의 묶음 이름, 둘째는 본문 제목이다.
       final bar = tester.getRect(find.text('버튼').first);
-      final top = tester.getRect(find.byType(SingleChildScrollView).last).top;
-      for (final name in ['카드', '버튼', '탭과 이동', '선택', '입력']) {
+      final top = tester.getRect(_page).top;
+      for (final name in ['결과 없음', '팝업', '카드', '버튼', '탭과 이동', '선택', '입력']) {
+        await tester.ensureVisible(find.text(name).first);
+        await tester.pump();
         await tester.tap(find.text(name).first);
         await tester.pump();
         if (still) {
@@ -142,14 +152,15 @@ void main() {
           closeTo(top + 32, 1),
           reason: '$name, 동작 줄이기 $still',
         );
-        expect(tester.getRect(find.text('버튼').first), bar);
+        // 묶음 이름 줄은 옆으로만 움직인다.
+        expect(tester.getRect(find.text('버튼').first).top, bar.top);
       }
     }
   });
 
   testWidgets('묶음 이름을 연달아 눌러도 마지막 위치에 멈춘다', (tester) async {
     await _show(tester, const ComponentsPage(), size: const Size(375, 812));
-    final top = tester.getRect(find.byType(SingleChildScrollView).last).top;
+    final top = tester.getRect(_page).top;
     for (final name in ['카드', '입력', '선택', '카드', '버튼']) {
       await tester.tap(find.text(name).first);
       await tester.pump(const Duration(milliseconds: 40));
@@ -523,7 +534,7 @@ void main() {
         ),
       ),
     );
-    final cart = find.bySemanticsLabel(RegExp('^장바구니'));
+    final cart = find.bySemanticsLabel(RegExp('^장바구니, '));
     double size() => tester
         .widget<ScaleTransition>(
           find
@@ -691,7 +702,7 @@ void main() {
     final start = tester.getTopLeft(tab).dx;
     await tester.tap(find.text('비밀번호 찿기'));
     await tester.tap(find.bySemanticsLabel('수량 더하기').first);
-    await tester.tap(find.bySemanticsLabel(RegExp('^장바구니')));
+    await tester.tap(find.bySemanticsLabel(RegExp('^장바구니, ')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
     // 중간 자리 없이 바로 옮긴다.
