@@ -72,15 +72,11 @@ class HomeSampleScreen extends StatefulWidget {
     required this.book,
     this.stores = sampleStores,
     this.sheet,
-    this.onTab,
   });
 
   final PlaceBook book;
   final List<SampleStore> stores;
   final HomeSheet? sheet;
-
-  /// 하단 메뉴를 누르면 그 순서를 준다.
-  final ValueChanged<int>? onTab;
 
   @override
   State<HomeSampleScreen> createState() => _HomeSampleScreenState();
@@ -147,7 +143,6 @@ class _HomeSampleScreenState extends State<HomeSampleScreen>
     header: const _Header(),
     controller: scroll,
     sections: [_search(), _reorders(), _nearby()],
-    nav: SampleNav(index: 0, onTab: widget.onTab),
   );
 
   Widget _search() => StoreSection(

@@ -15,16 +15,45 @@ import 'store_parts.dart';
 /// 위치 버튼에 그대로 보이는 글자라 주소와 같은 자리에 넣는다.
 const currentPlace = '현재위치 사용 중';
 
-/// 기준 위치와 저장한 주소. 홈 · 검색하기 · 즐겨찾기가 함께 본다.
+/// 기준 위치와 저장한 주소, 찜한 점포. 홈 · 검색하기 · 즐겨찾기 · 매장이 함께 본다.
 class PlaceBook extends ChangeNotifier {
-  PlaceBook(this._current, List<String> saved) : _saved = [...saved];
+  PlaceBook(this._current, List<String> saved, {List<SampleStore>? favorites})
+    : _saved = [...saved],
+      _first = favorites ?? sampleFavorites;
 
   String? _current;
   final List<String> _saved;
 
+  /// 처음부터 찜한 점포. 예시 점포의 찜 수에 이미 들어 있다.
+  final List<SampleStore> _first;
+  late final _favorites = [..._first];
+
   /// 주소이거나 [currentPlace] 이고, 없으면 정한 적이 없는 상태다.
   String? get current => _current;
   List<String> get saved => List.unmodifiable(_saved);
+
+  /// 최근에 찜한 것부터.
+  List<SampleStore> get favorites => List.unmodifiable(_favorites);
+
+  bool isFavorite(SampleStore store) => _has(_favorites, store);
+
+  /// 찜하면 바로 하나 늘고 빼면 하나 준다(FAV-07).
+  int favoriteCount(SampleStore store) =>
+      store.favorites +
+      (isFavorite(store) ? 1 : 0) -
+      (_has(_first, store) ? 1 : 0);
+
+  void toggleFavorite(SampleStore store) {
+    if (isFavorite(store)) {
+      _favorites.removeWhere((s) => s.name == store.name);
+    } else {
+      _favorites.insert(0, store);
+    }
+    notifyListeners();
+  }
+
+  static bool _has(List<SampleStore> list, SampleStore store) =>
+      list.any((s) => s.name == store.name);
 
   void select(String place) {
     _current = place;

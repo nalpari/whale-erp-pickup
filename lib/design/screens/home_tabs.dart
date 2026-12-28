@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/motion.dart';
 import '../place_sheet.dart';
 import '../sample_stores.dart';
+import '../store_parts.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
 
@@ -52,17 +54,51 @@ class _HomeSampleTabsState extends State<HomeSampleTabs> {
   }
 
   @override
-  Widget build(BuildContext context) => IndexedStack(
-    index: _tab,
-    sizing: StackFit.expand,
-    children: [
-      HomeSampleScreen(
-        book: _book,
-        stores: widget.stores,
-        sheet: widget.sheet,
-        onTab: _open,
-      ),
-      FavoritesSampleScreen(book: _book, query: widget.query, onTab: _open),
-    ],
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.white,
+    child: Column(
+      children: [
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeBottom: true, // 하단 메뉴가 쓴다.
+            child: _screens(),
+          ),
+        ),
+        // 키보드가 뜨면 하단 메뉴를 숨긴다. 키보드 자리는 화면이 비운다.
+        if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          SampleNav(index: _tab, onTab: _open),
+      ],
+    ),
+  );
+
+  /// 앞의 화면이 사라지고 새 화면이 누른 탭 쪽에서 조금 밀려 들어오며 나타난다.
+  /// 값 하나(0 홈 · 1 찜)로 움직여 도중에 다시 눌러도 보이던 데서 되돌아간다.
+  Widget _screens() => TweenAnimationBuilder<double>(
+    tween: Tween(end: _tab.toDouble()),
+    duration: AppMotion.move(context, AppMotion.menu),
+    curve: AppMotion.curve,
+    builder: (_, at, _) {
+      final shown = at < 0.5 ? 0 : 1;
+      final away = (at - shown) * 2; // 제자리면 0, 바뀌는 순간이면 ±1.
+      return Opacity(
+        opacity: 1 - away.abs(),
+        child: Transform.translate(
+          offset: Offset(-away * AppMotion.tabShift, 0),
+          child: IndexedStack(
+            index: shown,
+            sizing: StackFit.expand,
+            children: [
+              HomeSampleScreen(
+                book: _book,
+                stores: widget.stores,
+                sheet: widget.sheet,
+              ),
+              FavoritesSampleScreen(book: _book, query: widget.query),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }

@@ -18,16 +18,10 @@ enum FavoriteSort {
 
 /// 즐겨찾기(Figma 14:3317). 동작과 문구는 명세(F-FAVSTR · S-FVLIST)를 따른다.
 class FavoritesSampleScreen extends StatefulWidget {
-  const FavoritesSampleScreen({
-    super.key,
-    required this.book,
-    this.query = '',
-    this.onTab,
-  });
+  const FavoritesSampleScreen({super.key, required this.book, this.query = ''});
 
   final PlaceBook book;
   final String query;
-  final ValueChanged<int>? onTab;
 
   @override
   State<FavoritesSampleScreen> createState() => _FavoritesSampleScreenState();
@@ -36,9 +30,6 @@ class FavoritesSampleScreen extends StatefulWidget {
 class _FavoritesSampleScreenState extends State<FavoritesSampleScreen>
     with StoreFilter<FavoritesSampleScreen, FavoriteSort> {
   late final _query = TextEditingController(text: widget.query);
-
-  /// 최근에 찜한 것부터.
-  final _favorites = [...sampleFavorites];
 
   @override
   PlaceBook get book => widget.book;
@@ -88,11 +79,10 @@ class _FavoritesSampleScreenState extends State<FavoritesSampleScreen>
       ),
       _list(),
     ],
-    nav: SampleNav(index: 1, onTab: widget.onTab),
   );
 
   Widget _list() {
-    if (_favorites.isEmpty) {
+    if (book.favorites.isEmpty) {
       return const StoreSection(
         border: false,
         bottom: 0,
@@ -106,7 +96,7 @@ class _FavoritesSampleScreenState extends State<FavoritesSampleScreen>
       );
     }
     final found = [
-      for (final s in _favorites)
+      for (final s in book.favorites)
         if (hasText(s.name, _query.text) ||
             s.menus.any((m) => hasText(m.name, _query.text)))
           s,
@@ -126,11 +116,7 @@ class _FavoritesSampleScreenState extends State<FavoritesSampleScreen>
         if (stores.isEmpty)
           EmptyStores(found.isEmpty ? EmptyStores.none : EmptyStores.closed),
         for (final s in stores)
-          storeTile(
-            s,
-            menus: 2,
-            onUnfavorite: () => setState(() => _favorites.remove(s)),
-          ),
+          storeTile(s, menus: 2, onUnfavorite: () => book.toggleFavorite(s)),
       ],
     );
   }
