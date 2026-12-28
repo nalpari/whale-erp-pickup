@@ -19,7 +19,7 @@
 | PR 규칙 검사 | `.github/workflows/pr-rules.yml` 「문구 규칙」(`.dart` 포함) · 「뒤로가기 규칙」(Dart, `back-navigation-check.mjs`) | ✅ |
 | 커밋 훅 | `.githooks/pre-commit`(앱 코드 커밋에 이 문서 갱신 강제) | ✅ 클론마다 `git config core.hooksPath .githooks` |
 | 아이콘 · 스플래시 | Flutter 기본. 스플래시 시안은 참고용 화면으로만 있다(`lib/design/`) | 🟡 네이티브 실행 화면 적용과 아이콘 시안은 남은 일이다 |
-| 디자인 가이드 | `lib/main_design.dart` · `lib/design/screens/` — Figma 시안을 옮긴 참고용 화면(스플래시, 기본 컴포넌트를 모은 화면). 실제 앱에서 import 하지 않는다 | 🟡 실제 화면에 옮긴 뒤 함께 삭제한다(`docs/plans/2026-12-28-디자인-가이드.md`) |
+| 디자인 가이드 | `lib/main_design.dart` · `lib/design/screens/` — Figma 시안을 옮긴 참고용 화면(스플래시, 로그인, 회원가입, 기본 컴포넌트를 모은 화면). 실제 앱에서 import 하지 않는다 | 🟡 실제 화면에 옮긴 뒤 함께 삭제한다(`docs/plans/2026-12-28-디자인-가이드.md`) |
 | 화면 이동 · 뒤로가기 | `lib/navigation/` — 화면 목록 · 공통 뒤로가기 · 공통 머리줄 · 위에 뜬 것부터 닫기 · 입력 중 이탈 · 결제 대기 막기(PL-NAVBCK) | 🟡 풀팝업 · 비회원 탭 → 로그인 · 푸시 주소 함수는 해당 화면을 만들 때(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`) |
 | 아래 탭 · 테마 | `lib/home_shell.dart` 홈 · 찜 · 주문내역 · 마이페이지, `lib/widgets/app_theme.dart` | 🟡 색 · 크기는 디자인 캡처에서 옮겼다. 글꼴은 Pretendard 1.3.9(`assets/fonts/`, 굵기 400 · 500 · 600 · 700). 주문내역 · 마이페이지 탭 내용은 「준비 중」 |
 | 서버 호출부 | `lib/api/api_client.dart` — `PICKUP_API_URL`, 15초 제한, 오류 문구 변환, 개발 빌드의 가상 고객 번호(`PICKUP_DEV_CUSTOMER`) | ✅ 고객 인증이 생기면 가상 고객 번호 대신 로그인 토큰을 싣는다 |
@@ -81,3 +81,6 @@
 - 2026-12-28 · 573fa6a · Figma 기본 컴포넌트(입력칸 · 버튼 6종 · 체크박스 · 토글 · 라디오 · 탭 · 머리줄 · 하단 메뉴 · 수량 · Footer · 카드 5종)를 `lib/widgets/` 에 추가하고 디자인 가이드에 다섯 묶음을 넣음. 누르기 · 상태 전환 애니메이션의 시간과 곡선은 `motion.dart` 에 모으고 「동작 줄이기」를 따른다. 기존 화면은 바꾸지 않음
 - 2026-12-28 · 573fa6a · 디자인 가이드의 컴포넌트 다섯 화면을 「컴포넌트」 화면 하나로 합침. 위에 고정된 묶음 이름으로 그 위치까지 스크롤한다
 - 2026-12-28 · 76baacd · 로그인 · 회원가입 화면에 쓸 위젯을 `lib/widgets/` 에 추가. `InputBox`(이름 · 필수 · 꺼짐 · 오류 · 남은 시간)와 `CheckOption`(필수 · 선택 · 「보기」)에 선택 값을 더하고 `InputTitle` · `InputNote` · `WhiteCard` · `PickupLogo.dark` 를 넣음. 기존 화면은 바꾸지 않음
+- 2026-12-28 · 76baacd · Figma 로그인(3:298)을 참고용 화면으로 추가. 실제 로그인 · 화면 이동은 없음
+- 2026-12-28 · 76baacd · Figma 회원가입(4:879)을 참고용 화면으로 추가하고 가이드 목록에 「로그인」 묶음을 넣음. 실제 인증 · 가입 · 화면 이동은 없음
+- 2026-12-28 · 76baacd · 회원가입 참고용 화면의 내용과 동작을 명세(F-SIGNUP · PL-MEMBER)에 맞춤. 중복확인 · 비밀번호 일치 · 필수 약관 4개와 선택 2개 · [회원가입] 켜짐 조건을 넣고 인증번호와 장바구니를 제외함.

@@ -4,16 +4,33 @@
 import 'package:flutter/material.dart';
 
 import 'design/screens/components.dart';
+import 'design/screens/login_screen.dart';
+import 'design/screens/sign_up_screen.dart';
 import 'design/screens/splash_screen.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
 import 'widgets/app_theme.dart';
 
-/// 화면을 추가하면 여기에 한 줄을 넣는다.
-const _designs = <(String, Widget)>[
-  ('스플래시', BackScope(screen: AppScreen.search, child: SplashScreen())),
-  ('컴포넌트', ComponentsPage()),
+/// 화면을 추가하면 여기에 한 줄을 넣는다. 앞의 이름은 묶음 제목이고 null 이면 묶지 않는다.
+const _designs = <(String?, List<(String, Widget)>)>[
+  (
+    null,
+    [
+      ('스플래시', BackScope(screen: AppScreen.search, child: SplashScreen())),
+      ('컴포넌트', ComponentsPage()),
+    ],
+  ),
+  (
+    '로그인',
+    [
+      ('로그인', BackScope(screen: AppScreen.search, child: LoginSampleScreen())),
+      (
+        '회원가입',
+        BackScope(screen: AppScreen.search, child: SignUpSampleScreen()),
+      ),
+    ],
+  ),
 ];
 
 void main() {
@@ -47,12 +64,27 @@ class _DesignList extends StatelessWidget {
     title: '디자인 가이드',
     child: ListView(
       children: [
-        for (final (name, design) in _designs)
-          ListTile(
-            title: Text(name, style: AppText.body),
-            trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
-            onTap: () => appNav.push<void>(AppScreen.search, args: design),
-          ),
+        for (final (group, designs) in _designs) ...[
+          if (group != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Semantics(
+                header: true,
+                child: Text(group, style: AppText.small),
+              ),
+            ),
+          for (final (name, design) in designs)
+            ListTile(
+              // 묶음 안의 화면은 들여 써서 묶음 밖의 화면과 구분한다.
+              contentPadding: EdgeInsets.only(
+                left: group == null ? 16 : 32,
+                right: 24,
+              ),
+              title: Text(name, style: AppText.body),
+              trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+              onTap: () => appNav.push<void>(AppScreen.search, args: design),
+            ),
+        ],
       ],
     ),
   );
