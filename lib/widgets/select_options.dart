@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_icon.dart';
 import 'app_theme.dart';
+import 'keep_words.dart';
 import 'motion.dart';
 
 const _box = 28.0;
@@ -234,8 +235,8 @@ class _OptionRow extends StatelessWidget {
                 curve: AppMotion.curve,
                 style: on ? style.copyWith(color: AppColors.primary) : style,
                 child: required == null
-                    ? Text(label)
-                    : Text.rich(
+                    ? KeepWordsText(label)
+                    : KeepWordsText.rich(
                         TextSpan(
                           children: [
                             TextSpan(

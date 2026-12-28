@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'keep_words.dart';
 import 'motion.dart';
 
 /// 입력칸 · 묶음의 이름. [required] 면 붉은 * 를 붙이고 낭독기는 「필수」라고 읽는다.
@@ -11,7 +12,7 @@ class InputTitle extends StatelessWidget {
   final bool required;
 
   @override
-  Widget build(BuildContext context) => Text.rich(
+  Widget build(BuildContext context) => KeepWordsText.rich(
     TextSpan(
       text: text,
       children: [
@@ -62,7 +63,7 @@ class InputNote extends StatelessWidget {
         key: ValueKey(text),
         // 확인 결과와 오류는 나타날 때 낭독기가 바로 읽는다.
         liveRegion: error || success,
-        child: Text(
+        child: KeepWordsText(
           text,
           style: AppText.itemSub.copyWith(
             color: error

@@ -12,6 +12,7 @@ import '../../widgets/count_stepper.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/input_box.dart';
 import '../../widgets/input_text.dart';
+import '../../widgets/keep_words.dart';
 import '../../widgets/layer_popup.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/product_tiles.dart';
@@ -134,13 +135,13 @@ class _ComponentsPageState extends State<ComponentsPage> {
         padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
         child: Semantics(
           header: true,
-          child: Text(title, style: AppText.title),
+          child: KeepWordsText(title, style: AppText.title),
         ),
       ),
       for (final (name, part) in parts) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-          child: Text(name, style: AppText.small),
+          child: KeepWordsText(name, style: AppText.small),
         ),
         // 머리줄과 하단 메뉴는 폰 너비를 다 쓴다.
         part is TopNav || part is BottomNav

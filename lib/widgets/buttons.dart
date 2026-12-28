@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'keep_words.dart';
 import 'motion.dart';
 
 /// 기본 컴포넌트 시안의 버튼 모양(Figma 「Btn」).
@@ -94,7 +95,10 @@ class AppButton extends StatelessWidget {
           ),
         ),
         child: icon == null
-            ? Text(text, textAlign: TextAlign.center)
+            // 고객 앱이 쓰는 기존 버튼은 줄바꿈을 바꾸지 않는다.
+            ? look == null
+                  ? Text(text, textAlign: TextAlign.center)
+                  : KeepWordsText(text, textAlign: TextAlign.center)
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

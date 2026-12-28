@@ -4,6 +4,7 @@ import 'app_icon.dart';
 import 'app_theme.dart';
 import 'count_stepper.dart';
 import 'format.dart';
+import 'keep_words.dart';
 import 'motion.dart';
 
 /// 다시 주문할 점포 카드(Figma 「Product_reorder」).
@@ -31,9 +32,9 @@ class ReorderTile extends StatelessWidget {
     gap: 18,
     onTap: onTap,
     children: [
-      Text(name, style: AppText.itemName),
+      KeepWordsText(name, style: AppText.itemName),
       const SizedBox(height: 1),
-      Text(summary, style: AppText.itemSub),
+      KeepWordsText(summary, style: AppText.itemSub),
       // 누르는 칸(44) 안에서 버튼(30)은 가운데에 보인다.
       _Pill(
         '재주문',
@@ -76,9 +77,9 @@ class StoreTile extends StatelessWidget {
     gap: 28,
     onTap: onTap,
     children: [
-      Text(name, style: AppText.itemName),
+      KeepWordsText(name, style: AppText.itemName),
       const SizedBox(height: 5),
-      Text(menus, style: AppText.itemSub),
+      KeepWordsText(menus, style: AppText.itemSub),
       Wrap(
         spacing: 9,
         children: [
@@ -122,14 +123,14 @@ class SearchTile extends StatelessWidget {
           const SizedBox(height: 10),
           Column(
             children: [
-              Text.rich(
+              KeepWordsText.rich(
                 name,
                 style: AppText.itemName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 1),
-              Text(
+              KeepWordsText(
                 address,
                 textAlign: TextAlign.center,
                 style: AppText.itemSub,
@@ -169,9 +170,9 @@ class PriceTile extends StatelessWidget {
     gap: 28,
     onTap: onTap,
     children: [
-      Text(name, style: AppText.itemName),
+      KeepWordsText(name, style: AppText.itemName),
       const SizedBox(height: 1),
-      Text(description, style: AppText.itemSub),
+      KeepWordsText(description, style: AppText.itemSub),
       const SizedBox(height: 4),
       _Price(price, originalPrice, color: AppColors.ink, strike: AppColors.sub),
     ],
@@ -234,7 +235,7 @@ class OrderTile extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  KeepWordsText(
                     name,
                     style: AppText.itemName.copyWith(color: AppColors.dark),
                   ),
@@ -313,7 +314,7 @@ class OrderTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: Text(a, style: left)),
+            Expanded(child: KeepWordsText(a, style: left)),
             const SizedBox(width: 12),
             Text(b, style: right),
           ],
@@ -391,7 +392,11 @@ class _IconText extends StatelessWidget {
       AppIcon(icon, size: 15, color: AppColors.mark),
       const SizedBox(width: 4),
       Flexible(
-        child: Text(text, semanticsLabel: semantics, style: AppText.itemSub),
+        child: KeepWordsText(
+          text,
+          semanticsLabel: semantics,
+          style: AppText.itemSub,
+        ),
       ),
     ],
   );
@@ -472,7 +477,7 @@ class _Pill extends StatelessWidget {
             border: Border.all(color: border),
             borderRadius: BorderRadius.circular(radius),
           ),
-          child: Text(
+          child: KeepWordsText(
             text,
             style: AppText.itemSub.copyWith(color: color, fontWeight: weight),
           ),

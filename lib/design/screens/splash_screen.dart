@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../widgets/app_theme.dart';
+import '../../widgets/keep_words.dart';
 import '../../widgets/pickup_logo.dart';
 
 /// 스플래시 시안(Figma 3:120). 참고용이라 다음 화면으로 넘어가지 않는다.
@@ -24,7 +25,7 @@ class SplashScreen extends StatelessWidget {
               children: [
                 Center(child: PickupLogo()),
                 SizedBox(height: 8),
-                Text(
+                KeepWordsText(
                   '빠르고 편리한 픽업 주문',
                   textAlign: TextAlign.center,
                   style: TextStyle(

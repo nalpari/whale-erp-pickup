@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'keep_words.dart';
 import 'motion.dart';
 
 /// 나란한 탭(Figma 「Tab」). 보라색 바탕이 선택한 칸으로 미끄러진다.
@@ -69,7 +70,7 @@ class SegmentTab extends StatelessWidget {
                                 : FontWeight.w500,
                             color: i == index ? Colors.white : AppColors.hint,
                           ),
-                          child: Text(label),
+                          child: KeepWordsText(label),
                         ),
                       ),
                     ),

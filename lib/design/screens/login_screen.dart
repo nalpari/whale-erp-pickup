@@ -6,6 +6,7 @@ import '../../navigation/screens.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/input_box.dart';
+import '../../widgets/keep_words.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pickup_logo.dart';
 import '../../widgets/select_options.dart';
@@ -154,7 +155,7 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
       child: Center(
         widthFactor: 1,
         heightFactor: 1,
-        child: Text(
+        child: KeepWordsText(
           text,
           style: AppText.itemSub.copyWith(color: AppColors.ink),
         ),

@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 단어 단위 줄바꿈 글 위젯(`keep_words.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 레이어 팝업(`layer_popup.dart`, `appNav.popup`)과 결과 없음 안내(`empty_view.dart`)를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 아이디 · 비밀번호 찾기 참고용 화면을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원가입 완료 참고용 화면과 `WhiteCard` 의 여백 값을 Layout 에 반영했다.

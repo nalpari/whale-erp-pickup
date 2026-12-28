@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'buttons.dart';
+import 'keep_words.dart';
 
 /// 화면 가운데에 뜨는 흰 팝업(Figma 2109:4496). 모양만 있고, 어둠과 함께 띄울 때는 `appNav.popup` 을 쓴다.
 class LayerPopup extends StatelessWidget {
@@ -51,11 +52,11 @@ class LayerPopup extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(title, style: AppText.popupTitle),
+                      child: KeepWordsText(title, style: AppText.popupTitle),
                     ),
                     if (body case final body?) ...[
                       const SizedBox(height: 6),
-                      Text.rich(body, style: AppText.popupBody),
+                      KeepWordsText.rich(body, style: AppText.popupBody),
                     ],
                   ],
                 ),

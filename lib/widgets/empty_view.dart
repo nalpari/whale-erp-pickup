@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_icon.dart';
 import 'app_theme.dart';
+import 'keep_words.dart';
 
 /// 목록에 보일 것이 없을 때의 안내(Figma 2103:3990 의 네 가지).
 class EmptyView extends StatelessWidget {
@@ -39,10 +40,18 @@ class EmptyView extends StatelessWidget {
         child: AppIcon(icon, size: 66),
       ),
       const SizedBox(height: 14),
-      Text(title, textAlign: TextAlign.center, style: AppText.emptyTitle),
+      KeepWordsText(
+        title,
+        textAlign: TextAlign.center,
+        style: AppText.emptyTitle,
+      ),
       if (message case final message?) ...[
         const SizedBox(height: 5),
-        Text(message, textAlign: TextAlign.center, style: AppText.emptyBody),
+        KeepWordsText(
+          message,
+          textAlign: TextAlign.center,
+          style: AppText.emptyBody,
+        ),
       ],
       if (action case final action?) ...[const SizedBox(height: 24), action],
     ],

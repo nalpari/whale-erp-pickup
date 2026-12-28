@@ -5,6 +5,7 @@ import '../../navigation/app_nav.dart';
 import '../../navigation/screens.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
+import '../../widgets/keep_words.dart';
 import '../../widgets/pickup_logo.dart';
 import '../../widgets/top_nav.dart';
 import '../../widgets/white_card.dart';
@@ -46,7 +47,7 @@ class SignUpDoneSampleScreen extends StatelessWidget {
                 children: [
                   const Center(child: PickupLogo.dark()),
                   const SizedBox(height: 32),
-                  const Text(
+                  const KeepWordsText(
                     '회원가입이 완료되었습니다.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -103,7 +104,7 @@ class SignUpDoneSampleScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 24),
-            Expanded(child: Text(value, style: AppText.item)),
+            Expanded(child: KeepWordsText(value, style: AppText.item)),
           ],
         ),
       );
