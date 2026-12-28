@@ -17,6 +17,22 @@ abstract final class AppColors {
   /// 스플래시 바탕.
   static const navy = Color(0xFF384254);
 
+  /// 기본 컴포넌트 시안의 색. 시안과 채널마다 1 안에서 같은 색은 위의 값을 쓴다
+  /// (시안 #4C4DDC → primary, #182237 → ink, #DBE1EB → soft).
+  static const sub = Color(0xFF526077);
+  static const hint = Color(0xFF69758A);
+  static const dark = Color(0xFF1A1A1A);
+  static const readonly = Color(0xFFF8F9FC);
+  static const segment = Color(0xFFEDF0F6);
+  static const stepLine = Color(0xFFEEEEEE);
+  static const stepOff = Color(0xFFCCCCCC);
+  static const eye = Color(0xFFAEB3BC);
+  static const mark = Color(0xFFC7CAD3);
+  static const strike = Color(0xFF777777);
+  static const footer = Color(0xFF6F6F6F);
+  static const footerStrong = Color(0xFF333333);
+  static const footerLine = Color(0xFFCDCDCD);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 }
@@ -31,6 +47,34 @@ abstract final class AppSpace {
 abstract final class AppText {
   /// 버튼의 textStyle 처럼 테마 글자를 이어받지 않고 통째로 바꾸는 곳에는 직접 넣는다.
   static const family = 'Pretendard';
+
+  /// 기본 컴포넌트 시안의 글자(줄 높이 1.5, 자간 -2.5%). 줄 안에서 글자가 위아래 가운데에 온다.
+  /// 글자색 전환(AnimatedDefaultTextStyle)은 테마 글꼴을 물려받지 않아 글꼴을 함께 정한다.
+  static const itemName = TextStyle(
+    fontFamily: family,
+    fontSize: 15,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.375,
+    fontWeight: FontWeight.w600,
+    color: AppColors.ink,
+  );
+  static const item = TextStyle(
+    fontFamily: family,
+    fontSize: 15,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.375,
+    color: AppColors.ink,
+  );
+  static const itemSub = TextStyle(
+    fontFamily: family,
+    fontSize: 14,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.35,
+    color: AppColors.sub,
+  );
 
   static const title = TextStyle(
     fontSize: 19,

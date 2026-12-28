@@ -63,6 +63,9 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/icons/
+    # 디자인 가이드에서만 쓰는 사진. lib/design 과 함께 삭제한다.
+    - assets/design/
     # 글꼴 라이선스는 글꼴과 함께 배포해야 한다.
     - assets/fonts/Pretendard-LICENSE.txt
 

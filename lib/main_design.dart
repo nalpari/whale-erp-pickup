@@ -3,6 +3,7 @@
 //   flutter run -t lib/main_design.dart
 import 'package:flutter/material.dart';
 
+import 'design/screens/components.dart';
 import 'design/screens/splash_screen.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
@@ -12,6 +13,7 @@ import 'widgets/app_theme.dart';
 /// 화면을 추가하면 여기에 한 줄을 넣는다.
 const _designs = <(String, Widget)>[
   ('스플래시', BackScope(screen: AppScreen.search, child: SplashScreen())),
+  ('컴포넌트', ComponentsPage()),
 ];
 
 void main() {

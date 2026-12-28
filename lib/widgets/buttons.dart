@@ -1,18 +1,60 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'motion.dart';
+
+/// 기본 컴포넌트 시안의 버튼 모양(Figma 「Btn」).
+enum ButtonLook {
+  dark(AppColors.ink, Colors.white),
+  active(AppColors.primary, Colors.white),
+  gray(AppColors.soft, AppColors.ink),
+  line(Colors.white, AppColors.ink, border: AppColors.soft),
+
+  /// 시안의 8r · 8r_Line — 모서리 8, 글자 14.
+  darkSmall(AppColors.ink, Colors.white, small: true),
+  lineSmall(
+    Colors.white,
+    AppColors.ink,
+    border: AppColors.soft,
+    small: true,
+    weight: FontWeight.w400,
+  );
+
+  const ButtonLook(
+    this.back,
+    this.fore, {
+    this.border,
+    this.small = false,
+    this.weight = FontWeight.w600,
+  });
+
+  final Color back;
+  final Color fore;
+  final Color? border;
+  final bool small;
+  final FontWeight weight;
+}
 
 /// 높이 52 의 넓은 버튼. [onTap] 이 없으면 꺼진 모양이다.
 class AppButton extends StatelessWidget {
   const AppButton(this.text, {super.key, this.onTap, this.icon})
     : _back = AppColors.primary,
       _fore = Colors.white,
-      _border = null;
+      _border = null,
+      _look = null;
 
   const AppButton.outline(this.text, {super.key, this.onTap, this.icon})
     : _back = Colors.white,
       _fore = AppColors.ink,
-      _border = AppColors.fieldLine;
+      _border = AppColors.fieldLine,
+      _look = null;
+
+  /// 시안 모양. 누르는 동안 살짝 작아진다.
+  AppButton.look(this.text, ButtonLook look, {super.key, this.onTap, this.icon})
+    : _back = look.back,
+      _fore = look.fore,
+      _border = look.border,
+      _look = look;
 
   final String text;
   final VoidCallback? onTap;
@@ -22,10 +64,14 @@ class AppButton extends StatelessWidget {
   final Color _back;
   final Color _fore;
   final Color? _border;
+  final ButtonLook? _look;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final look = _look;
+    final small = look?.small ?? false;
+    final fontSize = small ? 14.0 : 15.0;
+    final button = SizedBox(
       width: double.infinity,
       child: TextButton(
         onPressed: onTap,
@@ -37,12 +83,14 @@ class AppButton extends StatelessWidget {
           disabledForegroundColor: AppColors.muted,
           side: _border == null ? null : BorderSide(color: _border),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(small ? 8 : 12),
           ),
-          textStyle: const TextStyle(
+          splashFactory: look == null ? null : NoSplash.splashFactory,
+          textStyle: TextStyle(
             fontFamily: AppText.family,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontSize: fontSize,
+            fontWeight: look?.weight ?? FontWeight.w600,
+            letterSpacing: look == null ? null : fontSize * -0.025,
           ),
         ),
         child: icon == null
@@ -57,5 +105,8 @@ class AppButton extends StatelessWidget {
               ),
       ),
     );
+    return look == null
+        ? button
+        : PressScale(enabled: onTap != null, child: button);
   }
 }

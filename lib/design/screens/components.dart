@@ -1,0 +1,339 @@
+import 'package:flutter/material.dart';
+
+import '../../home/list_parts.dart' show highlight;
+import '../../navigation/app_nav.dart';
+import '../../navigation/screen_frame.dart';
+import '../../navigation/screens.dart';
+import '../../widgets/app_footer.dart';
+import '../../widgets/app_theme.dart';
+import '../../widgets/bottom_nav.dart';
+import '../../widgets/buttons.dart';
+import '../../widgets/count_stepper.dart';
+import '../../widgets/input_box.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/product_tiles.dart';
+import '../../widgets/segment_tab.dart';
+import '../../widgets/select_options.dart';
+import '../../widgets/top_nav.dart';
+
+void _none() {}
+
+typedef _Part = (String, Widget);
+
+/// 기본 컴포넌트를 한 화면에 모아 본다. 위의 묶음 이름을 누르면 그 위치로 스크롤한다.
+class ComponentsPage extends StatefulWidget {
+  const ComponentsPage({super.key});
+
+  @override
+  State<ComponentsPage> createState() => _ComponentsPageState();
+}
+
+class _ComponentsPageState extends State<ComponentsPage> {
+  static const _looks = {
+    ButtonLook.dark: 'Default',
+    ButtonLook.active: 'Active',
+    ButtonLook.gray: 'Gray',
+    ButtonLook.line: 'Line',
+    ButtonLook.darkSmall: '8r',
+    ButtonLook.lineSmall: '8r_Line',
+  };
+  static const _latte = _Drink('coffee_latte');
+  static const _iced = _Drink('coffee_iced');
+
+  final _keys = {
+    for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드']) name: GlobalKey(),
+  };
+  final _fixed = TextEditingController(text: 'whale@example.com');
+  final _checks = [false, true];
+  final _toggles = [false, true];
+  int _radio = 1;
+  int _tab = 0;
+  int _menu = 1;
+  int _cart = 4;
+  int _count = 1;
+  int _orderCount = 1;
+
+  @override
+  void dispose() {
+    _fixed.dispose();
+    super.dispose();
+  }
+
+  void _jump(GlobalKey key) => Scrollable.ensureVisible(
+    key.currentContext!,
+    duration: AppMotion.move(context, AppMotion.tab),
+    curve: AppMotion.curve,
+  );
+
+  @override
+  Widget build(BuildContext context) => ScreenFrame(
+    screen: AppScreen.search,
+    title: '컴포넌트',
+    background: Colors.white,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.tabLine)),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                for (final MapEntry(key: name, value: key) in _keys.entries)
+                  Tappable(
+                    onTap: () => _jump(key),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      child: Text(name, style: AppText.itemName),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          // 묶음 위치로 바로 옮길 수 있게 모두 미리 그린다(ListView 는 보이는 것만 그린다).
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.only(bottom: 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _section('입력', _inputs()),
+                _section('버튼', _buttons()),
+                _section('선택', _selects()),
+                _section('탭과 이동', _navs()),
+                _section('카드', _cards()),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _section(String title, List<_Part> parts) => Column(
+    key: _keys[title],
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+        child: Semantics(
+          header: true,
+          child: Text(title, style: AppText.title),
+        ),
+      ),
+      for (final (name, part) in parts) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+          child: Text(name, style: AppText.small),
+        ),
+        // 머리줄과 하단 메뉴는 폰 너비를 다 쓴다.
+        part is TopNav || part is BottomNav
+            ? part
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: part,
+              ),
+      ],
+    ],
+  );
+
+  List<_Part> _inputs() => [
+    ('기본', const InputBox(label: '이름', hint: '이름을 입력해 주세요')),
+    (
+      '비밀번호 — 눈 아이콘으로 보기 · 숨기기',
+      const InputBox(label: '비밀번호', hint: '비밀번호를 입력해 주세요', password: true),
+    ),
+    ('읽기 전용', InputBox(label: '이메일', controller: _fixed, readOnly: true)),
+    (
+      '읽기 전용 비밀번호(시안 모양)',
+      const InputBox(
+        label: '비밀번호',
+        hint: '비밀번호를 입력해 주세요',
+        password: true,
+        readOnly: true,
+      ),
+    ),
+  ];
+
+  List<_Part> _buttons() => [
+    for (final look in ButtonLook.values)
+      (_looks[look]!, AppButton.look('LOGIN', look, onTap: _none)),
+  ];
+
+  List<_Part> _selects() => [
+    (
+      '체크박스',
+      _column([
+        for (final i in [0, 1])
+          CheckOption(
+            '프랜차이즈',
+            value: _checks[i],
+            onChanged: (v) => setState(() => _checks[i] = v),
+          ),
+      ]),
+    ),
+    (
+      '토글',
+      _column([
+        for (final i in [0, 1])
+          ToggleOption(
+            '프랜차이즈',
+            value: _toggles[i],
+            onChanged: (v) => setState(() => _toggles[i] = v),
+          ),
+      ]),
+    ),
+    (
+      '라디오',
+      _column([
+        for (final i in [0, 1])
+          RadioOption(
+            '프랜차이즈',
+            value: i,
+            groupValue: _radio,
+            onChanged: (v) => setState(() => _radio = v),
+          ),
+      ]),
+    ),
+  ];
+
+  List<_Part> _navs() => [
+    (
+      '탭',
+      SegmentTab(
+        labels: const ['아이디 찿기', '비밀번호 찿기'],
+        index: _tab,
+        onChanged: (i) => setState(() => _tab = i),
+      ),
+    ),
+    (
+      '머리줄 — 장바구니를 누르면 숫자가 늘어난다',
+      TopNav(
+        title: '회원가입',
+        onBack: appNav.back,
+        cartCount: _cart,
+        onCart: () => setState(() => _cart++),
+      ),
+    ),
+    (
+      '하단 메뉴',
+      BottomNav(
+        items: const [
+          (icon: 'nav_home', label: '홈'),
+          (icon: 'nav_favorite', label: '찜'),
+          (icon: 'nav_orders', label: '주문내역'),
+          (icon: 'nav_my', label: '마이페이지'),
+        ],
+        index: _menu,
+        onChanged: (i) => setState(() => _menu = i),
+      ),
+    ),
+    (
+      '수량',
+      CountStepper.filled(
+        count: _count,
+        onMinus: _count > 1 ? () => setState(() => _count--) : null,
+        onPlus: () => setState(() => _count++),
+      ),
+    ),
+    (
+      'Footer',
+      const AppFooter(
+        links: [
+          ('회사정보', _none),
+          ('이용약관', _none),
+          ('이용안내', _none),
+          ('개인정보처리방침', _none),
+        ],
+      ),
+    ),
+  ];
+
+  List<_Part> _cards() => [
+    (
+      'Product_reorder',
+      const ReorderTile(
+        photo: _latte,
+        name: '힘이나는커피생활 무교점',
+        summary: '아메리카노 외 2건, 9,300원',
+        onReorder: _none,
+        onTap: _none,
+      ),
+    ),
+    (
+      'Store',
+      const StoreTile(
+        photo: _iced,
+        name: '힘이나는커피생활 무교점',
+        menus: '아메리카노, 요거트, 쿠키',
+        favorites: 28,
+        orders: 34,
+        distance: '58m 도보 1분',
+        onTap: _none,
+      ),
+    ),
+    (
+      'Store_search',
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SearchTile(
+          photo: _latte,
+          name: highlight('아메리카노 신촌점', '아메리카노', AppText.itemName),
+          address: '서대문구 신촌동',
+          onTap: _none,
+        ),
+      ),
+    ),
+    (
+      'Store_price',
+      const PriceTile(
+        photo: _iced,
+        name: '말차코튼샷라떼',
+        description: '상큼한 복숭아의 달콤함과 부드러운 복숭아요거트',
+        price: 6000,
+        originalPrice: 8600,
+        onTap: _none,
+      ),
+    ),
+    (
+      'Order Product — 금액은 시안 값 그대로다',
+      OrderTile(
+        name: '복숭아 아이스티',
+        price: 6000,
+        originalPrice: 8600,
+        options: const [('아이스', '0원'), ('특대', '+300원'), ('샷 추가 1', '+8000원')],
+        total: 8400,
+        count: _orderCount,
+        onMinus: _orderCount > 1 ? () => setState(() => _orderCount--) : null,
+        onPlus: () => setState(() => _orderCount++),
+        onChangeOption: _none,
+        onDelete: _none,
+        onAddMenu: _none,
+      ),
+    ),
+  ];
+
+  static Widget _column(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 4,
+    children: children,
+  );
+}
+
+/// 시안의 음료 사진. 가이드에서만 쓴다.
+class _Drink extends StatelessWidget {
+  const _Drink(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) =>
+      Center(child: Image.asset('assets/design/$name.png', height: 74));
+}

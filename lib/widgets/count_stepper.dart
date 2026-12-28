@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'app_icon.dart';
 import 'app_theme.dart';
+import 'motion.dart';
 
 /// 「− 수량 +」(MNU-07). 누를 수 없는 쪽은 null 을 넘긴다.
 class CountStepper extends StatelessWidget {
@@ -11,7 +13,17 @@ class CountStepper extends StatelessWidget {
     required this.onPlus,
     this.compact = false,
     this.label = '수량',
-  });
+  }) : filled = false;
+
+  /// 기본 컴포넌트 시안의 모양(Figma 「Num Add」). 숫자가 위아래로 짧게 바뀐다.
+  const CountStepper.filled({
+    super.key,
+    required this.count,
+    required this.onMinus,
+    required this.onPlus,
+    this.label = '수량',
+  }) : compact = false,
+       filled = true;
 
   final int count;
   final VoidCallback? onMinus;
@@ -19,10 +31,12 @@ class CountStepper extends StatelessWidget {
 
   /// 옵션 줄 안의 작은 모양.
   final bool compact;
+  final bool filled;
   final String label;
 
   @override
   Widget build(BuildContext context) {
+    if (filled) return _buildFilled();
     final size = compact ? 32.0 : 44.0;
     Widget button(IconData icon, VoidCallback? onTap, String tip) => SizedBox(
       width: size,
@@ -59,6 +73,114 @@ class CountStepper extends StatelessWidget {
           button(Icons.add, onPlus, '더하기'),
         ],
       ),
+    );
+  }
+
+  Widget _buildFilled() {
+    Widget button(String icon, VoidCallback? onTap, String tip, bool left) {
+      const line = BorderSide(color: AppColors.stepLine);
+      const round = Radius.circular(7);
+      return Tappable(
+        onTap: onTap,
+        label: '$label $tip',
+        scale: 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.page,
+            borderRadius: BorderRadius.horizontal(
+              left: left ? round : Radius.zero,
+              right: left ? Radius.zero : round,
+            ),
+          ),
+          child: Container(
+            width: 48,
+            decoration: BoxDecoration(
+              border: left
+                  ? const Border(right: line)
+                  : const Border(left: line),
+            ),
+            alignment: Alignment.center,
+            child: PressScale(
+              enabled: onTap != null,
+              scale: 0.9,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(
+                  child: AppIcon(
+                    icon,
+                    size: left ? 24 : 14,
+                    color: onTap == null ? AppColors.stepOff : AppColors.dark,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.soft),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            button('minus', onMinus, '빼기', true),
+            Expanded(
+              child: Semantics(
+                container: true,
+                label: '$label $count',
+                excludeSemantics: true,
+                child: Center(child: _SlidingCount(count)),
+              ),
+            ),
+            button('plus', onPlus, '더하기', false),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 늘면 위로, 줄면 아래로 짧게 바뀌는 숫자. 보이는 값을 이어서 움직여 연달아 눌러도 끊기지 않는다.
+class _SlidingCount extends StatelessWidget {
+  const _SlidingCount(this.count);
+
+  static const _slide = 10.0;
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.item.copyWith(color: AppColors.sub);
+    if (AppMotion.still(context)) return Text('$count', style: style);
+    Widget number(int n, double shift) => Opacity(
+      opacity: 1 - shift.abs(),
+      child: Transform.translate(
+        offset: Offset(0, shift * _slide),
+        child: Text('$n', style: style),
+      ),
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: count.toDouble()),
+      duration: AppMotion.number,
+      curve: AppMotion.curve,
+      builder: (_, value, _) {
+        final low = value.floor();
+        final part = value - low;
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            number(low, -part),
+            if (part > 0) number(low + 1, 1 - part),
+          ],
+        );
+      },
     );
   }
 }

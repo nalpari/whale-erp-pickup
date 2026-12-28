@@ -1,0 +1,483 @@
+import 'package:flutter/material.dart';
+
+import 'app_icon.dart';
+import 'app_theme.dart';
+import 'count_stepper.dart';
+import 'format.dart';
+import 'motion.dart';
+
+/// 다시 주문할 점포 카드(Figma 「Product_reorder」).
+class ReorderTile extends StatelessWidget {
+  const ReorderTile({
+    super.key,
+    required this.photo,
+    required this.name,
+    required this.summary,
+    required this.onReorder,
+    this.onTap,
+  });
+
+  final Widget photo;
+  final String name;
+
+  /// 예: 「아메리카노 외 2건, 9,300원」
+  final String summary;
+  final VoidCallback onReorder;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _PhotoRow(
+    photo: photo,
+    gap: 18,
+    onTap: onTap,
+    children: [
+      Text(name, style: AppText.itemName),
+      const SizedBox(height: 1),
+      Text(summary, style: AppText.itemSub),
+      // 누르는 칸(44) 안에서 버튼(30)은 가운데에 보인다.
+      _Pill(
+        '재주문',
+        onTap: onReorder,
+        radius: 8,
+        weight: FontWeight.w600,
+        color: AppColors.primary,
+        border: AppColors.primary,
+      ),
+    ],
+  );
+}
+
+/// 점포 카드(Figma 「Store」).
+class StoreTile extends StatelessWidget {
+  const StoreTile({
+    super.key,
+    required this.photo,
+    required this.name,
+    required this.menus,
+    required this.favorites,
+    required this.orders,
+    required this.distance,
+    this.onTap,
+  });
+
+  final Widget photo;
+  final String name;
+  final String menus;
+  final int favorites;
+  final int orders;
+
+  /// 예: 「58m 도보 1분」
+  final String distance;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _PhotoRow(
+    photo: photo,
+    gap: 28,
+    onTap: onTap,
+    children: [
+      Text(name, style: AppText.itemName),
+      const SizedBox(height: 5),
+      Text(menus, style: AppText.itemSub),
+      Wrap(
+        spacing: 9,
+        children: [
+          _IconText('fav', '$favorites', semantics: '찜 $favorites'),
+          Text('주문수 : $orders', style: AppText.itemSub),
+        ],
+      ),
+      const SizedBox(height: 1),
+      _IconText('map', distance),
+    ],
+  );
+}
+
+/// 검색 결과 점포 카드(Figma 「Store_search」). 옆으로 나란히 놓는다.
+class SearchTile extends StatelessWidget {
+  const SearchTile({
+    super.key,
+    required this.photo,
+    required this.name,
+    required this.address,
+    this.onTap,
+  });
+
+  final Widget photo;
+
+  /// 검색어만 색을 바꾼 이름.
+  final InlineSpan name;
+  final String address;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _tappable(
+    onTap,
+    SizedBox(
+      width: 110,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Photo(photo),
+          const SizedBox(height: 10),
+          Column(
+            children: [
+              Text.rich(
+                name,
+                style: AppText.itemName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                address,
+                textAlign: TextAlign.center,
+                style: AppText.itemSub,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 메뉴와 금액 카드(Figma 「Store_price」).
+class PriceTile extends StatelessWidget {
+  const PriceTile({
+    super.key,
+    required this.photo,
+    required this.name,
+    required this.description,
+    required this.price,
+    this.originalPrice,
+    this.onTap,
+  });
+
+  final Widget photo;
+  final String name;
+  final String description;
+  final int price;
+
+  /// 할인 전 금액. 있으면 취소선으로 보인다.
+  final int? originalPrice;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _PhotoRow(
+    photo: photo,
+    gap: 28,
+    onTap: onTap,
+    children: [
+      Text(name, style: AppText.itemName),
+      const SizedBox(height: 1),
+      Text(description, style: AppText.itemSub),
+      const SizedBox(height: 4),
+      _Price(price, originalPrice, color: AppColors.ink, strike: AppColors.sub),
+    ],
+  );
+}
+
+/// 장바구니에 넣은 메뉴 한 건(Figma 「Order Product」).
+/// 금액은 계산하지 않고 받은 값을 그대로 보인다.
+class OrderTile extends StatelessWidget {
+  const OrderTile({
+    super.key,
+    required this.name,
+    required this.price,
+    this.originalPrice,
+    required this.options,
+    required this.total,
+    required this.count,
+    required this.onMinus,
+    required this.onPlus,
+    required this.onChangeOption,
+    required this.onDelete,
+    required this.onAddMenu,
+  });
+
+  final String name;
+  final int price;
+  final int? originalPrice;
+
+  /// 옵션 이름과 화면에 보일 금액 글자.
+  final List<(String, String)> options;
+  final int total;
+  final int count;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+  final VoidCallback onChangeOption;
+  final VoidCallback onDelete;
+  final VoidCallback onAddMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final option = AppText.itemSub.copyWith(color: AppColors.ink);
+    final totalStyle = AppText.itemName.copyWith(
+      fontSize: 18,
+      letterSpacing: -0.45,
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      padding: const EdgeInsets.only(top: 18, bottom: 31),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.soft)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 이름이 길거나 글자가 크면 버튼은 다음 줄로 내려간다.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: AppText.itemName.copyWith(color: AppColors.dark),
+                  ),
+                  _Price(
+                    price,
+                    originalPrice,
+                    color: AppColors.dark,
+                    strike: AppColors.strike,
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 4,
+                children: [
+                  _Pill(
+                    '옵션변경',
+                    onTap: onChangeOption,
+                    color: Colors.white,
+                    back: AppColors.ink,
+                    border: AppColors.ink,
+                  ),
+                  _Pill(
+                    '삭제',
+                    onTap: onDelete,
+                    color: AppColors.hint,
+                    border: AppColors.soft,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const ColoredBox(color: AppColors.soft, child: SizedBox(height: 1)),
+          const SizedBox(height: 17),
+          for (final (i, (label, price)) in options.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _pair(
+              label,
+              price,
+              option,
+              option.copyWith(fontWeight: FontWeight.w500),
+            ),
+          ],
+          const SizedBox(height: 16),
+          _pair('총가격', won(total), totalStyle, totalStyle),
+          const SizedBox(height: 18),
+          CountStepper.filled(count: count, onMinus: onMinus, onPlus: onPlus),
+          const SizedBox(height: 17),
+          Tappable(
+            onTap: onAddMenu,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: AppColors.soft),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const AppIcon('plus', size: 14, color: AppColors.ink),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text('메뉴추가', style: AppText.itemName)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _pair(String a, String b, TextStyle left, TextStyle right) =>
+      MergeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Text(a, style: left)),
+            const SizedBox(width: 12),
+            Text(b, style: right),
+          ],
+        ),
+      );
+}
+
+Widget _tappable(VoidCallback? onTap, Widget child) =>
+    onTap == null ? child : Tappable(onTap: onTap, child: child);
+
+/// 왼쪽 사진, 오른쪽 글자.
+class _PhotoRow extends StatelessWidget {
+  const _PhotoRow({
+    required this.photo,
+    required this.gap,
+    required this.onTap,
+    required this.children,
+  });
+
+  final Widget photo;
+  final double gap;
+  final VoidCallback? onTap;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => _tappable(
+    onTap,
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Photo(photo),
+        SizedBox(width: gap),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Photo extends StatelessWidget {
+  const _Photo(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: ColoredBox(
+        color: AppColors.page,
+        child: SizedBox.square(dimension: 84, child: child),
+      ),
+    ),
+  );
+}
+
+class _IconText extends StatelessWidget {
+  const _IconText(this.icon, this.text, {this.semantics});
+
+  final String icon;
+  final String text;
+  final String? semantics;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      AppIcon(icon, size: 15, color: AppColors.mark),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(text, semanticsLabel: semantics, style: AppText.itemSub),
+      ),
+    ],
+  );
+}
+
+class _Price extends StatelessWidget {
+  const _Price(
+    this.price,
+    this.original, {
+    required this.color,
+    required this.strike,
+  });
+
+  final int price;
+  final int? original;
+  final Color color;
+  final Color strike;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(
+        won(price),
+        style: AppText.itemName.copyWith(
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+      if (original != null)
+        Text(
+          won(original!),
+          semanticsLabel: '할인 전 ${won(original!)}',
+          style: AppText.itemSub.copyWith(
+            color: strike,
+            decoration: TextDecoration.lineThrough,
+            decorationColor: strike,
+          ),
+        ),
+    ],
+  );
+}
+
+/// 높이 30 의 작은 버튼. 누르는 칸은 44 다.
+class _Pill extends StatelessWidget {
+  const _Pill(
+    this.text, {
+    required this.onTap,
+    required this.color,
+    required this.border,
+    this.back = Colors.white,
+    this.radius = 80,
+    this.weight = FontWeight.w500,
+  });
+
+  final String text;
+  final VoidCallback onTap;
+  final Color color;
+  final Color border;
+  final Color back;
+  final double radius;
+  final FontWeight weight;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 30),
+          padding: const EdgeInsets.fromLTRB(11, 4, 11, 3),
+          decoration: BoxDecoration(
+            color: back,
+            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: Text(
+            text,
+            style: AppText.itemSub.copyWith(color: color, fontWeight: weight),
+          ),
+        ),
+      ),
+    ),
+  );
+}
