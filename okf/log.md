@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 결제 실패 · 주문 완료 참고용 화면과 진행 단계 위젯(`order_steps.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니의 지도 · 옵션변경 · 요청사항 바텀시트와 금액 버튼을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 떠 있다가 제자리에서 멈추는 버튼(`dock_scroll.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니 참고용 화면과 선택 칸 · 결제수단 위젯을 Layout 에 반영했다.
