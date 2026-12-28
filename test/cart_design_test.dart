@@ -449,14 +449,11 @@ void main() {
     expect(_top(tester, '결제 수단'), closeTo(below + 26, 2));
 
     await _tap(tester, _text('카카오페이'));
-    for (final button in ['취소', '동의하고 결제']) {
-      await pay();
-      expect(_text(_agree), findsOneWidget);
-      await _tap(tester, _text(button));
-      expect(find.byType(LayerPopup), findsNothing);
-      expect(find.byType(CartSampleScreen), findsOneWidget);
-      expect(_selected(tester), ['10분', '카카오페이']);
-    }
+    await pay();
+    expect(_text(_agree), findsOneWidget);
+    await _tap(tester, _text('취소'));
+    expect(find.byType(LayerPopup), findsNothing);
+    expect(_selected(tester), ['10분', '카카오페이']);
   });
 
   testWidgets('점포명은 매장정보, [메뉴추가]는 매장을 연다', (tester) async {

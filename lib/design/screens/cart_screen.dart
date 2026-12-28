@@ -23,9 +23,10 @@ import '../option_sheet.dart';
 import '../sample_cart.dart';
 import '../sample_info.dart';
 import '../sample_menu.dart';
-import '../sample_stores.dart';
+import '../sample_order.dart';
 import '../store_parts.dart';
 import 'home_tabs.dart';
+import 'order_done_screen.dart';
 import 'store_info_screen.dart';
 import 'store_screen.dart';
 
@@ -41,10 +42,22 @@ enum CartSheet { map, option, note, write }
 /// 장바구니(Figma 19:3612). 모양은 시안, 동작과 문구는 명세(F-CRTEDT · F-PCKREQ · F-PAYMNT)를 따른다.
 /// 명세 1차 범위에 없는 영역은 `cart_extras.dart` 에 있다.
 class CartSampleScreen extends StatefulWidget {
-  const CartSampleScreen({super.key, this.lines = sampleCartLines, this.sheet});
+  const CartSampleScreen({
+    super.key,
+    this.lines = sampleCartLines,
+    this.sheet,
+    this.minutes,
+    this.toPay = false,
+  });
 
   final List<SampleCartLine> lines;
   final CartSheet? sheet;
+
+  /// 이미 선택한 예상 픽업시간. 결제 실패에서 돌아오면 유지된다(S-PRTIME).
+  final int? minutes;
+
+  /// 열리면 결제 수단으로 옮긴다. 결제 실패의 [다른 수단으로 결제]가 쓴다.
+  final bool toPay;
 
   @override
   State<CartSampleScreen> createState() => _CartSampleScreenState();
@@ -67,7 +80,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
   final _payKey = GlobalKey();
   final _buttonKey = GlobalKey();
 
-  int? _minutes;
+  late int? _minutes = widget.minutes;
   PayMethod? _method;
 
   /// 요청사항. 화면이 있는 동안만 가지고 있고 최근 목록에는 결제가 승인되면 넣는다(S-PRNOTE).
@@ -80,7 +93,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
     CartSheet.option => () => _changeOption(_rows.first),
     CartSheet.note => _chooseNote,
     CartSheet.write => () => _chooseNote(write: true),
-    null => null,
+    null => widget.toPay ? () => _moveTo(_payKey) : null,
   };
 
   /// 결제 금액. 할인이 없어 줄 금액의 합이다(ORD-20).
@@ -138,18 +151,13 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
     if (note != null && mounted) setState(() => _note = note);
   }
 
-  /// 이동 기록을 비우고 홈을 연다(NAV-09).
-  void _goHome() => appNav.reset(
-    AppScreen.search,
-    args: BackScope(
-      screen: AppScreen.search,
-      child: HomeSampleTabs(place: samplePlaces.first, places: samplePlaces),
-    ),
-  );
-
   /// 빠진 것을 알리고 그 영역으로 옮긴다(S-PRTIME · S-PYAPPR).
   Future<void> _ask(String message, GlobalKey section) async {
     await appNav.popup(title: message, cancel: null);
+    await _moveTo(section);
+  }
+
+  Future<void> _moveTo(GlobalKey section) async {
     final at = section.currentContext;
     if (at == null || !at.mounted) return;
     await Scrollable.ensureVisible(
@@ -162,8 +170,27 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
   Future<void> _pay() async {
     if (_minutes == null) return _ask('예상 픽업시간이 선택되지 않았습니다.', _timeKey);
     if (_method == null) return _ask('결제수단이 선택되지 않았습니다.', _payKey);
-    // 동의한 뒤의 결제창은 가이드에 없다.
-    await appNav.popup(title: '점포가 접수하면 앱에서 취소할 수 없습니다', ok: '동의하고 결제');
+    final agreed = await appNav.popup(
+      title: '점포가 접수하면 앱에서 취소할 수 없습니다',
+      ok: '동의하고 결제',
+    );
+    if (!agreed || !mounted) return;
+    // 결제창과 결제 확인 중 화면은 가이드에 없다. 이동 기록을 비워 돌아오지 않게 한다(NAV-08).
+    final rows = _rows.where((r) => !r.gone);
+    appNav.reset(
+      AppScreen.search,
+      args: OrderDoneSampleScreen(
+        order: (
+          number: sampleOrderNumber,
+          store: sampleCartStore.name,
+          menu: rows.first.line.name,
+          count: rows.fold(0, (sum, r) => sum + r.count),
+          amount: _total,
+          minutes: _minutes!,
+          photo: 'fruit_tea',
+        ),
+      ),
+    );
   }
 
   @override
@@ -219,7 +246,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
                   child: AppButton.look(
                     '점포 둘러보기',
                     ButtonLook.active,
-                    onTap: _goHome,
+                    onTap: openHome,
                   ),
                 ),
               ),

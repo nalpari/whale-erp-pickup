@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../../navigation/app_nav.dart';
+import '../../navigation/screens.dart';
 import '../../widgets/motion.dart';
 import '../place_sheet.dart';
 import '../sample_stores.dart';
 import '../store_parts.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
+
+/// 이동 기록을 비우고 홈을 연다(NAV-08 · NAV-09).
+void openHome() => appNav.reset(
+  AppScreen.search,
+  args: BackScope(
+    screen: AppScreen.search,
+    child: HomeSampleTabs(place: samplePlaces.first, places: samplePlaces),
+  ),
+);
 
 /// 홈과 즐겨찾기를 하단 메뉴로 오간다. 다녀와도 검색어 · 정렬 · 스크롤 위치가 유지된다.
 /// 가이드라서 뒤로가기는 어느 탭에서든 목록으로 간다. 실제 앱에서는 찜에서 홈으로 간다(NAV-14).

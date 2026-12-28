@@ -12,6 +12,8 @@ import 'design/screens/home_screen.dart' show HomeSheet;
 import 'design/screens/home_tabs.dart';
 import 'design/screens/login_screen.dart';
 import 'design/screens/menu_detail_screen.dart';
+import 'design/screens/order_done_screen.dart';
+import 'design/screens/pay_failed_screen.dart';
 import 'design/screens/search_screen.dart';
 import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
@@ -200,6 +202,15 @@ const _designs = <(String?, List<(String, Widget)>)>[
           child: CartSampleScreen(lines: []),
         ),
       ),
+    ],
+  ),
+  (
+    '결제',
+    [
+      // 뒤로가기가 갈 곳을 화면이 직접 정한다(NAV-08).
+      ('결제 실패', PayFailedSampleScreen()),
+      ('결제 실패(주문 취소만)', PayFailedSampleScreen(blocked: true)),
+      ('주문 완료', OrderDoneSampleScreen()),
     ],
   ),
 ];
