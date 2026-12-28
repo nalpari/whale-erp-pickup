@@ -28,6 +28,7 @@ class InputBox extends StatefulWidget {
     this.onChanged,
     this.focusNode,
     this.nextFocus,
+    this.lines = 1,
   });
 
   /// 화면 낭독기가 읽는 이름. [showLabel] 이 아니면 화면에는 보이지 않는다.
@@ -63,6 +64,9 @@ class InputBox extends StatefulWidget {
 
   /// 「다음」을 누르면 갈 칸. 바로 아래에 버튼이 있으면 버튼으로 가지 않게 넣는다.
   final FocusNode? nextFocus;
+
+  /// 보이는 줄 수. 넘으면 칸 안에서 스크롤한다.
+  final int lines;
 
   @override
   State<InputBox> createState() => _InputBoxState();
@@ -137,6 +141,8 @@ class _InputBoxState extends State<InputBox> {
               // 비밀번호는 자판이 기억하지 않게 한다.
               autocorrect: !widget.password,
               enableSuggestions: !widget.password,
+              maxLines: widget.lines,
+              minLines: widget.lines,
               keyboardType: widget.keyboardType,
               inputFormatters: widget.inputFormatters,
               textInputAction: widget.inputAction,

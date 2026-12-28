@@ -28,57 +28,86 @@ class LayerSheet extends StatelessWidget {
   final Widget? bottom;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-    clipBehavior: Clip.antiAlias,
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        5,
-        24,
-        // 시안의 아래 여백 34 에 홈 표시줄 자리가 들어 있다.
-        math.max(34, MediaQuery.paddingOf(context).bottom),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 50,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.handle,
-                borderRadius: BorderRadius.circular(100),
+  Widget build(BuildContext context) => SheetBase(
+    children: [
+      // 시안은 글자의 위아래 여백을 뺀 간격이다. 줄 높이와 버튼 칸(44)의 여백,
+      // 여백 안에 그려진 구분선(1)만큼 줄인다.
+      Container(
+        margin: EdgeInsets.only(top: action == null ? 26 : 27),
+        padding: EdgeInsets.only(bottom: action == null ? 7 : 4),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.sheetLine)),
+        ),
+        child: Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: KeepWordsText(title, style: AppText.headline),
               ),
             ),
-          ),
-          // 시안은 글자의 위아래 여백을 뺀 간격이다. 줄 높이와 버튼 칸(44)의 여백,
-          // 여백 안에 그려진 구분선(1)만큼 줄인다.
-          Container(
-            margin: EdgeInsets.only(top: action == null ? 26 : 27),
-            padding: EdgeInsets.only(bottom: action == null ? 7 : 4),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.sheetLine)),
-            ),
-            child: Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: KeepWordsText(title, style: AppText.headline),
-                  ),
-                ),
-                ?action,
-              ],
-            ),
-          ),
-          Flexible(child: SingleChildScrollView(child: child)),
-          ?bottom,
-        ],
+            ?action,
+          ],
+        ),
       ),
-    ),
+      Flexible(child: SingleChildScrollView(child: child)),
+      ?bottom,
+    ],
   );
+}
+
+/// 제목이 없는 시트의 바탕. 위 모서리가 둥글고 손잡이가 있다. 키보드가 올라오면 내용이 그 위로 간다.
+class SheetBase extends StatelessWidget {
+  const SheetBase({
+    super.key,
+    this.side = 24,
+    this.bottom,
+    required this.children,
+  });
+
+  /// 좌우 여백.
+  final double side;
+
+  /// 아래 여백. 없으면 34 와 홈 표시줄 자리 중 큰 쪽이다.
+  final double? bottom;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    // 시안의 아래 여백 34 에 홈 표시줄 자리가 들어 있다.
+    final space = bottom ?? math.max(34, MediaQuery.paddingOf(context).bottom);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          side,
+          5,
+          side,
+          // 키보드가 움직이는 동안 끊기지 않게 둘 중 큰 쪽을 쓴다.
+          math.max(space, keyboard > 0 ? keyboard + 16 : 0),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 50,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.handle,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+              ),
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
 }

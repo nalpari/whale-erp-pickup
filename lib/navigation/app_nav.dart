@@ -230,12 +230,14 @@ class AppNav {
       );
 
   /// 시안 모양의 바텀시트(`LayerSheet`). 어둠 · 아래로 끌기 · 뒤로가기로 닫히면 null 이다.
-  Future<T?> layerSheet<T>(Widget child) {
+  /// 입력이 있는 시트는 [drag] 를 끈다. 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않는다.
+  Future<T?> layerSheet<T>(Widget child, {bool drag = true}) {
     final context = navigatorKey.currentContext!;
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      enableDrag: drag,
       backgroundColor: Colors.transparent,
       elevation: 0,
       barrierColor: AppColors.dim,
@@ -260,10 +262,11 @@ class AppNav {
   Future<void> _onBlocked(
     AppScreen? screen, {
     required bool dirty,
+    Future<bool> Function()? askLeave,
     required bool isFirst,
     Object? args,
   }) async {
-    if (dirty && !await confirmLeave()) return;
+    if (dirty && !await (askLeave ?? confirmLeave)()) return;
     if (screen?.kind == ScreenKind.tabRoot) {
       _backOnTab();
     } else if (isFirst) {
@@ -298,6 +301,7 @@ class BackScope extends StatelessWidget {
     this.dirty = false,
     this.busy = false,
     this.busyMessage,
+    this.askLeave,
     required this.child,
   });
 
@@ -312,6 +316,9 @@ class BackScope extends StatelessWidget {
 
   /// [busy] 인 동안 뒤로가기를 누르면 보일 토스트(NAV-08 PG 결제 응답 대기).
   final String? busyMessage;
+
+  /// [dirty] 일 때 나가도 되는지 묻는 창. 없으면 [AppNav.confirmLeave] 다.
+  final Future<bool> Function()? askLeave;
   final Widget child;
 
   @override
@@ -336,6 +343,7 @@ class BackScope extends StatelessWidget {
           appNav._onBlocked(
             screen,
             dirty: dirty,
+            askLeave: askLeave,
             isFirst: isFirst,
             args: route?.settings.arguments,
           );
