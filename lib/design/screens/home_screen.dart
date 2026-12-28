@@ -15,6 +15,7 @@ import '../place_sheet.dart';
 import '../sample_stores.dart';
 import '../store_filter.dart';
 import '../store_parts.dart';
+import 'cart_screen.dart';
 import 'search_screen.dart';
 
 enum HomeSort {
@@ -227,7 +228,7 @@ class _Header extends StatelessWidget {
             child: Center(child: PickupLogo.row()),
           ),
         ),
-        CartButton(count: 4, onTap: noop),
+        CartButton(count: 4, onTap: openCart),
       ],
     ),
   );

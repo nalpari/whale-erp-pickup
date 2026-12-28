@@ -20,6 +20,7 @@ import '../sample_info.dart';
 import '../sample_menu.dart';
 import '../sample_stores.dart';
 import '../store_parts.dart';
+import 'cart_screen.dart';
 import 'menu_detail_screen.dart';
 import 'store_info_screen.dart';
 
@@ -460,7 +461,7 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
                 Positioned(
                   right: 21,
                   top: 11,
-                  child: CartButton.round(count: cart, onTap: noop),
+                  child: CartButton.round(count: cart, onTap: openCart),
                 ),
               ],
             ),
@@ -475,7 +476,7 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
                   title: name,
                   onBack: appNav.back,
                   cartCount: cart,
-                  onCart: noop,
+                  onCart: openCart,
                 ),
               ),
             ),

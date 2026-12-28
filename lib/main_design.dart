@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'design/sample_stores.dart';
 import 'design/screens/address_screen.dart';
+import 'design/screens/cart_screen.dart';
 import 'design/screens/components.dart';
 import 'design/screens/find_account_screen.dart';
 import 'design/screens/home_screen.dart' show HomeSheet;
@@ -156,6 +157,47 @@ const _designs = <(String?, List<(String, Widget)>)>[
         BackScope(
           screen: AppScreen.menuDetail,
           child: MenuDetailSampleScreen(),
+        ),
+      ),
+    ],
+  ),
+  (
+    '장바구니',
+    [
+      ('장바구니', BackScope(screen: AppScreen.search, child: CartSampleScreen())),
+      (
+        '지도',
+        BackScope(
+          screen: AppScreen.search,
+          child: CartSampleScreen(sheet: CartSheet.map),
+        ),
+      ),
+      (
+        '옵션변경',
+        BackScope(
+          screen: AppScreen.search,
+          child: CartSampleScreen(sheet: CartSheet.option),
+        ),
+      ),
+      (
+        '요청사항',
+        BackScope(
+          screen: AppScreen.search,
+          child: CartSampleScreen(sheet: CartSheet.note),
+        ),
+      ),
+      (
+        '요청사항 직접 입력',
+        BackScope(
+          screen: AppScreen.search,
+          child: CartSampleScreen(sheet: CartSheet.write),
+        ),
+      ),
+      (
+        '장바구니(비었을 때)',
+        BackScope(
+          screen: AppScreen.search,
+          child: CartSampleScreen(lines: []),
         ),
       ),
     ],

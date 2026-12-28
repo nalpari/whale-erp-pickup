@@ -88,7 +88,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 1700);
+      ..physicalSize = const Size(375, 2000);
     addTearDown(tester.view.reset);
     design.main();
     await tester.pumpAndSettle();
@@ -115,6 +115,12 @@ void main() {
         '매장(준비중)',
         '매장정보',
         '메뉴상세',
+        '장바구니',
+        '지도',
+        '옵션변경',
+        '요청사항',
+        '요청사항 직접 입력',
+        '장바구니(비었을 때)',
       ],
     );
     await tester.tap(find.text('컴포넌트'));

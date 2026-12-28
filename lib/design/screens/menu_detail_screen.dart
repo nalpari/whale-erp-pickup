@@ -13,6 +13,7 @@ import '../option_list.dart';
 import '../sample_menu.dart';
 import '../sample_options.dart';
 import '../store_parts.dart';
+import 'cart_screen.dart';
 
 /// 메뉴상세(Figma 18:2390). 모양은 시안, 동작과 문구는 명세(F-MNUDTL · PL-MNUDTL)를 따른다.
 /// 담으면 담은 수량을 돌려주고 닫힌다.
@@ -52,7 +53,7 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
       title: widget.menu.name,
       onBack: appNav.back,
       cartCount: widget.cart,
-      onCart: noop,
+      onCart: openCart,
     ),
     sections: [_info(), _options()],
     nav: SampleBottomBar(
