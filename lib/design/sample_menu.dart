@@ -34,6 +34,20 @@ const _new = (name: '신메뉴', color: '#4C4DDC');
 const _hot = (name: 'HOT', color: '#DC2F43');
 const _ice = (name: 'ICE', color: '#4FBFFF');
 
+/// 목록에서 메뉴상세를 바로 열 때 보이는 메뉴. 시안의 값이다.
+const sampleMenu = (
+  name: '스위츠 복숭아 아이스티',
+  description: '상큼한 복숭아의 달콤함과 부드러운 복숭아요거트',
+  price: 6000,
+  original: 8600,
+  badges: [_new, _hot, _ice],
+  soldOut: false,
+  photo: 'coffee_black',
+);
+
+/// 매장을 처음 열 때 장바구니에 있는 수량.
+const sampleCart = 4;
+
 /// 1단계 분류와 그 메뉴. 보이는 순서다.
 const sampleCategories = <(String, List<SampleMenuItem>)>[
   (

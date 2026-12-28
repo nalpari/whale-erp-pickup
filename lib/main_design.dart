@@ -10,10 +10,12 @@ import 'design/screens/find_account_screen.dart';
 import 'design/screens/home_screen.dart' show HomeSheet;
 import 'design/screens/home_tabs.dart';
 import 'design/screens/login_screen.dart';
+import 'design/screens/menu_detail_screen.dart';
 import 'design/screens/search_screen.dart';
 import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
 import 'design/screens/splash_screen.dart';
+import 'design/screens/store_info_screen.dart';
 import 'design/screens/store_screen.dart';
 import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
@@ -143,6 +145,17 @@ const _designs = <(String?, List<(String, Widget)>)>[
         BackScope(
           screen: AppScreen.storeMain,
           child: StoreSampleScreen(open: false),
+        ),
+      ),
+      (
+        '매장정보',
+        BackScope(screen: AppScreen.storeInfo, child: StoreInfoSampleScreen()),
+      ),
+      (
+        '메뉴상세',
+        BackScope(
+          screen: AppScreen.menuDetail,
+          child: MenuDetailSampleScreen(),
         ),
       ),
     ],

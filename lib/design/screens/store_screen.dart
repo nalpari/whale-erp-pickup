@@ -16,9 +16,12 @@ import '../../widgets/product_tiles.dart';
 import '../../widgets/top_nav.dart';
 import '../drink.dart';
 import '../place_sheet.dart';
+import '../sample_info.dart';
 import '../sample_menu.dart';
 import '../sample_stores.dart';
 import '../store_parts.dart';
+import 'menu_detail_screen.dart';
+import 'store_info_screen.dart';
 
 /// 점포 카드를 누르면 그 점포의 매장 화면을 연다. 찜은 [book] 으로 앞의 화면과 맞춘다.
 void openStore(PlaceBook book, SampleStore store) {
@@ -64,6 +67,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
   final _titles = [for (final _ in sampleCategories) GlobalKey()];
 
   int _tab = 0;
+  int _cart = sampleCart;
 
   /// 탭을 눌러 이동하는 움직임. 그동안 지나가는 분류로 탭을 바꾸지 않는다(SMN-15).
   /// animateTo 는 움직이는 동안 누르기를 막아 다른 탭을 누를 수 없으므로 직접 움직인다.
@@ -136,6 +140,33 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
     _rest = _scroll.offset;
   }
 
+  /// 소개와 공지는 이 화면과 같은 글이다(SIF-13).
+  void _openInfo() => appNav.push<void>(
+    AppScreen.storeInfo,
+    args: BackScope(
+      screen: AppScreen.storeInfo,
+      child: StoreInfoSampleScreen(
+        info: SampleStoreInfo(
+          name: _store.name,
+          intro: sampleIntro,
+          notice: sampleNotice,
+        ),
+      ),
+    ),
+  );
+
+  /// 담고 돌아오면 담은 수량만큼 장바구니 숫자가 늘어난다.
+  Future<void> _openMenu(SampleMenuItem menu) async {
+    final added = await appNav.push<int>(
+      AppScreen.menuDetail,
+      args: BackScope(
+        screen: AppScreen.menuDetail,
+        child: MenuDetailSampleScreen(menu: menu, open: _open, cart: _cart),
+      ),
+    );
+    if (added != null && mounted) setState(() => _cart += added);
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = MediaQuery.textScalerOf(context);
@@ -155,6 +186,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
                   delegate: _TopDelegate(
                     name: _store.name,
                     open: _open,
+                    cart: _cart,
                     bar: max(54, text.scale(20) * 1.5),
                   ),
                 ),
@@ -207,7 +239,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
               listenable: _book,
               builder: (_, _) => _favorite(),
             ),
-            const _Notice(sampleNotice),
+            _Notice(sampleNotice, onTap: _openInfo),
           ],
         ),
       ),
@@ -249,11 +281,11 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 6,
             children: [
-              const Expanded(
-                child: _InfoButton('map_large', '매장정보', onTap: noop),
+              Expanded(
+                child: InfoButton('map_large', '매장정보', onTap: _openInfo),
               ),
               Expanded(
-                child: _InfoButton(
+                child: InfoButton(
                   'fav_large',
                   '찜',
                   on: on,
@@ -293,7 +325,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
                   originalPrice: m.original,
                   badges: m.badges,
                   soldOut: m.soldOut,
-                  onTap: noop,
+                  onTap: () => _openMenu(m),
                 ),
               ],
             ],
@@ -339,61 +371,16 @@ class _ClosedMark extends StatelessWidget {
   );
 }
 
-/// [매장정보]와 [찜]. 높이 40 이고 누르는 칸은 44 다. [on] 이 있으면 켜고 끄는 버튼이다.
-class _InfoButton extends StatelessWidget {
-  const _InfoButton(this.icon, this.text, {required this.onTap, this.on});
+/// 오늘의 공지. 두 줄까지 보이고 누르면 점포 정보로 가서 다 보인다(SMN-07).
+class _Notice extends StatelessWidget {
+  const _Notice(this.text, {required this.onTap});
 
-  final String icon;
   final String text;
   final VoidCallback onTap;
-  final bool? on;
 
   @override
   Widget build(BuildContext context) => Tappable(
     onTap: onTap,
-    selected: on,
-    child: Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      constraints: const BoxConstraints(minHeight: 40),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
-      decoration: outlineBox(12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 4,
-        children: [
-          Bump(
-            value: on ?? false,
-            enabled: on ?? false,
-            child: AppIcon(
-              icon,
-              size: 18,
-              color: on ?? false ? AppColors.primary : AppColors.mark,
-            ),
-          ),
-          Flexible(
-            child: KeepWordsText(
-              text,
-              style: AppText.itemSub.copyWith(
-                fontWeight: FontWeight.w500,
-                color: AppColors.ink,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// 오늘의 공지. 두 줄까지 보이고 누르면 점포 정보로 간다(SMN-07). 가이드에는 갈 화면이 없다.
-class _Notice extends StatelessWidget {
-  const _Notice(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Tappable(
-    onTap: noop,
     child: Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 19),
       child: Row(
@@ -419,11 +406,13 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
   const _TopDelegate({
     required this.name,
     required this.open,
+    required this.cart,
     required this.bar,
   });
 
   final String name;
   final bool open;
+  final int cart;
 
   /// 막대 높이.
   final double bar;
@@ -436,7 +425,10 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_TopDelegate old) =>
-      name != old.name || open != old.open || bar != old.bar;
+      name != old.name ||
+      open != old.open ||
+      cart != old.cart ||
+      bar != old.bar;
 
   @override
   Widget build(BuildContext context, double shrink, bool overlaps) {
@@ -462,13 +454,13 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
           // 준비중 띠보다 위에 있어 늘 누를 수 있다.
           _Shown(
             when: !folded,
-            child: const Stack(
+            child: Stack(
               children: [
-                Positioned(left: 18, top: 8, child: _RoundBack()),
+                const Positioned(left: 18, top: 8, child: _RoundBack()),
                 Positioned(
                   right: 21,
                   top: 11,
-                  child: CartButton.round(count: 4, onTap: noop),
+                  child: CartButton.round(count: cart, onTap: noop),
                 ),
               ],
             ),
@@ -482,7 +474,7 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
                 child: TopNav(
                   title: name,
                   onBack: appNav.back,
-                  cartCount: 4,
+                  cartCount: cart,
                   onCart: noop,
                 ),
               ),
