@@ -12,6 +12,7 @@ abstract final class AppMotion {
   static const field = Duration(milliseconds: 150);
 
   static const popup = Duration(milliseconds: 200);
+  static const sheet = Duration(milliseconds: 250);
 
   /// 장바구니 숫자가 커지는 시간. 돌아오는 시간도 같다.
   static const badge = Duration(milliseconds: 100);

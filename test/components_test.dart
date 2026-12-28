@@ -77,6 +77,7 @@ void main() {
       AppMotion.number,
       AppMotion.field,
       AppMotion.popup,
+      AppMotion.sheet,
       AppMotion.badge * 2,
     ]) {
       expect(d, lessThan(const Duration(milliseconds: 300)));
@@ -105,7 +106,7 @@ void main() {
     await _show(tester, const ComponentsPage());
     for (final (type, count) in [
       (InputBox, 6),
-      (AppButton, 11), // 팝업의 버튼 넷과 [팝업 열기].
+      (AppButton, 12), // 팝업의 버튼 넷과 [팝업 열기], 바텀시트의 버튼 하나.
       (LayerPopup, 3),
       (EmptyView, 4),
       (CheckOption, 2),
@@ -137,7 +138,16 @@ void main() {
       // 첫 글자는 위의 묶음 이름, 둘째는 본문 제목이다.
       final bar = tester.getRect(find.text('버튼').first);
       final top = tester.getRect(_page).top;
-      for (final name in ['결과 없음', '팝업', '카드', '버튼', '탭과 이동', '선택', '입력']) {
+      for (final name in [
+        '결과 없음',
+        '바텀시트',
+        '팝업',
+        '카드',
+        '버튼',
+        '탭과 이동',
+        '선택',
+        '입력',
+      ]) {
         await tester.ensureVisible(find.text(name).first);
         await tester.pump();
         await tester.tap(find.text(name).first);

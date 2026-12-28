@@ -29,6 +29,8 @@ abstract final class AppColors {
   static const eye = Color(0xFFAEB3BC);
   static const mark = Color(0xFFC7CAD3);
   static const strike = Color(0xFF777777);
+  static const handle = Color(0xFF808080);
+  static const sheetLine = Color(0xFFEDEDED);
   static const footer = Color(0xFF6F6F6F);
   static const footerStrong = Color(0xFF333333);
   static const footerLine = Color(0xFFCDCDCD);
@@ -41,7 +43,10 @@ abstract final class AppColors {
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 
-  /// 팝업 뒤 어둠.
+  /// 준비중 점포의 사진 위 어둠.
+  static const closed = Color(0x99000000);
+
+  /// 팝업 · 바텀시트 뒤 어둠.
   static const dim = Color(0x80000000);
 }
 
@@ -111,6 +116,9 @@ abstract final class AppText {
     fontWeight: FontWeight.w700,
     color: AppColors.ink,
   );
+
+  /// 홈의 묶음 제목과 바텀시트 제목. 결과 없음 제목과 같은 글자다.
+  static const headline = emptyTitle;
   static const emptyBody = TextStyle(
     fontFamily: family,
     fontSize: 13,

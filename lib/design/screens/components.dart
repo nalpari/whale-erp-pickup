@@ -14,11 +14,14 @@ import '../../widgets/input_box.dart';
 import '../../widgets/input_text.dart';
 import '../../widgets/keep_words.dart';
 import '../../widgets/layer_popup.dart';
+import '../../widgets/layer_sheet.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/product_tiles.dart';
 import '../../widgets/segment_tab.dart';
 import '../../widgets/select_options.dart';
+import '../../widgets/small_button.dart';
 import '../../widgets/top_nav.dart';
+import '../drink.dart';
 
 void _none() {}
 
@@ -41,11 +44,11 @@ class _ComponentsPageState extends State<ComponentsPage> {
     ButtonLook.darkSmall: '8r',
     ButtonLook.lineSmall: '8r_Line',
   };
-  static const _latte = _Drink('coffee_latte');
-  static const _iced = _Drink('coffee_iced');
+  static const _latte = SampleDrink('coffee_latte');
+  static const _iced = SampleDrink('coffee_iced');
 
   final _keys = {
-    for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드', '팝업', '결과 없음'])
+    for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드', '팝업', '바텀시트', '결과 없음'])
       name: GlobalKey(),
   };
   static const _codeError = '인증번호가 맞지 않아요. 다시 확인해 주세요.';
@@ -118,6 +121,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
                 _section('탭과 이동', _navs()),
                 _section('카드', _cards()),
                 _section('팝업', _popups()),
+                _section('바텀시트', _sheets()),
                 _section('결과 없음', _empties()),
               ],
             ),
@@ -409,6 +413,31 @@ class _ComponentsPageState extends State<ComponentsPage> {
     ),
   ];
 
+  List<_Part> _sheets() => [
+    (
+      '제목 옆 작은 버튼과 아래 버튼은 선택이다',
+      Container(
+        padding: const EdgeInsets.only(top: 24),
+        decoration: BoxDecoration(
+          color: AppColors.dim,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: LayerSheet(
+          title: '위치 설정',
+          action: const SmallButton.line('수정', onTap: _none),
+          bottom: AppButton.look('주소 검색', ButtonLook.active, onTap: _none),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: KeepWordsText(
+              '선택한 위치에서 가까운 매장을 보여 줍니다.',
+              style: AppText.item,
+            ),
+          ),
+        ),
+      ),
+    ),
+  ];
+
   List<_Part> _empties() => const [
     (
       '매장',
@@ -452,15 +481,4 @@ class _ComponentsPageState extends State<ComponentsPage> {
     spacing: 4,
     children: children,
   );
-}
-
-/// 시안의 음료 사진. 가이드에서만 쓴다.
-class _Drink extends StatelessWidget {
-  const _Drink(this.name);
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) =>
-      Center(child: Image.asset('assets/design/$name.png', height: 74));
 }

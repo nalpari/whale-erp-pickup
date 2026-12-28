@@ -63,24 +63,32 @@ class TopNav extends StatelessWidget {
             ),
           ),
         ),
-        if (onCart != null)
-          Tappable(
-            onTap: onCart,
-            label: cartCount > 0 ? '장바구니, $cartCount개' : '장바구니',
-            child: SizedBox.square(
-              dimension: 44,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Center(
-                    child: AppIcon('cart', size: 26, color: AppColors.ink),
-                  ),
-                  Positioned(left: 23, top: 1, child: _Badge(cartCount)),
-                ],
-              ),
-            ),
-          ),
+        if (onCart != null) CartButton(count: cartCount, onTap: onCart),
       ],
+    ),
+  );
+}
+
+/// 장바구니 아이콘과 숫자. 0 이면 숫자를 숨긴다.
+class CartButton extends StatelessWidget {
+  const CartButton({super.key, required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    label: count > 0 ? '장바구니, $count개' : '장바구니',
+    child: SizedBox.square(
+      dimension: 44,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Center(child: AppIcon('cart', size: 26, color: AppColors.ink)),
+          Positioned(left: 23, top: 1, child: _Badge(count)),
+        ],
+      ),
     ),
   );
 }

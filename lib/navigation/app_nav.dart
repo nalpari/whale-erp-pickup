@@ -229,6 +229,27 @@ class AppNav {
         builder: (_) => child,
       );
 
+  /// 시안 모양의 바텀시트(`LayerSheet`). 어둠 · 아래로 끌기 · 뒤로가기로 닫히면 null 이다.
+  Future<T?> layerSheet<T>(Widget child) {
+    final context = navigatorKey.currentContext!;
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      barrierColor: AppColors.dim,
+      barrierLabel: '닫기',
+      sheetAnimationStyle: AnimationStyle(
+        duration: AppMotion.move(context, AppMotion.sheet),
+        reverseDuration: AppMotion.move(context, AppMotion.sheet),
+        curve: AppMotion.curve,
+        reverseCurve: AppMotion.curve.flipped,
+      ),
+      builder: (_) => child,
+    );
+  }
+
   /// 사진을 화면 가득 보인다. 손가락으로 키우고 X · 뒤로가기로 닫는다.
   Future<void> photo(String? url) => showGeneralDialog<void>(
     context: navigatorKey.currentContext!,

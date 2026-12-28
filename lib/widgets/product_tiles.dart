@@ -6,6 +6,7 @@ import 'count_stepper.dart';
 import 'format.dart';
 import 'keep_words.dart';
 import 'motion.dart';
+import 'small_button.dart';
 
 /// 다시 주문할 점포 카드(Figma 「Product_reorder」).
 class ReorderTile extends StatelessWidget {
@@ -15,6 +16,7 @@ class ReorderTile extends StatelessWidget {
     required this.name,
     required this.summary,
     required this.onReorder,
+    this.closed = false,
     this.onTap,
   });
 
@@ -24,6 +26,9 @@ class ReorderTile extends StatelessWidget {
   /// 예: 「아메리카노 외 2건, 9,300원」
   final String summary;
   final VoidCallback onReorder;
+
+  /// 준비중이면 [재주문] 자리에 눌리지 않는 「준비중」을 보인다.
+  final bool closed;
   final VoidCallback? onTap;
 
   @override
@@ -36,13 +41,13 @@ class ReorderTile extends StatelessWidget {
       const SizedBox(height: 1),
       KeepWordsText(summary, style: AppText.itemSub),
       // 누르는 칸(44) 안에서 버튼(30)은 가운데에 보인다.
-      _Pill(
-        '재주문',
-        onTap: onReorder,
+      SmallButton(
+        closed ? '준비중' : '재주문',
+        onTap: closed ? null : onReorder,
         radius: 8,
         weight: FontWeight.w600,
-        color: AppColors.primary,
-        border: AppColors.primary,
+        color: closed ? AppColors.hint : AppColors.primary,
+        border: closed ? AppColors.soft : AppColors.primary,
       ),
     ],
   );
@@ -58,6 +63,7 @@ class StoreTile extends StatelessWidget {
     required this.favorites,
     required this.orders,
     required this.distance,
+    this.closed = false,
     this.onTap,
   });
 
@@ -67,14 +73,18 @@ class StoreTile extends StatelessWidget {
   final int favorites;
   final int orders;
 
-  /// 예: 「58m 도보 1분」
+  /// 예: 「58m 도보 1분」. 기준 위치가 없으면 동 단위 주소.
   final String distance;
+
+  /// 준비중이면 사진 위에 「준비중」을 겹친다.
+  final bool closed;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => _PhotoRow(
     photo: photo,
     gap: 28,
+    closed: closed,
     onTap: onTap,
     children: [
       KeepWordsText(name, style: AppText.itemName),
@@ -250,14 +260,14 @@ class OrderTile extends StatelessWidget {
               Wrap(
                 spacing: 4,
                 children: [
-                  _Pill(
+                  SmallButton(
                     '옵션변경',
                     onTap: onChangeOption,
                     color: Colors.white,
                     back: AppColors.ink,
                     border: AppColors.ink,
                   ),
-                  _Pill(
+                  SmallButton(
                     '삭제',
                     onTap: onDelete,
                     color: AppColors.hint,
@@ -330,12 +340,14 @@ class _PhotoRow extends StatelessWidget {
   const _PhotoRow({
     required this.photo,
     required this.gap,
+    this.closed = false,
     required this.onTap,
     required this.children,
   });
 
   final Widget photo;
   final double gap;
+  final bool closed;
   final VoidCallback? onTap;
   final List<Widget> children;
 
@@ -345,7 +357,7 @@ class _PhotoRow extends StatelessWidget {
     Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Photo(photo),
+        _Photo(photo, closed: closed),
         SizedBox(width: gap),
         Expanded(
           child: Padding(
@@ -362,17 +374,40 @@ class _PhotoRow extends StatelessWidget {
 }
 
 class _Photo extends StatelessWidget {
-  const _Photo(this.child);
+  const _Photo(this.child, {this.closed = false});
 
   final Widget child;
+  final bool closed;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: ColoredBox(
-        color: AppColors.page,
-        child: SizedBox.square(dimension: 84, child: child),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(28),
+    child: SizedBox.square(
+      dimension: 84,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ExcludeSemantics(
+            child: ColoredBox(color: AppColors.page, child: child),
+          ),
+          if (closed)
+            ColoredBox(
+              color: AppColors.closed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '준비중',
+                    style: AppText.itemSub.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     ),
   );
@@ -438,51 +473,5 @@ class _Price extends StatelessWidget {
           ),
         ),
     ],
-  );
-}
-
-/// 높이 30 의 작은 버튼. 누르는 칸은 44 다.
-class _Pill extends StatelessWidget {
-  const _Pill(
-    this.text, {
-    required this.onTap,
-    required this.color,
-    required this.border,
-    this.back = Colors.white,
-    this.radius = 80,
-    this.weight = FontWeight.w500,
-  });
-
-  final String text;
-  final VoidCallback onTap;
-  final Color color;
-  final Color border;
-  final Color back;
-  final double radius;
-  final FontWeight weight;
-
-  @override
-  Widget build(BuildContext context) => Tappable(
-    onTap: onTap,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 30),
-          padding: const EdgeInsets.fromLTRB(11, 4, 11, 3),
-          decoration: BoxDecoration(
-            color: back,
-            border: Border.all(color: border),
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: KeepWordsText(
-            text,
-            style: AppText.itemSub.copyWith(color: color, fontWeight: weight),
-          ),
-        ),
-      ),
-    ),
   );
 }
