@@ -43,6 +43,12 @@ abstract final class AppColors {
   static const cardEdge = Color(0xFFE6ECF3);
   static const view = Color(0xFF0070F0);
 
+  /// 장바구니 시안(Figma 19:3612)의 색. 결제 버튼과 할인 금액 · 거리 · 포인트 숫자 · 지우기 바탕.
+  static const pay = Color(0xFFF34A5A);
+  static const distance = Color(0xFFC2570F);
+  static const point = Color(0xFF4FBFFF);
+  static const clear = Color(0xFFD9D9D9);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 

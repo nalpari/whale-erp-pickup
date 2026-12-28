@@ -14,6 +14,9 @@ abstract final class AppMotion {
   static const popup = Duration(milliseconds: 200);
   static const sheet = Duration(milliseconds: 250);
 
+  /// 칸이 펼쳐지거나 줄이 접혀 사라지는 시간.
+  static const reveal = Duration(milliseconds: 200);
+
   /// 숫자나 아이콘이 한 번 커지는 시간. 돌아오는 시간도 같다.
   static const badge = Duration(milliseconds: 100);
 
@@ -211,5 +214,81 @@ class FadeMark extends StatelessWidget {
       curve: AppMotion.curve,
       child: child,
     ),
+  );
+}
+
+/// [child] 를 펼치며 보이고 접으며 숨긴다. 숨어 있으면 자리를 차지하지 않는다.
+/// 「동작 줄이기」면 접고 펼치는 움직임 없이 바로 바뀐다.
+class Reveal extends StatefulWidget {
+  const Reveal({
+    super.key,
+    required this.visible,
+    this.onHidden,
+    required this.child,
+  });
+
+  final bool visible;
+
+  /// 다 접힌 뒤에 부른다.
+  final VoidCallback? onHidden;
+  final Widget child;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(
+    vsync: this,
+    duration: AppMotion.reveal,
+    value: widget.visible ? 1 : 0,
+  )..addStatusListener(_onStatus);
+  late final _size = CurvedAnimation(
+    parent: _open,
+    curve: AppMotion.curve,
+    reverseCurve: AppMotion.curve.flipped,
+  );
+
+  void _onStatus(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed) return;
+    // 「동작 줄이기」면 화면을 그리는 중에 끝나므로 다 그린 뒤에 알린다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !widget.visible) widget.onHidden?.call();
+    });
+  }
+
+  @override
+  void didUpdateWidget(Reveal old) {
+    super.didUpdateWidget(old);
+    if (old.visible == widget.visible) return;
+    _open.duration = AppMotion.move(context, AppMotion.reveal);
+    widget.visible ? _open.forward() : _open.reverse();
+  }
+
+  @override
+  void dispose() {
+    _size.dispose();
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _open,
+    // 접히는 동안 눌러도 반응하지 않는다.
+    child: IgnorePointer(
+      ignoring: !widget.visible,
+      child: ExcludeSemantics(
+        excluding: !widget.visible,
+        child: FadeTransition(opacity: _open, child: widget.child),
+      ),
+    ),
+    builder: (_, child) => _open.isDismissed
+        ? const SizedBox(width: double.infinity)
+        : SizeTransition(
+            sizeFactor: _size,
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
   );
 }

@@ -342,9 +342,10 @@ class OrderTile extends StatelessWidget {
     required this.count,
     required this.onMinus,
     required this.onPlus,
-    required this.onChangeOption,
+    this.onChangeOption,
     required this.onDelete,
-    required this.onAddMenu,
+    this.onAddMenu,
+    this.line = true,
   });
 
   final String name;
@@ -357,9 +358,16 @@ class OrderTile extends StatelessWidget {
   final int count;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
-  final VoidCallback onChangeOption;
+
+  /// 없으면 [옵션변경]을 숨긴다.
+  final VoidCallback? onChangeOption;
   final VoidCallback onDelete;
-  final VoidCallback onAddMenu;
+
+  /// 없으면 [메뉴추가]를 숨긴다.
+  final VoidCallback? onAddMenu;
+
+  /// 아래 여백과 선. 목록의 마지막 줄이면 없앤다.
+  final bool line;
 
   @override
   Widget build(BuildContext context) {
@@ -369,10 +377,16 @@ class OrderTile extends StatelessWidget {
       letterSpacing: -0.45,
       fontWeight: FontWeight.w700,
     );
-    return Container(
-      padding: const EdgeInsets.only(top: 18, bottom: 31),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.soft)),
+    return AnimatedContainer(
+      duration: AppMotion.move(context, AppMotion.reveal),
+      curve: AppMotion.curve,
+      padding: EdgeInsets.only(top: 18, bottom: line ? 31 : 0),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: line
+              ? const BorderSide(color: AppColors.soft)
+              : BorderSide.none,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -380,19 +394,17 @@ class OrderTile extends StatelessWidget {
           // 이름이 길거나 글자가 크면 버튼은 다음 줄로 내려간다.
           Wrap(
             alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  KeepWordsText(
-                    name,
-                    style: AppText.itemName.copyWith(color: AppColors.dark),
-                  ),
+                  KeepWordsText(name, style: AppText.itemName),
                   PriceLine(
                     price,
                     originalPrice,
-                    color: AppColors.dark,
+                    color: AppColors.ink,
                     strike: AppColors.strike,
                   ),
                 ],
@@ -400,13 +412,14 @@ class OrderTile extends StatelessWidget {
               Wrap(
                 spacing: 4,
                 children: [
-                  SmallButton(
-                    '옵션변경',
-                    onTap: onChangeOption,
-                    color: Colors.white,
-                    back: AppColors.ink,
-                    border: AppColors.ink,
-                  ),
+                  if (onChangeOption != null)
+                    SmallButton(
+                      '옵션변경',
+                      onTap: onChangeOption,
+                      color: Colors.white,
+                      back: AppColors.ink,
+                      border: AppColors.ink,
+                    ),
                   SmallButton(
                     '삭제',
                     onTap: onDelete,
@@ -429,31 +442,14 @@ class OrderTile extends StatelessWidget {
               option.copyWith(fontWeight: FontWeight.w500),
             ),
           ],
-          const SizedBox(height: 16),
+          SizedBox(height: options.isEmpty ? 8 : 16),
           _pair('총가격', won(total), totalStyle, totalStyle),
-          const SizedBox(height: 18),
+          const SizedBox(height: 19),
           CountStepper.filled(count: count, onMinus: onMinus, onPlus: onPlus),
-          const SizedBox(height: 17),
-          Tappable(
-            onTap: onAddMenu,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: AppColors.soft),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const AppIcon('plus', size: 14, color: AppColors.ink),
-                  const SizedBox(width: 10),
-                  Flexible(child: Text('메뉴추가', style: AppText.itemName)),
-                ],
-              ),
-            ),
-          ),
+          if (onAddMenu != null) ...[
+            const SizedBox(height: 16),
+            AddMenuButton(onTap: onAddMenu),
+          ],
         ],
       ),
     );
@@ -470,6 +466,35 @@ class OrderTile extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// 담은 메뉴 아래의 [메뉴추가].
+class AddMenuButton extends StatelessWidget {
+  const AddMenuButton({super.key, required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.soft),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const AppIcon('plus', size: 14, color: AppColors.ink),
+          const SizedBox(width: 10),
+          Flexible(child: Text('메뉴추가', style: AppText.itemName)),
+        ],
+      ),
+    ),
+  );
 }
 
 Widget _tappable(VoidCallback? onTap, Widget child) =>
