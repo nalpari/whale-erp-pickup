@@ -14,14 +14,21 @@ abstract final class AppMotion {
   static const popup = Duration(milliseconds: 200);
   static const sheet = Duration(milliseconds: 250);
 
-  /// 장바구니 숫자가 커지는 시간. 돌아오는 시간도 같다.
+  /// 숫자나 아이콘이 한 번 커지는 시간. 돌아오는 시간도 같다.
   static const badge = Duration(milliseconds: 100);
 
   /// 빠르게 시작해 부드럽게 멈춘다.
   static const curve = Cubic(0.23, 1, 0.32, 1);
 
+  /// 목록이 먼 곳까지 스스로 움직이는 시간과 곡선. 천천히 시작해 천천히 멈춘다.
+  static const travel = Duration(milliseconds: 400);
+  static const travelCurve = Cubic(0.77, 0, 0.175, 1);
+
   static const pressScale = 0.97;
   static const badgeScale = 1.15;
+
+  /// 하단 메뉴로 화면을 바꿀 때 옆으로 밀리는 거리.
+  static const tabShift = 10.0;
 
   /// 팝업이 커지기 시작하는 크기.
   static const popupScale = 0.95;
@@ -89,6 +96,59 @@ class _PressScaleState extends State<PressScale> {
       child: widget.child,
     ),
   );
+}
+
+/// [value] 가 바뀔 때 한 번 살짝 커졌다 돌아온다. [enabled] 가 거짓이면 커지지 않는다.
+class Bump extends StatefulWidget {
+  const Bump({
+    super.key,
+    required this.value,
+    this.enabled = true,
+    required this.child,
+  });
+
+  final Object value;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<Bump> createState() => _BumpState();
+}
+
+class _BumpState extends State<Bump> with SingleTickerProviderStateMixin {
+  late final _bump = AnimationController(
+    vsync: this,
+    duration: AppMotion.badge,
+  );
+  late final _scale = Tween(begin: 1.0, end: AppMotion.badgeScale).animate(
+    CurvedAnimation(
+      parent: _bump,
+      curve: AppMotion.curve,
+      reverseCurve: AppMotion.curve.flipped,
+    ),
+  );
+
+  @override
+  void didUpdateWidget(Bump old) {
+    super.didUpdateWidget(old);
+    if (old.value == widget.value ||
+        !widget.enabled ||
+        AppMotion.still(context)) {
+      return;
+    }
+    // 커지는 중에 또 바뀌면 앞의 then 은 불리지 않고 지금 크기에서 이어진다.
+    _bump.forward().then((_) => _bump.reverse());
+  }
+
+  @override
+  void dispose() {
+    _bump.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ScaleTransition(scale: _scale, child: widget.child);
 }
 
 /// 물결 없이 살짝 작아지는 누르는 칸. 화면 낭독기에는 버튼이다.

@@ -49,6 +49,12 @@ abstract final class AppColors {
   /// 준비중 점포의 사진 위 어둠.
   static const closed = Color(0x99000000);
 
+  /// 준비중 점포의 매장 사진 위 띠.
+  static const band = Color(0xCC1A1A1A);
+
+  /// 일시품절 메뉴를 흐리게 덮는 흰색.
+  static const veil = Color(0xE6FFFFFF);
+
   /// 팝업 · 바텀시트 뒤 어둠.
   static const dim = Color(0x80000000);
 }

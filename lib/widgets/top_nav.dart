@@ -90,9 +90,15 @@ class TopNav extends StatelessWidget {
 
 /// 장바구니 아이콘과 숫자. 0 이면 숫자를 숨긴다.
 class CartButton extends StatelessWidget {
-  const CartButton({super.key, required this.count, required this.onTap});
+  const CartButton({super.key, required this.count, required this.onTap})
+    : _round = false;
+
+  /// 사진 위의 흰 원(36) 안에 보인다.
+  const CartButton.round({super.key, required this.count, required this.onTap})
+    : _round = true;
 
   final int count;
+  final bool _round;
   final VoidCallback? onTap;
 
   @override
@@ -104,7 +110,24 @@ class CartButton extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          const Center(child: AppIcon('cart', size: 26, color: AppColors.ink)),
+          Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: _round
+                  ? const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    )
+                  : null,
+              child: AppIcon(
+                'cart',
+                size: _round ? 19 : 26,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
           Positioned(left: 23, top: 1, child: _Badge(count)),
         ],
       ),
@@ -113,78 +136,45 @@ class CartButton extends StatelessWidget {
 }
 
 /// 장바구니 숫자. 바뀔 때 한 번 살짝 커졌다 돌아온다.
-class _Badge extends StatefulWidget {
+class _Badge extends StatelessWidget {
   const _Badge(this.count);
 
   final int count;
 
   @override
-  State<_Badge> createState() => _BadgeState();
-}
-
-class _BadgeState extends State<_Badge> with SingleTickerProviderStateMixin {
-  late final _bump = AnimationController(
-    vsync: this,
-    duration: AppMotion.badge,
-  );
-  late final _scale = Tween(begin: 1.0, end: AppMotion.badgeScale).animate(
-    CurvedAnimation(
-      parent: _bump,
-      curve: AppMotion.curve,
-      reverseCurve: AppMotion.curve.flipped,
-    ),
-  );
-
-  @override
-  void didUpdateWidget(_Badge old) {
-    super.didUpdateWidget(old);
-    if (old.count == widget.count || AppMotion.still(context)) return;
-    // 커지는 중에 또 바뀌면 앞의 then 은 불리지 않고 지금 크기에서 이어진다.
-    _bump.forward().then((_) => _bump.reverse());
-  }
-
-  @override
-  void dispose() {
-    _bump.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _scale,
-      child: widget.count <= 0
-          ? const SizedBox.shrink()
-          : Container(
-              constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                border: Border.all(
-                  color: Colors.white,
-                  width: 2,
-                  strokeAlign: BorderSide.strokeAlignOutside,
-                ),
-                borderRadius: BorderRadius.circular(20),
+  Widget build(BuildContext context) => Bump(
+    value: count,
+    child: count <= 0
+        ? const SizedBox.shrink()
+        : Container(
+            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              border: Border.all(
+                color: Colors.white,
+                width: 2,
+                strokeAlign: BorderSide.strokeAlignOutside,
               ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.3,
-                  child: Text(
-                    widget.count > 99 ? '99+' : '${widget.count}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      height: 1.5,
-                      leadingDistribution: TextLeadingDistribution.even,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    height: 1.5,
+                    leadingDistribution: TextLeadingDistribution.even,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
                 ),
               ),
             ),
-    );
-  }
+          ),
+  );
 }

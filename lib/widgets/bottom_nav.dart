@@ -73,7 +73,12 @@ class _Item extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(item.icon, size: 24, color: color),
+          // 새로 선택된 아이콘만 한 번 커진다.
+          Bump(
+            value: on,
+            enabled: on,
+            child: AppIcon(item.icon, size: 24, color: color),
+          ),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: AnimatedDefaultTextStyle(

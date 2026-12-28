@@ -1,6 +1,9 @@
+/// 천 단위 쉼표 「12,000」.
+String comma(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
 /// 금액 「12,000원」.
-String won(int amount) =>
-    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')}원';
+String won(int amount) => '${comma(amount)}원';
 
 /// 숫자만 저장된 전화번호에 하이픈을 넣는다 — 관리자 웹과 같은 규칙(SIF-04). 모르는 꼴은 그대로.
 String phone(String digits) {

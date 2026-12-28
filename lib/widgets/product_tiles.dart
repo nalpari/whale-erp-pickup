@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_icon.dart';
 import 'app_theme.dart';
+import 'badges.dart';
 import 'count_stepper.dart';
 import 'format.dart';
 import 'keep_words.dart';
@@ -236,27 +237,87 @@ class PriceTile extends StatelessWidget {
     required this.description,
     required this.price,
     this.originalPrice,
+    this.badges = const [],
+    this.soldOut = false,
     this.onTap,
   });
 
   final Widget photo;
   final String name;
+
+  /// 두 줄까지 보인다. 비어 있으면 줄이 없다.
   final String description;
   final int price;
 
   /// 할인 전 금액. 있으면 취소선으로 보인다.
   final int? originalPrice;
+
+  /// 상품 뱃지. 이름 위에 보인다.
+  final List<MenuBadge> badges;
+
+  /// 일시품절이면 흐리게 덮고 눌리지 않는다. 덮개는 카드보다 위 8 · 아래 7 크다.
+  final bool soldOut;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => _PhotoRow(
+  Widget build(BuildContext context) => soldOut
+      ? Tappable(
+          onTap: null,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _row(null),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: -8,
+                bottom: -7,
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.veil,
+                    border: Border.all(color: AppColors.sheetLine),
+                    borderRadius: BorderRadius.circular(32),
+                  ),
+                  child: const Text(
+                    '일시품절',
+                    style: TextStyle(
+                      fontFamily: AppText.family,
+                      fontSize: 17,
+                      height: 1.5,
+                      leadingDistribution: TextLeadingDistribution.even,
+                      letterSpacing: -0.425,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.alert,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        )
+      : _row(onTap);
+
+  Widget _row(VoidCallback? onTap) => _PhotoRow(
     photo: photo,
     gap: 28,
     onTap: onTap,
     children: [
+      if (badges.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Badges(badges, tall: true),
+        const SizedBox(height: 6),
+      ],
       KeepWordsText(name, style: AppText.itemName),
-      const SizedBox(height: 1),
-      KeepWordsText(description, style: AppText.itemSub),
+      if (description.isNotEmpty) ...[
+        const SizedBox(height: 1),
+        KeepWordsText(
+          description,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.itemSub,
+        ),
+      ],
       const SizedBox(height: 4),
       _Price(price, originalPrice, color: AppColors.ink, strike: AppColors.sub),
     ],
@@ -539,7 +600,7 @@ class _Price extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 6,
-    crossAxisAlignment: WrapCrossAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.end,
     children: [
       Text(
         won(price),
