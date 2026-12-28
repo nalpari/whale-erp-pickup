@@ -302,8 +302,9 @@ class BackScope extends StatelessWidget {
     this.busy = false,
     this.busyMessage,
     this.askLeave,
+    this.onBack,
     required this.child,
-  });
+  }) : assert(onBack == null || !dirty);
 
   final AppScreen? screen;
 
@@ -319,6 +320,10 @@ class BackScope extends StatelessWidget {
 
   /// [dirty] 일 때 나가도 되는지 묻는 창. 없으면 [AppNav.confirmLeave] 다.
   final Future<bool> Function()? askLeave;
+
+  /// 바로 전 화면이 아닌 곳으로 가는 뒤로가기(NAV-08 결제 실패 · 주문완료).
+  /// [screen] 없이 쓰면 iOS 왼쪽 끝 밀기는 동작하지 않는다(NAV-14).
+  final VoidCallback? onBack;
   final Widget child;
 
   @override
@@ -326,7 +331,7 @@ class BackScope extends StatelessWidget {
     final route = ModalRoute.of(context);
     final isFirst = route?.isFirst ?? true;
     final plain = screen == null || screen!.kind != ScreenKind.tabRoot;
-    final canPop = plain && !dirty && !busy && !isFirst;
+    final canPop = plain && !dirty && !busy && !isFirst && onBack == null;
     // canPop 이 false 면 iOS 는 밀어서 뒤로가기를 아예 시작하지 않아 직접 받는다(NAV-11).
     final edgeSwipe =
         !canPop &&
@@ -339,6 +344,8 @@ class BackScope extends StatelessWidget {
         if (didPop) return;
         if (busy) {
           if (busyMessage != null) appNav.toast(busyMessage!);
+        } else if (onBack case final onBack?) {
+          onBack();
         } else {
           appNav._onBlocked(
             screen,
