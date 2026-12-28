@@ -1,6 +1,8 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 화면의 필터 세 칸 너비, 하단 메뉴 아래 여백, 「준비중」 굵기를 맞췄다. 구조는 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주소검색 · 검색하기 · 즐겨찾기 참고용 화면을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 바텀시트와 점포 카드의 간격을 시안에 맞췄다. 구조는 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈과 바텀시트 참고용 화면, 가로 로고(`PickupLogo.row`)를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 바텀시트 틀(`layer_sheet.dart`, `appNav.layerSheet`)과 작은 버튼(`small_button.dart`)을 Layout 에 반영했다.
