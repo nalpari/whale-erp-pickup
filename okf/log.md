@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 매장정보 · 메뉴상세 참고용 화면을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 화면의 상품 뱃지 글자 굵기를 통일했다. 구조는 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 매장 참고용 화면의 준비중 띠 문구와 상품 뱃지 너비를 맞췄다. 구조는 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 매장 참고용 화면을 Layout 에 반영했다. 하단 메뉴 전환 애니메이션과 메뉴 카드의 뱃지 · 일시품절은 구조가 그대로라 본문은 바꾸지 않았다.

@@ -10,7 +10,7 @@ sources:
   - { id: store-dir, resource: ../lib/store, title: Store screens }
   - { id: home-dir, resource: ../lib/home, title: Home and location }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.6, at: 2026-12-28T06:46:00Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-28T07:04:00Z }
 ---
 
 # Stack
@@ -38,7 +38,7 @@ generated: { by: claude-code/opus-5.6, at: 2026-12-28T06:46:00Z }
 * `lib/home_shell.dart` - 아래 탭 넷(홈 · 찜 · 주문내역 · 마이페이지). 비회원은 홈만 열린다. 고객 인증 전에는 가상 고객 번호가 있으면 회원이다(`isMember`, `api_client.dart`).
 * `lib/api/api_client.dart` - whale-erp-api `/pickup/*` 호출부. 서버 주소 `PICKUP_API_URL`, 개발 빌드의 가상 고객 번호 `PICKUP_DEV_CUSTOMER`(헤더 `x-pickup-dev-customer`).
 * `lib/widgets/` - 색 · 글자 · 간격 테마(`app_theme.dart`, 글꼴은 Pretendard 1.3.9 — `assets/fonts/`), 버튼, 사진(`photo.dart`), 배지, 수량 버튼, 금액 · 전화번호 표기(`format.dart`), 로고(`pickup_logo.dart`, 밝은색 · 진한색 · 가로, 그림은 `assets/images/`). Figma 기본 컴포넌트는 입력칸(`input_box.dart`) · 입력칸 이름과 안내 문구(`input_text.dart`) · 흰 묶음 카드(`white_card.dart`, 안쪽 여백은 `padding` 으로 바꾼다) · 체크박스와 토글과 라디오(`select_options.dart`) · 탭(`segment_tab.dart`) · 머리줄(`top_nav.dart`) · 하단 메뉴(`bottom_nav.dart`) · Footer(`app_footer.dart`) · 카드(`product_tiles.dart`) · 레이어 팝업(`layer_popup.dart`) · 바텀시트 틀(`layer_sheet.dart`) · 작은 버튼(`small_button.dart`) · 결과 없음 안내(`empty_view.dart`)이고 아직 실제 화면에는 쓰지 않는다. 한글 줄을 단어 단위로 바꾸는 글은 `KeepWordsText`(`keep_words.dart`), 애니메이션 시간과 곡선은 `motion.dart`, 아이콘은 `app_icon.dart`(`assets/icons/`)에 모은다.
-* `lib/main_design.dart` · `lib/design/` - Figma 시안을 옮긴 참고용 화면(스플래시 · 컴포넌트 · 로그인 · 회원가입 · 회원가입 완료 · 아이디와 비밀번호 찾기 · 홈과 바텀시트 · 주소검색 · 검색하기 · 즐겨찾기 · 매장)과 그 실행 파일(`flutter run -t lib/main_design.dart`). 실제 앱은 import 하지 않고, 실제 화면에 옮긴 뒤 함께 삭제한다.
+* `lib/main_design.dart` · `lib/design/` - Figma 시안을 옮긴 참고용 화면(스플래시 · 컴포넌트 · 로그인 · 회원가입 · 회원가입 완료 · 아이디와 비밀번호 찾기 · 홈과 바텀시트 · 주소검색 · 검색하기 · 즐겨찾기 · 매장 · 매장정보 · 메뉴상세)과 그 실행 파일(`flutter run -t lib/main_design.dart`). 실제 앱은 import 하지 않고, 실제 화면에 옮긴 뒤 함께 삭제한다.
 * `docs/화면-추가.md` - 화면을 얹는 방법.
 * `android/` · `ios/` - 플랫폼 설정. 번들 ID `kr.co.whaleerp.pickup` · 앱 이름 「웨일ERP 픽업」은 임시값이다.
 * 서버는 whale-erp-api 의 `/pickup/*` 모듈이다.
