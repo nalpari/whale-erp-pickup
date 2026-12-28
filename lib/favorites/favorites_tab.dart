@@ -405,7 +405,7 @@ class _RemoveButton extends StatelessWidget {
     onPressed: () => favorites.toggle(storeId),
     style: TextButton.styleFrom(
       foregroundColor: AppColors.primary,
-      textStyle: AppText.small,
+      textStyle: AppText.small.copyWith(fontFamily: AppText.family),
       padding: const EdgeInsets.symmetric(horizontal: 4),
     ),
     icon: const Icon(Icons.star, size: 14),

@@ -120,7 +120,7 @@ class ListChip extends StatelessWidget {
       foregroundColor: on ? Colors.white : AppColors.ink,
       side: on ? null : const BorderSide(color: AppColors.fieldLine),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      textStyle: const TextStyle(fontSize: 14),
+      textStyle: const TextStyle(fontFamily: AppText.family, fontSize: 14),
     ),
     child: child,
   );

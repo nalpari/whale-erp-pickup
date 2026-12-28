@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 /// 색 · 글자 값. 디자인 가이드가 나오기 전의 임시값이라 화면 코드에 직접 쓰지 않고 여기서만 바꾼다.
-/// 글꼴은 기기 기본 글꼴이다.
+/// 글꼴은 Pretendard 이고 [buildAppTheme] 이 앱 전체에 적용한다.
 abstract final class AppColors {
   static const primary = Color(0xFF4D4DDC);
   static const ink = Color(0xFF172236);
@@ -26,6 +26,9 @@ abstract final class AppSpace {
 }
 
 abstract final class AppText {
+  /// 버튼의 textStyle 처럼 테마 글자를 이어받지 않고 통째로 바꾸는 곳에는 직접 넣는다.
+  static const family = 'Pretendard';
+
   static const title = TextStyle(
     fontSize: 19,
     fontWeight: FontWeight.w700,
@@ -65,6 +68,7 @@ abstract final class AppText {
 }
 
 ThemeData buildAppTheme() => ThemeData(
+  fontFamily: AppText.family,
   colorScheme: ColorScheme.fromSeed(
     seedColor: AppColors.primary,
     primary: AppColors.primary,
