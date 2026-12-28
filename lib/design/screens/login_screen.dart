@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../navigation/app_nav.dart';
+import '../../navigation/screens.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/input_box.dart';
@@ -8,8 +10,10 @@ import '../../widgets/motion.dart';
 import '../../widgets/pickup_logo.dart';
 import '../../widgets/select_options.dart';
 import '../../widgets/top_nav.dart';
+import 'find_account_screen.dart';
 
-/// 로그인 시안(Figma 3:298). 참고용이라 로그인 · 입력 확인 · 화면 이동은 하지 않는다.
+/// 로그인 시안(Figma 3:298). 참고용이라 로그인과 입력 확인은 하지 않는다.
+/// 찾기 링크 두 개만 아이디 · 비밀번호 찾기 시안의 해당 탭으로 이어진다.
 class LoginSampleScreen extends StatefulWidget {
   const LoginSampleScreen({super.key});
 
@@ -119,14 +123,14 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _link('아이디 찿기'),
+                _link('아이디 찿기', FindTab.id),
                 Container(
                   width: 1,
                   height: 11,
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   color: AppColors.soft,
                 ),
-                _link('비밀번호 찿기'),
+                _link('비밀번호 찿기', FindTab.password),
               ],
             ),
           ],
@@ -137,8 +141,14 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
     ],
   );
 
-  Widget _link(String text) => Tappable(
-    onTap: _none,
+  Widget _link(String text, FindTab tab) => Tappable(
+    onTap: () => appNav.push<void>(
+      AppScreen.search,
+      args: BackScope(
+        screen: AppScreen.search,
+        child: FindAccountSampleScreen(tab: tab),
+      ),
+    ),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       child: Center(

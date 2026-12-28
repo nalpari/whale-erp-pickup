@@ -107,7 +107,7 @@ void main() {
       tester.widget<ToggleOption>(find.byType(ToggleOption)).value,
       isTrue,
     );
-    for (final text in ['LOGIN', '아이디 찿기', '비밀번호 찿기', 'WHALE ORDER 회원가입']) {
+    for (final text in ['LOGIN', 'WHALE ORDER 회원가입']) {
       await tester.tap(find.text(text));
     }
     await tester.pumpAndSettle();

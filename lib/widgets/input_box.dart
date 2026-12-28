@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 
 import 'app_icon.dart';
 import 'app_theme.dart';
@@ -21,6 +22,7 @@ class InputBox extends StatefulWidget {
     this.readOnly = false,
     this.password = false,
     this.keyboardType,
+    this.inputFormatters,
     this.inputAction,
     this.autofillHints,
     this.onChanged,
@@ -49,6 +51,9 @@ class InputBox extends StatefulWidget {
   final bool readOnly;
   final bool password;
   final TextInputType? keyboardType;
+
+  /// 입력할 수 있는 글자와 길이를 제한한다.
+  final List<TextInputFormatter>? inputFormatters;
 
   /// 키보드 오른쪽 아래 버튼(다음 · 완료). 다음이면 다음 입력칸으로, 완료면 키보드를 내린다.
   final TextInputAction? inputAction;
@@ -133,6 +138,7 @@ class _InputBoxState extends State<InputBox> {
               autocorrect: !widget.password,
               enableSuggestions: !widget.password,
               keyboardType: widget.keyboardType,
+              inputFormatters: widget.inputFormatters,
               textInputAction: widget.inputAction,
               autofillHints: widget.autofillHints,
               onChanged: widget.onChanged,

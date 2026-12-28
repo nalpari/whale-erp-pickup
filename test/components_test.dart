@@ -84,7 +84,7 @@ void main() {
       tester
           .widgetList<ListTile>(find.byType(ListTile))
           .map((e) => (e.title! as Text).data),
-      ['스플래시', '컴포넌트', '로그인', '회원가입', '회원가입 완료'],
+      ['스플래시', '컴포넌트', '로그인', '회원가입', '회원가입 완료', '아이디 찾기', '비밀번호 찾기'],
     );
     await tester.tap(find.text('컴포넌트'));
     await tester.pumpAndSettle();

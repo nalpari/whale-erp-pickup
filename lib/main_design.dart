@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import 'design/screens/components.dart';
+import 'design/screens/find_account_screen.dart';
 import 'design/screens/login_screen.dart';
 import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
@@ -33,6 +34,20 @@ const _designs = <(String?, List<(String, Widget)>)>[
       (
         '회원가입 완료',
         BackScope(screen: AppScreen.search, child: SignUpDoneSampleScreen()),
+      ),
+      (
+        '아이디 찾기',
+        BackScope(
+          screen: AppScreen.search,
+          child: FindAccountSampleScreen(tab: FindTab.id),
+        ),
+      ),
+      (
+        '비밀번호 찾기',
+        BackScope(
+          screen: AppScreen.search,
+          child: FindAccountSampleScreen(tab: FindTab.password),
+        ),
       ),
     ],
   ),

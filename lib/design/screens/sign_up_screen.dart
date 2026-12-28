@@ -11,6 +11,7 @@ import '../../widgets/input_text.dart';
 import '../../widgets/select_options.dart';
 import '../../widgets/top_nav.dart';
 import '../../widgets/white_card.dart';
+import '../account_rules.dart';
 import 'sign_up_done_screen.dart';
 
 /// 약관(MBR-47). (글자, 필수, 「보기」 있음).
@@ -25,13 +26,6 @@ const _terms = [
 
 /// 이미 가입한 이메일의 예시. 서버가 없어 화면 안에서만 비교한다.
 const _usedEmail = 'haeun.lee@gmail.com';
-
-final _emailRule = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
-
-/// 영문 · 숫자 · 특수문자를 모두 포함한 8~20자(MBR-14).
-final _passwordRule = RegExp(
-  r'^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[!-/:-@\[-`{-~])[!-~]{8,20}$',
-);
 
 enum _EmailCheck { none, usable, used }
 
@@ -61,7 +55,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
   bool get _ready =>
       _open &&
       _same &&
-      _passwordRule.hasMatch(_password.text) &&
+      passwordRule.hasMatch(_password.text) &&
       _name.text.trim().isNotEmpty &&
       _phone.text.trim().isNotEmpty &&
       [
@@ -199,7 +193,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
       AppButton.look(
         '중복확인',
         ButtonLook.gray,
-        onTap: _emailRule.hasMatch(_email.text.trim()) ? _checkEmail : null,
+        onTap: emailRule.hasMatch(_email.text.trim()) ? _checkEmail : null,
       ),
       const SizedBox(height: 12),
       InputNote(
