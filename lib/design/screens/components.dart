@@ -256,6 +256,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
         onCart: () => setState(() => _cart++),
       ),
     ),
+    ('머리줄 — 풀팝업은 오른쪽 끝에 X', const TopNav(title: '주소검색', onClose: _none)),
     (
       '하단 메뉴',
       BottomNav(
@@ -311,6 +312,20 @@ class _ComponentsPageState extends State<ComponentsPage> {
         orders: 34,
         distance: '58m 도보 1분',
         onTap: _none,
+      ),
+    ),
+    (
+      'Store — 준비중과 [찜 삭제]',
+      const StoreTile(
+        photo: _iced,
+        name: '힘이나는커피생활 무교점',
+        menus: '말차코튼딸기라떼, 아메리카노',
+        favorites: 28,
+        orders: 34,
+        distance: '58m 도보 1분',
+        closed: true,
+        onTap: _none,
+        onUnfavorite: _none,
       ),
     ),
     (

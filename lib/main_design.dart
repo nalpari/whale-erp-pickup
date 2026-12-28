@@ -3,10 +3,14 @@
 //   flutter run -t lib/main_design.dart
 import 'package:flutter/material.dart';
 
+import 'design/sample_stores.dart';
+import 'design/screens/address_screen.dart';
 import 'design/screens/components.dart';
 import 'design/screens/find_account_screen.dart';
-import 'design/screens/home_screen.dart';
+import 'design/screens/home_screen.dart' show HomeSheet;
+import 'design/screens/home_tabs.dart';
 import 'design/screens/login_screen.dart';
+import 'design/screens/search_screen.dart';
 import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
 import 'design/screens/splash_screen.dart';
@@ -63,21 +67,21 @@ const _designs = <(String?, List<(String, Widget)>)>[
         '홈',
         BackScope(
           screen: AppScreen.search,
-          child: HomeSampleScreen(place: _firstPlace, places: samplePlaces),
+          child: HomeSampleTabs(place: _firstPlace, places: samplePlaces),
         ),
       ),
       (
         '위치 설정(주소 없음)',
         BackScope(
           screen: AppScreen.search,
-          child: HomeSampleScreen(sheet: HomeSheet.place),
+          child: HomeSampleTabs(sheet: HomeSheet.place),
         ),
       ),
       (
         '위치 설정(주소 있음)',
         BackScope(
           screen: AppScreen.search,
-          child: HomeSampleScreen(
+          child: HomeSampleTabs(
             place: _secondPlace,
             places: samplePlaces,
             sheet: HomeSheet.place,
@@ -88,10 +92,36 @@ const _designs = <(String?, List<(String, Widget)>)>[
         '정렬 방식',
         BackScope(
           screen: AppScreen.search,
-          child: HomeSampleScreen(
+          child: HomeSampleTabs(
             place: _firstPlace,
             places: samplePlaces,
             sheet: HomeSheet.sort,
+          ),
+        ),
+      ),
+      (
+        '주소검색',
+        BackScope(
+          screen: AppScreen.addressSearch,
+          child: AddressSampleScreen(query: '판교역로 146'),
+        ),
+      ),
+      (
+        '검색하기',
+        BackScope(
+          screen: AppScreen.search,
+          child: SearchSampleScreen(place: _firstPlace, query: '아메리카노'),
+        ),
+      ),
+      (
+        '즐겨찾기',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleTabs(
+            favorites: true,
+            place: _firstPlace,
+            places: samplePlaces,
+            query: '아메리카노',
           ),
         ),
       ),
@@ -101,7 +131,7 @@ const _designs = <(String?, List<(String, Widget)>)>[
 
 void main() {
   // 시안은 화면 목록(AppScreen)에 없다. 뒤로가기 규칙만 빌려 쓰려고
-  // 목록은 탭 첫 화면(home), 시안은 하위 화면(search) 자리에 연다.
+  // 목록은 탭 첫 화면(home), 시안은 하위 화면(search)이나 풀팝업(addressSearch) 자리에 연다.
   appNav.builder = (screen, args) =>
       screen == AppScreen.home ? const _DesignList() : args! as Widget;
   runApp(const DesignApp());
@@ -148,7 +178,10 @@ class _DesignList extends StatelessWidget {
               ),
               title: Text(name, style: AppText.body),
               trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
-              onTap: () => appNav.push<void>(AppScreen.search, args: design),
+              onTap: () => appNav.push<void>(
+                design is BackScope ? design.screen! : AppScreen.search,
+                args: design,
+              ),
             ),
         ],
       ],

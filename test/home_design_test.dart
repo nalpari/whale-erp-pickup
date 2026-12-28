@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/sample_stores.dart';
+import 'package:pickup/design/screens/address_screen.dart';
 import 'package:pickup/design/screens/home_screen.dart';
+import 'package:pickup/design/screens/home_tabs.dart';
 import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/widgets/app_theme.dart';
@@ -61,8 +64,10 @@ Finder _inSheet(String text) =>
     find.descendant(of: find.byType(LayerSheet), matching: find.text(text));
 
 void main() {
+  setUp(() => appNav.builder = (_, args) => args! as Widget);
+
   testWidgets('시안과 칸의 자리와 크기가 같다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     Rect box(String text) => tester.getRect(
       find.ancestor(of: find.text(text), matching: find.byType(Tappable)).first,
     );
@@ -72,7 +77,7 @@ void main() {
     expect(search.size, const Size(331, 52));
     expect((at(box(_first).top), box(_first).height), (60, 52));
     expect(at(box('영업중').top), 130);
-    expect((box('가까운 순').width, box('초기화').width), (106, 106));
+    expect(box('가까운 순').width, closeTo(319 / 3, 0.01));
     final reorder = tester.getRect(find.byType(ReorderTile).first);
     expect((reorder.left, at(reorder.top), reorder.width), (22, 290, 253));
     final store = tester.getRect(find.byType(StoreTile).first);
@@ -100,7 +105,7 @@ void main() {
         .top;
     const guide = '선택한 위치에서 가까운 매장을 보여 줍니다.';
 
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     await _tap(tester, '가까운 순');
     final sorts = [for (final s in HomeSort.values) s.label];
     expect(text(sorts[0]).top - line(), 24 - trim);
@@ -114,10 +119,10 @@ void main() {
     await _tap(tester, sorts.first);
 
     // 강조된 주소가 처음 · 가운데 · 끝일 때 모두 같은 간격이다.
-    for (final at in [0, 1, 4]) {
+    for (final at in [0, 1, 3]) {
       await _show(
         tester,
-        HomeSampleScreen(place: samplePlaces[at], places: samplePlaces),
+        HomeSampleTabs(place: samplePlaces[at], places: samplePlaces),
       );
       await _tap(tester, samplePlaces[at]);
       expect(text(guide).top - line(), 24 - trim);
@@ -154,7 +159,7 @@ void main() {
       }
     }
 
-    await _show(tester, const HomeSampleScreen());
+    await _show(tester, const HomeSampleTabs());
     await _tap(tester, '설정한 위치가 없습니다');
     expect(text(guide).top - line(), 42 - trim);
     expect(
@@ -165,7 +170,7 @@ void main() {
   });
 
   testWidgets('영업중을 켜면 준비중 점포가 제외되고 개수도 바뀐다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     expect(find.byType(StoreTile), findsNWidgets(8));
     expect(find.text('8'), findsOneWidget);
 
@@ -182,7 +187,7 @@ void main() {
   });
 
   testWidgets('정렬을 바꾸면 순서와 버튼 글자가 바뀌고 시트가 닫힌다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     expect(_names(tester).take(2), ['힘이나는커피생활 무교점', '고래커피 시청점']);
 
     await _tap(tester, '가까운 순');
@@ -198,7 +203,7 @@ void main() {
   });
 
   testWidgets('초기화는 정렬과 영업중만 되돌리고 위치는 유지한다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     await _tap(tester, _first);
     await _tap(tester, samplePlaces[2]);
     await _tap(tester, '영업중');
@@ -212,8 +217,8 @@ void main() {
     expect(find.text(samplePlaces[2]), findsOneWidget);
   });
 
-  testWidgets('주소 5개가 별칭 없이 보이고 누르면 기준 위치가 바뀐다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+  testWidgets('주소 4개가 별칭 없이 보이고 누르면 기준 위치가 바뀐다', (tester) async {
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     await _tap(tester, _first);
     for (final p in samplePlaces) {
       expect(_inSheet(p), findsOneWidget);
@@ -231,20 +236,24 @@ void main() {
     await _tap(tester, '수정');
     expect(find.byType(LayerSheet), findsOneWidget);
 
-    await _tap(tester, samplePlaces[4]);
+    await _tap(tester, samplePlaces[3]);
     expect(find.byType(LayerSheet), findsNothing);
-    expect(find.text(samplePlaces[4]), findsOneWidget);
+    expect(find.text(samplePlaces[3]), findsOneWidget);
     expect(find.text(_first), findsNothing);
     expect(find.text('58m 도보 1분'), findsOneWidget);
   });
 
-  testWidgets('현재 위치 사용은 버튼 글자를 바꾸고 주소 검색은 닫기만 한다', (tester) async {
-    await _show(tester, const HomeSampleScreen());
+  testWidgets('현재 위치 사용은 버튼 글자를 바꾸고 주소 검색은 주소검색을 연다', (tester) async {
+    await _show(tester, const HomeSampleTabs());
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
     await _tap(tester, '설정한 위치가 없습니다');
     expect(_inSheet('수정'), findsNothing);
     await _tap(tester, '주소 검색');
     expect(find.byType(LayerSheet), findsNothing);
+    expect(find.byType(AddressSampleScreen), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddressSampleScreen), findsNothing);
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
 
     await _tap(tester, '설정한 위치가 없습니다');
@@ -255,7 +264,7 @@ void main() {
   });
 
   testWidgets('위치가 없으면 동 주소와 주문많은 순이고 가까운 순은 위치부터 묻는다', (tester) async {
-    await _show(tester, const HomeSampleScreen());
+    await _show(tester, const HomeSampleTabs());
     expect(find.text('중구 무교동'), findsOneWidget);
     expect(find.textContaining('도보'), findsNothing);
     expect(find.text('주문많은 순'), findsOneWidget);
@@ -280,18 +289,18 @@ void main() {
   testWidgets('보일 점포가 없을 때의 문구', (tester) async {
     await _show(
       tester,
-      HomeSampleScreen(place: _first, stores: [sampleStores.first]),
+      HomeSampleTabs(place: _first, stores: [sampleStores.first]),
     );
     await _tap(tester, '영업중');
     expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
 
-    await _show(tester, HomeSampleScreen(place: _first, stores: const []));
+    await _show(tester, HomeSampleTabs(place: _first, stores: const []));
     expect(find.text('주변 매장이 없습니다.'), findsOneWidget);
   });
 
   testWidgets('시트는 어둠 · 아래로 끌기 · 뒤로가기로 닫힌다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     for (final close in <Future<void> Function()>[
       () => tester.tapAt(const Offset(180, 40)),
       () => tester.fling(find.text('정렬 방식'), const Offset(0, 300), 1500),
@@ -309,7 +318,7 @@ void main() {
   testWidgets('동작 줄이기면 시트가 움직이지 않고 바로 보인다', (tester) async {
     await _show(
       tester,
-      HomeSampleScreen(place: _first, places: samplePlaces),
+      HomeSampleTabs(place: _first, places: samplePlaces),
       still: true,
     );
     await tester.tap(find.text('가까운 순'));
@@ -323,7 +332,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final (name, title, rows) in [
       ('위치 설정(주소 없음)', '위치 설정', 0),
-      ('위치 설정(주소 있음)', '위치 설정', 5),
+      ('위치 설정(주소 있음)', '위치 설정', 4),
       ('정렬 방식', '정렬 방식', 0),
     ]) {
       await tester.scrollUntilVisible(
@@ -355,7 +364,7 @@ void main() {
     for (final text in [1.0, 2.0, 3.0]) {
       await _show(
         tester,
-        HomeSampleScreen(place: _first, places: samplePlaces),
+        HomeSampleTabs(place: _first, places: samplePlaces),
         size: const Size(320, 568),
         text: text,
       );
@@ -404,7 +413,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     expect(
       tester.getSemantics(find.text('영업중')),
       isSemantics(label: '영업중', isButton: true, isSelected: false),
@@ -427,7 +436,7 @@ void main() {
   });
 
   testWidgets('재주문 카드 5개를 넘기면 다음 카드가 맨 앞에 멈춘다', (tester) async {
-    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     final cards = find.byType(ReorderTile);
     expect(cards, findsNWidgets(5));
     double left(int i) => tester.getRect(cards.at(i)).left;

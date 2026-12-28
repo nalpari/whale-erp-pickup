@@ -88,7 +88,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 1200);
+      ..physicalSize = const Size(375, 1400);
     addTearDown(tester.view.reset);
     design.main();
     await tester.pumpAndSettle();
@@ -108,6 +108,9 @@ void main() {
         '위치 설정(주소 없음)',
         '위치 설정(주소 있음)',
         '정렬 방식',
+        '주소검색',
+        '검색하기',
+        '즐겨찾기',
       ],
     );
     await tester.tap(find.text('컴포넌트'));
@@ -130,12 +133,12 @@ void main() {
       (ToggleOption, 2),
       (RadioOption<int>, 2),
       (SegmentTab, 1),
-      (TopNav, 1),
+      (TopNav, 2),
       (BottomNav, 1),
       (CountStepper, 2), // 주문 카드 안에 하나 더 있다.
       (AppFooter, 1),
       (ReorderTile, 1),
-      (StoreTile, 1),
+      (StoreTile, 2),
       (SearchTile, 1),
       (PriceTile, 1),
       (OrderTile, 1),
