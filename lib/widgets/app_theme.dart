@@ -14,6 +14,9 @@ abstract final class AppColors {
   static const tabLine = Color(0xFFE9EDF3);
   static const tabOff = Color(0xFFC4C7CC);
 
+  /// 스플래시 바탕.
+  static const navy = Color(0xFF384254);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 }

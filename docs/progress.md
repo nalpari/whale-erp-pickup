@@ -18,7 +18,8 @@
 | PR 리뷰 | `.github/workflows/pr-agent.yml`(pr-agent 한국어 리뷰 → Buzz) | 🟡 저장소 시크릿 `OPENROUTER_KEY` · `BUZZ_PRIVATE_KEY`가 있어야 돈다 |
 | PR 규칙 검사 | `.github/workflows/pr-rules.yml` 「문구 규칙」(`.dart` 포함) · 「뒤로가기 규칙」(Dart, `back-navigation-check.mjs`) | ✅ |
 | 커밋 훅 | `.githooks/pre-commit`(앱 코드 커밋에 이 문서 갱신 강제) | ✅ 클론마다 `git config core.hooksPath .githooks` |
-| 아이콘 · 스플래시 | Flutter 기본 | ❌ 시안이 나오면 넣는다 |
+| 아이콘 · 스플래시 | Flutter 기본. 스플래시 시안은 참고용 화면으로만 있다(`lib/design/`) | 🟡 네이티브 실행 화면 적용과 아이콘 시안은 남은 일이다 |
+| 디자인 가이드 | `lib/main_design.dart` · `lib/design/screens/` — Figma 시안을 옮긴 참고용 화면(지금은 스플래시). 실제 앱에서 import 하지 않는다 | 🟡 실제 화면에 옮긴 뒤 함께 삭제한다(`docs/plans/2026-12-28-디자인-가이드.md`) |
 | 화면 이동 · 뒤로가기 | `lib/navigation/` — 화면 목록 · 공통 뒤로가기 · 공통 머리줄 · 위에 뜬 것부터 닫기 · 입력 중 이탈 · 결제 대기 막기(PL-NAVBCK) | 🟡 풀팝업 · 비회원 탭 → 로그인 · 푸시 주소 함수는 해당 화면을 만들 때(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`) |
 | 아래 탭 · 테마 | `lib/home_shell.dart` 홈 · 찜 · 주문내역 · 마이페이지, `lib/widgets/app_theme.dart` | 🟡 색 · 크기는 디자인 캡처에서 옮겼다. 글꼴은 Pretendard 1.3.9(`assets/fonts/`, 굵기 400 · 500 · 600 · 700). 주문내역 · 마이페이지 탭 내용은 「준비 중」 |
 | 서버 호출부 | `lib/api/api_client.dart` — `PICKUP_API_URL`, 15초 제한, 오류 문구 변환, 개발 빌드의 가상 고객 번호(`PICKUP_DEV_CUSTOMER`) | ✅ 고객 인증이 생기면 가상 고객 번호 대신 로그인 토큰을 싣는다 |
@@ -31,7 +32,7 @@
 1. 번들 ID · 앱 이름 확정 (외부 등록 전)
 2. 디자인 가이드가 나오면 점포 화면 모양 맞추기 · 찜 · 장바구니
 3. 저장소 시크릿(`OPENROUTER_KEY` · `BUZZ_PRIVATE_KEY`) 확인 — pr-agent 리뷰가 돌게
-4. 아이콘 · 스플래시 시안
+4. 스플래시 시안을 네이티브 실행 화면에 적용 · 아이콘 시안
 5. 결제창 방식 — 계약 PG 가 정해지면 정한다
 6. 홈 · 위치 후속
    - Android 11 이하는 `forceLocationManager` 가 GPS 만 써서 실내에서 자주 실패한다. 다른 방법을 찾는다(앞서 읽은 옛 위치로 대신하지는 않는다)
@@ -75,3 +76,4 @@
 - 2026-12-24 · 3dc52ea · 점포 · 메뉴 검색(`lib/search/`)과 즐겨찾기 목록 · 점포 메인 [찜](`lib/favorites/`)을 추가. 홈 · 검색 · 즐겨찾기가 기준 위치 · 카드 · 목록 조각 · 찜 상태를 함께 쓰고, 앱 복귀 때 4분 지난 카드를 다시 받음. 화면 낭독기 이름 보강. 테스트 18건 추가
 - 2026-12-24 · 53aafe2 · 리뷰 반영: 숨김 점포도 4분 뒤 · [초기화] 때 다시 받음, 전송이 끝난 뒤 도착한 옛 조회 값을 쓰지 않음, 보일 카드가 모두 있으면 [다시 시도]를 거둠, 실패한 검색어로 다시 찾음, 위치 시트를 닫은 뒤 화면이 닫혔으면 멈춤, 찜 전송이 끝나면 열린 찜 탭이 다시 받음. 확정 반영: 준비중 점포는 사진 위에 「준비중」, 검색 [영업중]으로 모두 가려지면 「영업중인 매장이 없습니다.」, 「이 메뉴를 파는 매장」 점포명 강조. 테스트 7건 추가
 - 2026-12-28 · 573fa6a · 앱 전체 글꼴을 Pretendard 1.3.9 로 변경(`assets/fonts/` 굵기 넷 · 라이선스, 글꼴 파일 합계 약 6.3MB). 테마 글꼴을 이어받지 않는 버튼 세 곳에는 글꼴을 직접 지정. 테스트 1건 추가
+- 2026-12-28 · 573fa6a · Figma 스플래시(3:120)를 참고용 화면으로 추가. 디자인 가이드 실행 파일(`lib/main_design.dart`)과 `lib/design/`, 실제 앱에서도 쓸 로고(`PickupLogo`, `assets/images/`)와 바탕색(`AppColors.navy`)을 넣음. 테스트 2건 추가

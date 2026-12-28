@@ -62,6 +62,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/images/
     # 글꼴 라이선스는 글꼴과 함께 배포해야 한다.
     - assets/fonts/Pretendard-LICENSE.txt
 
