@@ -87,6 +87,8 @@ class AppButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(small ? 8 : 12),
           ),
           splashFactory: look == null ? null : NoSplash.splashFactory,
+          // 켜지고 꺼질 때 색이 바뀌는 시간.
+          animationDuration: look == null ? null : AppMotion.check,
           textStyle: TextStyle(
             fontFamily: AppText.family,
             fontSize: fontSize,

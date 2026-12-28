@@ -319,7 +319,12 @@ class PriceTile extends StatelessWidget {
         ),
       ],
       const SizedBox(height: 4),
-      _Price(price, originalPrice, color: AppColors.ink, strike: AppColors.sub),
+      PriceLine(
+        price,
+        originalPrice,
+        color: AppColors.ink,
+        strike: AppColors.sub,
+      ),
     ],
   );
 }
@@ -384,7 +389,7 @@ class OrderTile extends StatelessWidget {
                     name,
                     style: AppText.itemName.copyWith(color: AppColors.dark),
                   ),
-                  _Price(
+                  PriceLine(
                     price,
                     originalPrice,
                     color: AppColors.dark,
@@ -584,10 +589,12 @@ class _IconText extends StatelessWidget {
   );
 }
 
-class _Price extends StatelessWidget {
-  const _Price(
+/// 금액과 취소선 그은 할인 전 금액.
+class PriceLine extends StatelessWidget {
+  const PriceLine(
     this.price,
     this.original, {
+    super.key,
     required this.color,
     required this.strike,
   });

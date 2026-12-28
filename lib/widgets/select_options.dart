@@ -17,6 +17,7 @@ class CheckOption extends StatelessWidget {
     this.required,
     this.strong = false,
     this.onView,
+    this.amount,
   });
 
   final String label;
@@ -31,6 +32,9 @@ class CheckOption extends StatelessWidget {
 
   /// 있으면 줄 오른쪽 끝에 「보기」를 표시한다. 체크와 따로 눌린다.
   final VoidCallback? onView;
+
+  /// 있으면 줄 오른쪽 끝에 보이는 금액(「+500원」). 켜져도 색이 그대로다.
+  final String? amount;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +69,7 @@ class CheckOption extends StatelessWidget {
     style: strong
         ? AppText.itemName.copyWith(color: AppColors.sub)
         : AppText.item,
+    amount: amount,
     on: value,
     checked: value,
     onTap: onChanged == null ? null : () => onChanged!(!value),
@@ -95,6 +100,7 @@ class RadioOption<T> extends StatelessWidget {
     required this.value,
     required this.groupValue,
     required this.onChanged,
+    this.amount,
   });
 
   final String label;
@@ -102,11 +108,16 @@ class RadioOption<T> extends StatelessWidget {
   final T? groupValue;
   final ValueChanged<T>? onChanged;
 
+  /// 있으면 줄 오른쪽 끝에 보이는 금액(「+300원」). 글자와 함께 켜진 색이 된다.
+  final String? amount;
+
   @override
   Widget build(BuildContext context) {
     final on = value == groupValue;
     return _OptionRow(
       label: label,
+      amount: amount,
+      amountTints: true,
       on: on,
       checked: on,
       grouped: true,
@@ -192,6 +203,8 @@ class _OptionRow extends StatelessWidget {
     required this.label,
     this.required,
     this.style = AppText.item,
+    this.amount,
+    this.amountTints = false,
     required this.on,
     this.checked,
     this.toggled,
@@ -203,6 +216,10 @@ class _OptionRow extends StatelessWidget {
   final String label;
   final bool? required;
   final TextStyle style;
+  final String? amount;
+
+  /// 켜지면 금액도 색이 바뀌는지.
+  final bool amountTints;
   final bool on;
   final bool? checked;
   final bool? toggled;
@@ -230,6 +247,7 @@ class _OptionRow extends StatelessWidget {
             control,
             const SizedBox(width: 8),
             Flexible(
+              fit: amount == null ? FlexFit.loose : FlexFit.tight,
               child: AnimatedDefaultTextStyle(
                 duration: AppMotion.check,
                 curve: AppMotion.curve,
@@ -253,6 +271,18 @@ class _OptionRow extends StatelessWidget {
                       ),
               ),
             ),
+            if (amount != null) ...[
+              const SizedBox(width: 8),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.check,
+                curve: AppMotion.curve,
+                style: AppText.itemSub.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: on && amountTints ? AppColors.primary : AppColors.ink,
+                ),
+                child: Text(amount!),
+              ),
+            ],
           ],
         ),
       ),
