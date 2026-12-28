@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'design/screens/components.dart';
 import 'design/screens/find_account_screen.dart';
+import 'design/screens/home_screen.dart';
 import 'design/screens/login_screen.dart';
 import 'design/screens/sign_up_done_screen.dart';
 import 'design/screens/sign_up_screen.dart';
@@ -13,6 +14,10 @@ import 'navigation/app_nav.dart';
 import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
 import 'widgets/app_theme.dart';
+
+// 상수 목록의 원소는 상수로 쓸 수 없어 따로 적는다. samplePlaces 의 첫째 · 둘째 주소다.
+const _firstPlace = '서울 서대문구 연세로5다길 22';
+const _secondPlace = '경기 성남시 분당구 판교역로 146번길 20';
 
 /// 화면을 추가하면 여기에 한 줄을 넣는다. 앞의 이름은 묶음 제목이고 null 이면 묶지 않는다.
 const _designs = <(String?, List<(String, Widget)>)>[
@@ -47,6 +52,47 @@ const _designs = <(String?, List<(String, Widget)>)>[
         BackScope(
           screen: AppScreen.search,
           child: FindAccountSampleScreen(tab: FindTab.password),
+        ),
+      ),
+    ],
+  ),
+  (
+    '홈',
+    [
+      (
+        '홈',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleScreen(place: _firstPlace, places: samplePlaces),
+        ),
+      ),
+      (
+        '위치 설정(주소 없음)',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleScreen(sheet: HomeSheet.place),
+        ),
+      ),
+      (
+        '위치 설정(주소 있음)',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleScreen(
+            place: _secondPlace,
+            places: samplePlaces,
+            sheet: HomeSheet.place,
+          ),
+        ),
+      ),
+      (
+        '정렬 방식',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleScreen(
+            place: _firstPlace,
+            places: samplePlaces,
+            sheet: HomeSheet.sort,
+          ),
         ),
       ),
     ],

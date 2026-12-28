@@ -85,13 +85,30 @@ void main() {
   });
 
   testWidgets('가이드 목록에서 컴포넌트를 열고 돌아온다', (tester) async {
+    // 목록이 모두 보이는 높이.
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(375, 1200);
+    addTearDown(tester.view.reset);
     design.main();
     await tester.pumpAndSettle();
     expect(
       tester
           .widgetList<ListTile>(find.byType(ListTile))
           .map((e) => (e.title! as Text).data),
-      ['스플래시', '컴포넌트', '로그인', '회원가입', '회원가입 완료', '아이디 찾기', '비밀번호 찾기'],
+      [
+        '스플래시',
+        '컴포넌트',
+        '로그인',
+        '회원가입',
+        '회원가입 완료',
+        '아이디 찾기',
+        '비밀번호 찾기',
+        '홈',
+        '위치 설정(주소 없음)',
+        '위치 설정(주소 있음)',
+        '정렬 방식',
+      ],
     );
     await tester.tap(find.text('컴포넌트'));
     await tester.pumpAndSettle();

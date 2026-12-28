@@ -19,7 +19,7 @@
 | PR 규칙 검사 | `.github/workflows/pr-rules.yml` 「문구 규칙」(`.dart` 포함) · 「뒤로가기 규칙」(Dart, `back-navigation-check.mjs`) | ✅ |
 | 커밋 훅 | `.githooks/pre-commit`(앱 코드 커밋에 이 문서 갱신 강제) | ✅ 클론마다 `git config core.hooksPath .githooks` |
 | 아이콘 · 스플래시 | Flutter 기본. 스플래시 시안은 참고용 화면으로만 있다(`lib/design/`) | 🟡 네이티브 실행 화면 적용과 아이콘 시안은 남은 일이다 |
-| 디자인 가이드 | `lib/main_design.dart` · `lib/design/screens/` — Figma 시안을 옮긴 참고용 화면(스플래시, 로그인, 회원가입, 회원가입 완료, 아이디 · 비밀번호 찾기, 기본 컴포넌트를 모은 화면). 실제 앱에서 import 하지 않는다 | 🟡 실제 화면에 옮긴 뒤 함께 삭제한다(`docs/plans/2026-12-28-디자인-가이드.md`) |
+| 디자인 가이드 | `lib/main_design.dart` · `lib/design/screens/` — Figma 시안을 옮긴 참고용 화면(스플래시, 로그인, 회원가입, 회원가입 완료, 아이디 · 비밀번호 찾기, 홈과 바텀시트, 기본 컴포넌트를 모은 화면). 실제 앱에서 import 하지 않는다 | 🟡 실제 화면에 옮긴 뒤 함께 삭제한다(`docs/plans/2026-12-28-디자인-가이드.md`) |
 | 화면 이동 · 뒤로가기 | `lib/navigation/` — 화면 목록 · 공통 뒤로가기 · 공통 머리줄 · 위에 뜬 것부터 닫기 · 입력 중 이탈 · 결제 대기 막기(PL-NAVBCK) | 🟡 풀팝업 · 비회원 탭 → 로그인 · 푸시 주소 함수는 해당 화면을 만들 때(`docs/plans/2026-12-22-화면-이동-뒤로가기.md`) |
 | 아래 탭 · 테마 | `lib/home_shell.dart` 홈 · 찜 · 주문내역 · 마이페이지, `lib/widgets/app_theme.dart` | 🟡 색 · 크기는 디자인 캡처에서 옮겼다. 글꼴은 Pretendard 1.3.9(`assets/fonts/`, 굵기 400 · 500 · 600 · 700). 주문내역 · 마이페이지 탭 내용은 「준비 중」 |
 | 서버 호출부 | `lib/api/api_client.dart` — `PICKUP_API_URL`, 15초 제한, 오류 문구 변환, 개발 빌드의 가상 고객 번호(`PICKUP_DEV_CUSTOMER`) | ✅ 고객 인증이 생기면 가상 고객 번호 대신 로그인 토큰을 싣는다 |
@@ -89,3 +89,4 @@
 - 2026-12-28 · 7883973 · Figma 레이어 팝업(2109:4496)과 결과 없음 네 가지(2103:3990)를 `LayerPopup` · `EmptyView` 로 `lib/widgets/` 에 추가하고 가이드의 컴포넌트 화면에 넣음. 팝업은 `appNav.popup` 으로 띄운다. 기존 확인창과 화면은 바꾸지 않음. 테스트 9건 추가
 - 2026-12-28 · e8e3643 · 한글 줄이 단어 단위로 바뀌는 글 위젯 `KeepWordsText`(`lib/widgets/keep_words.dart`)를 추가하고 디자인 가이드 화면과 새 위젯의 여러 줄 글에 적용함. 기존 화면은 바꾸지 않음. 테스트 7건 추가
 - 2026-12-28 · e20e03d · Figma 바텀시트의 틀 `LayerSheet`(`appNav.layerSheet`)와 `SmallButton` 을 `lib/widgets/` 에 추가하고 장바구니 단추를 `CartButton` 으로 나눔. 점포 · 재주문 카드에 준비중 모양(`closed`)을 더하고 가이드의 컴포넌트 화면에 바텀시트를 넣음. 고객 앱의 기존 시트는 바꾸지 않음
+- 2026-12-28 · 833f5d5 · Figma 홈(13:1052)과 위치 설정 · 정렬 방식 바텀시트를 참고용 화면으로 추가하고 가이드 목록에 「홈」 묶음을 넣음. 정렬 · 영업중 · 초기화 · 위치 선택은 화면 안의 예시로 동작한다. 가로 로고 `PickupLogo.row` 를 더함. 고객 앱의 기존 홈은 바꾸지 않음. 테스트 14건 추가

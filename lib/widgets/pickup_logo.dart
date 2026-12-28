@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// 고래 · WHALE · PICKUP ORDER 를 묶은 로고. 기본은 어두운 바탕에 쓰는 밝은색이다.
-/// 그림은 Figma 「로고」(3:123, 진한색은 3:313)에서 받은 원본이다.
+/// 그림은 Figma 「로고」(3:123, 진한색은 3:313, 가로는 13:1314)에서 받은 원본이다.
 class PickupLogo extends StatelessWidget {
   const PickupLogo({super.key})
     : _name = 'pickup_logo',
@@ -13,6 +13,12 @@ class PickupLogo extends StatelessWidget {
     : _name = 'pickup_logo_dark',
       _width = 121,
       _height = 116;
+
+  /// 홈 머리줄에 쓰는 가로 로고. 고래 오른쪽에 글자가 온다.
+  const PickupLogo.row({super.key})
+    : _name = 'pickup_logo_row',
+      _width = 109,
+      _height = 46;
 
   final String _name;
   final double _width;

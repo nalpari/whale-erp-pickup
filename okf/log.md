@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈과 바텀시트 참고용 화면과 가로 로고를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 바텀시트 틀(`layer_sheet.dart`, `appNav.layerSheet`)과 작은 버튼(`small_button.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 단어 단위 줄바꿈 글 위젯(`keep_words.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 레이어 팝업(`layer_popup.dart`, `appNav.popup`)과 결과 없음 안내(`empty_view.dart`)를 Layout 에 반영했다.
