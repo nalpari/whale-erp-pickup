@@ -352,23 +352,25 @@ class _HomeSampleScreenState extends State<HomeSampleScreen> {
       const SizedBox(height: 8),
       Tappable(
         onTap: _openPlace,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.fromLTRB(0, 3, 18, 3),
+        // 시안의 선은 자리를 차지하지 않는다. Container 는 선만큼 안쪽으로 민다.
+        child: DecoratedBox(
           decoration: _outline(12),
-          child: Row(
-            children: [
-              const SizedBox.square(
-                dimension: 44,
-                child: Center(child: AppIcon('pin', size: 22)),
-              ),
-              Expanded(
-                child: KeepWordsText(
-                  _place ?? '설정한 위치가 없습니다',
-                  style: AppText.item,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 4, 18, 4),
+            child: Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 44,
+                  child: Center(child: AppIcon('pin', size: 22)),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: KeepWordsText(
+                    _place ?? '설정한 위치가 없습니다',
+                    style: AppText.item,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -772,14 +774,14 @@ class _PlaceSheet extends StatelessWidget {
         ),
       ],
     ),
-    child: Padding(
-      padding: places.isEmpty
-          ? const EdgeInsets.symmetric(vertical: 36)
-          : const EdgeInsets.only(top: 18, bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KeepWordsText(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: places.isEmpty
+              ? const EdgeInsets.symmetric(vertical: 42 - _trim)
+              : const EdgeInsets.only(top: 24 - _trim),
+          child: KeepWordsText(
             _guide,
             textAlign: places.isEmpty ? TextAlign.center : null,
             style: AppText.item.copyWith(
@@ -787,53 +789,100 @@ class _PlaceSheet extends StatelessWidget {
               color: AppColors.sub,
             ),
           ),
-          if (places.isNotEmpty) const SizedBox(height: 8),
-          for (final place in places)
-            _PlaceRow(
-              place,
-              selected: place == selected,
-              onTap: () => appNav.close(place),
-            ),
-        ],
-      ),
+        ),
+        for (final (i, place) in places.indexed)
+          _PlaceRow(
+            place,
+            selected: place == selected,
+            above: i == 0
+                ? _Beside.text
+                : places[i - 1] == selected
+                ? _Beside.box
+                : _Beside.row,
+            below: i == places.length - 1
+                ? _Beside.text
+                : places[i + 1] == selected
+                ? _Beside.box
+                : _Beside.row,
+            onTap: () => appNav.close(place),
+          ),
+        // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
+        if (places.isNotEmpty) const SizedBox(height: 34 - 24 + _trim),
+      ],
     ),
   );
 }
 
+/// 시안의 간격은 글자의 위아래 여백을 뺀 값이다. 15 크기 글자의 한쪽 여백.
+const _trim = 6.0;
+
+/// 주소 줄의 위나 아래에 있는 것. 누르지 않는 것, 다른 주소, 강조된 주소.
+enum _Beside { text, row, box }
+
+/// 줄 사이는 24 다. 빈 곳을 이웃한 줄과 겹치지 않게 나눠 누르는 칸으로 쓴다.
 class _PlaceRow extends StatelessWidget {
-  const _PlaceRow(this.place, {required this.selected, required this.onTap});
+  const _PlaceRow(
+    this.place, {
+    required this.selected,
+    required this.above,
+    required this.below,
+    required this.onTap,
+  });
 
   final String place;
   final bool selected;
+  final _Beside above;
+  final _Beside below;
   final VoidCallback onTap;
 
+  /// 이웃이 다른 주소면 반씩 나누고, 아니면 이 줄이 모두 쓴다.
+  static double _space(_Beside beside) => switch (beside) {
+    _Beside.text => 24 - _trim * 2,
+    _Beside.row => 12 - _trim,
+    _Beside.box => 24 - _trim,
+  };
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(vertical: selected ? 8 : 0),
-    child: Tappable(
-      onTap: onTap,
-      selected: selected,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        alignment: Alignment.centerLeft,
-        padding: selected
-            ? const EdgeInsets.symmetric(horizontal: 18, vertical: 18)
-            : const EdgeInsets.symmetric(vertical: 4),
-        decoration: selected
-            ? BoxDecoration(
-                color: AppColors.page,
-                borderRadius: BorderRadius.circular(18),
-              )
-            : null,
-        child: KeepWordsText(
-          place,
-          style: AppText.item.copyWith(
-            color: selected ? AppColors.primary : AppColors.sub,
+  Widget build(BuildContext context) {
+    final text = KeepWordsText(
+      place,
+      style: AppText.item.copyWith(
+        color: selected ? AppColors.primary : AppColors.sub,
+      ),
+    );
+    if (!selected) {
+      return Tappable(
+        onTap: onTap,
+        selected: false,
+        child: Padding(
+          padding: EdgeInsets.only(top: _space(above), bottom: _space(below)),
+          child: text,
+        ),
+      );
+    }
+    return Padding(
+      // 이웃한 주소가 있으면 사이의 빈 곳은 그 줄이 쓴다.
+      padding: EdgeInsets.only(
+        top: above == _Beside.text ? 24 - _trim : 0,
+        bottom: below == _Beside.text ? 24 - _trim : 0,
+      ),
+      child: Tappable(
+        onTap: onTap,
+        selected: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 24 - _trim,
           ),
+          decoration: BoxDecoration(
+            color: AppColors.page,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: text,
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 정렬 방식 시트(Figma 2095:3478).
@@ -845,28 +894,29 @@ class _SortSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayerSheet(
     title: '정렬 방식',
-    child: Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final sort in HomeSort.values)
-            Tappable(
-              onTap: () => appNav.close(sort),
-              selected: sort == selected,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
-                alignment: Alignment.centerLeft,
-                child: KeepWordsText(
-                  sort.label,
-                  style: sort == selected
-                      ? AppText.itemName.copyWith(color: AppColors.primary)
-                      : AppText.item,
-                ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final sort in HomeSort.values)
+          Tappable(
+            onTap: () => appNav.close(sort),
+            selected: sort == selected,
+            // 줄 시작 간격은 37 이다. 줄 사이 빈 곳을 반씩 나눠 누르는 칸으로 쓰고,
+            // 첫 줄은 구분선까지 쓴다.
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: sort == HomeSort.values.first ? 24 - _trim : 7,
+                bottom: sort == HomeSort.values.last ? 14 - _trim : 7,
+              ),
+              child: KeepWordsText(
+                sort.label,
+                style: sort == selected
+                    ? AppText.itemName.copyWith(color: AppColors.primary)
+                    : AppText.item,
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     ),
   );
 }

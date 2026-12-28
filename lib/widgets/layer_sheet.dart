@@ -54,10 +54,11 @@ class LayerSheet extends StatelessWidget {
               ),
             ),
           ),
-          // 시안은 글자의 위아래 여백을 뺀 간격이다. 줄 높이와 버튼 칸(44)의 여백만큼 줄인다.
+          // 시안은 글자의 위아래 여백을 뺀 간격이다. 줄 높이와 버튼 칸(44)의 여백,
+          // 여백 안에 그려진 구분선(1)만큼 줄인다.
           Container(
             margin: EdgeInsets.only(top: action == null ? 26 : 27),
-            padding: EdgeInsets.only(bottom: action == null ? 8 : 5),
+            padding: EdgeInsets.only(bottom: action == null ? 7 : 4),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: AppColors.sheetLine)),
             ),

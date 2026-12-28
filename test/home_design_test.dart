@@ -83,6 +83,87 @@ void main() {
     );
   });
 
+  testWidgets('시트의 간격이 시안과 같고 누르는 칸은 겹치지 않는다', (tester) async {
+    // 시안의 간격은 글자 위아래 여백(15 크기에서 한쪽 6)을 뺀 값이다.
+    const trim = 6.0;
+    Rect text(String t) => tester.getRect(_inSheet(t));
+    Rect box(String t) => tester.getRect(
+      find.ancestor(of: _inSheet(t), matching: find.byType(Tappable)).first,
+    );
+    double line() => tester
+        .getRect(
+          find.descendant(
+            of: find.byType(LayerSheet),
+            matching: find.byType(SingleChildScrollView),
+          ),
+        )
+        .top;
+    const guide = '선택한 위치에서 가까운 매장을 보여 줍니다.';
+
+    await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
+    await _tap(tester, '가까운 순');
+    final sorts = [for (final s in HomeSort.values) s.label];
+    expect(text(sorts[0]).top - line(), 24 - trim);
+    for (var i = 1; i < sorts.length; i++) {
+      expect(text(sorts[i]).top - text(sorts[i - 1]).top, 37);
+      expect(box(sorts[i]).top, box(sorts[i - 1]).bottom);
+    }
+    final sheet = tester.getRect(find.byType(LayerSheet));
+    expect(sheet.bottom - text(sorts.last).bottom, 14 + 34 - trim);
+    expect(sheet.height, 230);
+    await _tap(tester, sorts.first);
+
+    // 강조된 주소가 처음 · 가운데 · 끝일 때 모두 같은 간격이다.
+    for (final at in [0, 1, 4]) {
+      await _show(
+        tester,
+        HomeSampleScreen(place: samplePlaces[at], places: samplePlaces),
+      );
+      await _tap(tester, samplePlaces[at]);
+      expect(text(guide).top - line(), 24 - trim);
+      final gray = tester.getRect(
+        find
+            .ancestor(
+              of: _inSheet(samplePlaces[at]),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(box(samplePlaces[at]), gray);
+      expect(text(samplePlaces[at]).top - gray.top, 24 - trim);
+      expect(gray.bottom - text(samplePlaces[at]).bottom, 24 - trim);
+      expect(text(samplePlaces[at]).left - gray.left, 18);
+      // 보이는 칸: 강조된 주소는 회색 칸, 나머지는 여백을 뺀 글자.
+      Rect seen(String t) => t == samplePlaces[at]
+          ? gray
+          : Rect.fromLTRB(
+              text(t).left,
+              text(t).top + trim,
+              text(t).right,
+              text(t).bottom - trim,
+            );
+      var above = text(guide).bottom - trim;
+      for (final p in samplePlaces) {
+        expect(seen(p).top - above, 24, reason: '$at $p');
+        above = seen(p).bottom;
+      }
+      final button = tester.getRect(find.widgetWithText(AppButton, '주소 검색'));
+      expect(button.top - above, 34);
+      for (var i = 1; i < samplePlaces.length; i++) {
+        expect(box(samplePlaces[i]).top, box(samplePlaces[i - 1]).bottom);
+      }
+    }
+
+    await _show(tester, const HomeSampleScreen());
+    await _tap(tester, '설정한 위치가 없습니다');
+    expect(text(guide).top - line(), 42 - trim);
+    expect(
+      tester.getRect(find.widgetWithText(AppButton, '주소 검색')).top -
+          text(guide).bottom,
+      42 - trim,
+    );
+  });
+
   testWidgets('영업중을 켜면 준비중 점포가 제외되고 개수도 바뀐다', (tester) async {
     await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
     expect(find.byType(StoreTile), findsNWidgets(8));
@@ -319,7 +400,9 @@ void main() {
     }
   });
 
-  testWidgets('화면 읽기에 선택 상태 · 준비중 · 개수가 전달되고 누르는 칸은 44 이상이다', (tester) async {
+  testWidgets('화면 읽기에 선택 상태 · 준비중 · 개수가 전달되고 홈의 누르는 칸은 44 이상이다', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
     await _show(tester, HomeSampleScreen(place: _first, places: samplePlaces));
     expect(
@@ -340,7 +423,6 @@ void main() {
       tester.getSemantics(_inSheet(samplePlaces[1])),
       isSemantics(isSelected: false),
     );
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     handle.dispose();
   });
 

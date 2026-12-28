@@ -90,12 +90,16 @@ class StoreTile extends StatelessWidget {
       KeepWordsText(name, style: AppText.itemName),
       const SizedBox(height: 5),
       KeepWordsText(menus, style: AppText.itemSub),
-      Wrap(
-        spacing: 9,
-        children: [
-          _IconText('fav', '$favorites', semantics: '찜 $favorites'),
-          Text('주문수 : $orders', style: AppText.itemSub),
-        ],
+      // 시안의 줄은 앞줄의 줄 높이와 1 겹친다.
+      Transform.translate(
+        offset: const Offset(0, -1),
+        child: Wrap(
+          spacing: 9,
+          children: [
+            _IconText('fav', '$favorites', semantics: '찜 $favorites'),
+            Text('주문수 : $orders', style: AppText.itemSub),
+          ],
+        ),
       ),
       const SizedBox(height: 1),
       _IconText('map', distance),
