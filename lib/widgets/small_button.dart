@@ -15,7 +15,10 @@ class SmallButton extends StatelessWidget {
     this.back = Colors.white,
     this.radius = 80,
     this.weight = FontWeight.w500,
+    this.padding = _padding,
   });
+
+  static const _padding = EdgeInsets.fromLTRB(11, 4, 11, 3);
 
   /// 바텀시트 제목 오른쪽의 버튼(시안 「수정」).
   const SmallButton.line(this.text, {super.key, required this.onTap})
@@ -23,7 +26,8 @@ class SmallButton extends StatelessWidget {
       border = AppColors.soft,
       back = Colors.white,
       radius = 8,
-      weight = FontWeight.w600;
+      weight = FontWeight.w600,
+      padding = _padding;
 
   final String text;
   final VoidCallback? onTap;
@@ -32,6 +36,9 @@ class SmallButton extends StatelessWidget {
   final Color back;
   final double radius;
   final FontWeight weight;
+
+  /// 테두리(1) 안쪽 여백.
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) => Tappable(
@@ -43,7 +50,7 @@ class SmallButton extends StatelessWidget {
         heightFactor: 1,
         child: Container(
           constraints: const BoxConstraints(minHeight: 30),
-          padding: const EdgeInsets.fromLTRB(11, 4, 11, 3),
+          padding: padding,
           decoration: BoxDecoration(
             color: back,
             border: Border.all(color: border),

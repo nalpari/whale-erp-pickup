@@ -14,6 +14,7 @@ class LayerSheet extends StatelessWidget {
     this.action,
     required this.child,
     this.bottom,
+    this.scrollAll = false,
   });
 
   final String title;
@@ -27,9 +28,30 @@ class LayerSheet extends StatelessWidget {
   /// 아래에 고정되는 버튼 자리.
   final Widget? bottom;
 
+  /// 제목과 버튼까지 함께 스크롤한다. 글자가 커서 고정된 부분만으로 화면을 넘길 때 쓴다.
+  final bool scrollAll;
+
   @override
   Widget build(BuildContext context) => SheetBase(
-    children: [
+    children: scrollAll
+        ? [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_head(), child, ?bottom],
+                ),
+              ),
+            ),
+          ]
+        : [
+            _head(),
+            Flexible(child: SingleChildScrollView(child: child)),
+            ?bottom,
+          ],
+  );
+
+  Widget _head() =>
       // 시안은 글자의 위아래 여백을 뺀 간격이다. 줄 높이와 버튼 칸(44)의 여백,
       // 여백 안에 그려진 구분선(1)만큼 줄인다.
       Container(
@@ -50,11 +72,7 @@ class LayerSheet extends StatelessWidget {
             ?action,
           ],
         ),
-      ),
-      Flexible(child: SingleChildScrollView(child: child)),
-      ?bottom,
-    ],
-  );
+      );
 }
 
 /// 제목이 없는 시트의 바탕. 위 모서리가 둥글고 손잡이가 있다. 키보드가 올라오면 내용이 그 위로 간다.

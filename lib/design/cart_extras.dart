@@ -4,8 +4,8 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../widgets/app_icon.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/input_box.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/motion.dart';
 import '../widgets/select_box.dart';
@@ -114,26 +114,7 @@ class PointSection extends StatelessWidget {
     child: Row(
       children: [
         const Expanded(child: Text('0', style: AppText.item)),
-        Tappable(
-          onTap: noop,
-          label: '포인트 지우기',
-          scale: 0.9,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Center(
-              child: Container(
-                width: 18,
-                height: 18,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.clear,
-                  shape: BoxShape.circle,
-                ),
-                child: const AppIcon('clear_small', size: 10),
-              ),
-            ),
-          ),
-        ),
+        const ClearButton(label: '포인트 지우기', onTap: noop),
       ],
     ),
   );

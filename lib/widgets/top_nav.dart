@@ -4,7 +4,7 @@ import 'app_icon.dart';
 import 'app_theme.dart';
 import 'motion.dart';
 
-/// 화면 위 머리줄(Figma 「Top Nav」). 뒤로가기 · 제목 · 장바구니.
+/// 화면 위 머리줄(Figma 「Top Nav」). 뒤로가기 · 제목 · 작은 버튼 · 장바구니.
 /// 풀팝업은 뒤로가기 대신 오른쪽 끝에 X 를 보인다(NAV-02). [center] 면 제목이 화면 가운데에 온다.
 /// 뒤로가기와 닫기는 직접 처리하지 않고 [onBack] · [onClose] 로 공통 함수를 받는다.
 class TopNav extends StatelessWidget {
@@ -12,6 +12,7 @@ class TopNav extends StatelessWidget {
     super.key,
     required this.title,
     this.onBack,
+    this.action,
     this.cartCount = 0,
     this.onCart,
     this.onClose,
@@ -23,6 +24,9 @@ class TopNav extends StatelessWidget {
 
   /// 없으면 뒤로가기 칸을 숨긴다.
   final VoidCallback? onBack;
+
+  /// 제목 오른쪽의 작은 버튼 자리.
+  final Widget? action;
   final int cartCount;
 
   /// 없으면 장바구니를 숨긴다.
@@ -84,6 +88,7 @@ class TopNav extends StatelessWidget {
             ),
           ),
         ),
+        ?action,
         if (onCart != null) CartButton(count: cartCount, onTap: onCart),
         if (onClose != null)
           Tappable(
