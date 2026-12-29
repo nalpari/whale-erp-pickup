@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../navigation/app_nav.dart';
 import 'app_icon.dart';
@@ -219,10 +218,14 @@ class _SearchInputState extends State<SearchInput> {
         autofocus: widget.autofocus,
         autocorrect: false,
         textInputAction: TextInputAction.search,
-        inputFormatters: [
-          if (widget.maxLength case final max?)
-            LengthLimitingTextInputFormatter(max),
-        ],
+        // 낭독기도 글자 수 제한을 알도록 maxLength 로 넘긴다. 글자 수 표시는 보이지 않는다.
+        maxLength: widget.maxLength,
+        buildCounter: (
+          _, {
+          required currentLength,
+          required isFocused,
+          maxLength,
+        }) => null,
         onChanged: widget.onChanged,
         onSubmitted: (_) => widget.onSearch(),
         cursorColor: AppColors.primary,
@@ -656,8 +659,9 @@ class _CardSnap extends ScrollPhysics {
   _CardSnap applyTo(ScrollPhysics? ancestor) =>
       _CardSnap(step, parent: buildParent(ancestor));
 
+  /// 키보드 · 낭독기로 화면 밖 카드에 옮겨 가면 그 카드가 보이도록 스크롤한다.
   @override
-  bool get allowImplicitScrolling => false;
+  bool get allowImplicitScrolling => true;
 
   @override
   Simulation? createBallisticSimulation(ScrollMetrics p, double velocity) {

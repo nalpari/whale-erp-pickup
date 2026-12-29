@@ -309,10 +309,7 @@ class _SearchScreenState extends State<SearchScreen> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverToBoxAdapter(child: _controls()),
-          for (final section in _q == null ? _recentList() : _results()) ...[
-            _band,
-            SliverToBoxAdapter(child: section),
-          ],
+          ...(_q == null ? _recentList() : _results()),
         ],
       ),
     ),
@@ -322,6 +319,12 @@ class _SearchScreenState extends State<SearchScreen> {
   static const _band = SliverToBoxAdapter(
     child: ColoredBox(color: AppColors.page, child: SizedBox(height: 10)),
   );
+
+  /// 회색 띠 아래의 묶음 하나.
+  static List<Widget> _box(Widget section) => [
+    _band,
+    SliverToBoxAdapter(child: section),
+  ];
 
   /// 검색칸과 필터 줄 묶음.
   Widget _controls() => StoreSection(
@@ -355,7 +358,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Widget> _recentList() {
     // 최근 검색어가 없으면 그 영역을 표시하지 않는다.
     if (_recent.isEmpty) return const [];
-    return [
+    return _box(
       StoreSection(
         border: false,
         bottom: 16,
@@ -385,13 +388,13 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
         ],
       ),
-    ];
+    );
   }
 
   List<Widget> _results() {
     final result = _result;
     if (result == null) {
-      return [
+      return _box(
         StoreSection(
           border: false,
           bottom: 0,
@@ -410,12 +413,12 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
           ],
         ),
-      ];
+      );
     }
     final stores = _storeRows();
     final menus = _menuRows();
     if (stores.isEmpty && menus.isEmpty) {
-      return [
+      return _box(
         StoreSection(
           border: false,
           bottom: 0,
@@ -429,7 +432,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ],
         ),
-      ];
+      );
     }
     final q = _q!;
     final storeVisible = _withCards(stores.take(_storeShown), (r) => r.$1.id);
@@ -456,80 +459,86 @@ class _SearchScreenState extends State<SearchScreen> {
     // 한 섹션만 없으면 그 섹션을 표시하지 않는다.
     return [
       if (stores.isNotEmpty)
-        StoreSection(
-          side: 0,
-          bottom: 25, // 카드의 줄 높이가 시안보다 3 길다.
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
-              child: SectionTitle('매장', count: stores.length, capped: true),
-            ),
-            const SizedBox(height: 18),
-            NotificationListener<ScrollNotification>(
-              onNotification: (n) =>
-                  n.metrics.axis == Axis.horizontal &&
-                  n.metrics.extentAfter < 200 &&
-                  _more(
-                    _storeShown < stores.length,
-                    () => _storeShown += SearchScreen.storePage,
-                  ),
-              child: SnapCards(
-                // 조건 · 기준 위치가 바뀌면 첫 카드부터 다시 보인다.
-                key: ValueKey((
-                  q,
-                  _effectiveSort,
-                  _openOnly,
-                  homeLocation.place,
-                )),
-                width: 110,
-                gap: 29,
-                count: storeVisible.length,
-                builder: (i, width) {
-                  final (r, c) = storeVisible[i];
-                  return SearchTile(
-                    photo: storePhoto(r.$1, c),
-                    name: highlight(r.$1.name, q, AppText.itemName),
-                    address: c.address == null ? null : dongAddress(c.address!),
-                    width: width,
-                    closed: !r.$1.isOpen,
-                    onTap: () => openStore(r.$1),
-                  );
-                },
-              ),
-            ),
-            // 메뉴 섹션이 없으면 [다시 시도] · 기다림은 여기에 보인다.
-            if (menus.isEmpty && state != null)
-              Padding(padding: const EdgeInsets.only(top: 16), child: state),
-          ],
-        ),
-      if (menus.isNotEmpty)
-        StoreSection(
-          border: false,
-          bottom: 0,
-          children: [
-            SectionTitle('이 메뉴를 파는 매장', count: menus.length, capped: true),
-            const SizedBox(height: 22),
-            for (final (r, c) in menuVisible)
+        ..._box(
+          StoreSection(
+            side: 0,
+            bottom: 25, // 카드의 줄 높이가 시안보다 3 길다.
+            children: [
               Padding(
-                key: ValueKey(r.$1.store.id),
-                padding: const EdgeInsets.only(bottom: 19),
-                child: StoreCardTile(
-                  r.$1.store,
-                  r.$2,
-                  c,
-                  markedName: highlight(r.$1.store.name, q, AppText.itemName),
-                  markedMenus: TextSpan(
-                    children: [
-                      highlight(r.$1.menu, q, AppText.itemSub),
-                      TextSpan(text: ' ${won(r.$1.price)}'),
-                    ],
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
+                child: SectionTitle('매장', count: stores.length, capped: true),
+              ),
+              const SizedBox(height: 18),
+              NotificationListener<ScrollNotification>(
+                onNotification: (n) =>
+                    n.metrics.axis == Axis.horizontal &&
+                    n.metrics.extentAfter < 200 &&
+                    _more(
+                      _storeShown < stores.length,
+                      () => _storeShown += SearchScreen.storePage,
+                    ),
+                child: SnapCards(
+                  // 조건 · 기준 위치가 바뀌면 첫 카드부터 다시 보인다.
+                  key: ValueKey((
+                    q,
+                    _effectiveSort,
+                    _openOnly,
+                    homeLocation.place,
+                  )),
+                  width: 110,
+                  gap: 29,
+                  count: storeVisible.length,
+                  builder: (i, width) {
+                    final (r, c) = storeVisible[i];
+                    return SearchTile(
+                      photo: storePhoto(r.$1, c),
+                      name: highlight(r.$1.name, q, AppText.itemName),
+                      address: c.address == null
+                          ? null
+                          : dongAddress(c.address!),
+                      width: width,
+                      closed: !r.$1.isOpen,
+                      onTap: () => openStore(r.$1),
+                    );
+                  },
                 ),
               ),
-            if (state != null)
-              Padding(padding: const EdgeInsets.only(bottom: 16), child: state),
-          ],
+              // 메뉴 섹션이 없으면 [다시 시도] · 기다림은 여기에 보인다.
+              if (menus.isEmpty && state != null)
+                Padding(padding: const EdgeInsets.only(top: 16), child: state),
+            ],
+          ),
         ),
+      if (menus.isNotEmpty) ...[
+        ..._box(
+          StoreSection(
+            border: false,
+            bottom: 22,
+            children: [
+              SectionTitle('이 메뉴를 파는 매장', count: menus.length, capped: true),
+            ],
+          ),
+        ),
+        ...storeCardSlivers([
+          for (final (r, c) in menuVisible)
+            Padding(
+              key: ValueKey(r.$1.store.id),
+              padding: const EdgeInsets.only(bottom: 19),
+              child: StoreCardTile(
+                r.$1.store,
+                r.$2,
+                c,
+                markedName: highlight(r.$1.store.name, q, AppText.itemName),
+                markedMenus: TextSpan(
+                  children: [
+                    highlight(r.$1.menu, q, AppText.itemSub),
+                    TextSpan(text: ' ${won(r.$1.price)}'),
+                  ],
+                ),
+              ),
+            ),
+        ], footer: state),
+      ],
     ];
   }
 

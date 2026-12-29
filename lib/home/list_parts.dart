@@ -86,3 +86,29 @@ class StoreCardTile extends StatelessWidget {
     ),
   );
 }
+
+/// 흰 바탕의 점포 카드 줄과 그 아래 [footer]. 카드는 화면 가까이의 것만 만든다.
+List<Widget> storeCardSlivers(List<Widget> rows, {Widget? footer}) => [
+  DecoratedSliver(
+    decoration: const BoxDecoration(color: Colors.white),
+    sliver: SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
+      sliver: SliverList.list(children: rows),
+    ),
+  ),
+  if (footer != null)
+    SliverToBoxAdapter(
+      child: ColoredBox(
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            0,
+            AppSpace.edge,
+            16,
+          ),
+          child: footer,
+        ),
+      ),
+    ),
+];

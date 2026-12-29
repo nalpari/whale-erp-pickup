@@ -288,61 +288,68 @@ class _FavoritesTabState extends State<FavoritesTab> {
                 child: SizedBox(height: 10),
               ),
             ),
-            SliverToBoxAdapter(
-              child: StoreSection(
-                border: false,
-                bottom: 0,
-                children: [
-                  if (_items == null)
-                    _error != null
-                        ? Loading<Object>(
-                            data: null,
-                            error: _error,
-                            onRetry: _load,
-                            builder: (_) => const SizedBox(),
-                          )
-                        : const Padding(
-                            padding: EdgeInsets.only(top: 18, bottom: 40),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                  else if (rows.isEmpty)
-                    _empty()
-                  else ...[
-                    ResultCount(rows.length, '곳'),
-                    const SizedBox(height: 22),
-                    for (final (r, c) in visible)
-                      Padding(
-                        key: ValueKey(r.$1.id),
-                        // 줄 시작 간격은 시안과 같다([찜 삭제]가 있어 7).
-                        padding: const EdgeInsets.only(bottom: 7),
-                        child: StoreCardTile(
-                          r.$1,
-                          r.$2,
-                          c,
-                          // 확인창 없이 바로 뺀다(FAV-02).
-                          onUnfavorite: () => favorites.toggle(r.$1.id),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _cardsFailed
-                          ? Center(
-                              child: SmallButton.line(
-                                '다시 시도',
-                                onTap: () {
-                                  setState(() => _cardsFailed = false);
-                                  _fillCards();
-                                },
-                              ),
+            if (_items == null || rows.isEmpty)
+              SliverToBoxAdapter(
+                child: StoreSection(
+                  border: false,
+                  bottom: 0,
+                  children: [
+                    if (_items == null)
+                      _error != null
+                          ? Loading<Object>(
+                              data: null,
+                              error: _error,
+                              onRetry: _load,
+                              builder: (_) => const SizedBox(),
                             )
-                          : waiting
-                          ? const Center(child: CircularProgressIndicator())
-                          : const SizedBox(),
-                    ),
+                          : const Padding(
+                              padding: EdgeInsets.only(top: 18, bottom: 40),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                    else
+                      _empty(),
                   ],
-                ],
+                ),
+              )
+            else ...[
+              SliverToBoxAdapter(
+                child: StoreSection(
+                  border: false,
+                  bottom: 22,
+                  children: [ResultCount(rows.length, '곳')],
+                ),
               ),
-            ),
+              ...storeCardSlivers(
+                [
+                  for (final (r, c) in visible)
+                    Padding(
+                      key: ValueKey(r.$1.id),
+                      // 줄 시작 간격은 시안과 같다([찜 삭제]가 있어 7).
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: StoreCardTile(
+                        r.$1,
+                        r.$2,
+                        c,
+                        // 확인창 없이 바로 뺀다(FAV-02).
+                        onUnfavorite: () => favorites.toggle(r.$1.id),
+                      ),
+                    ),
+                ],
+                footer: _cardsFailed
+                    ? Center(
+                        child: SmallButton.line(
+                          '다시 시도',
+                          onTap: () {
+                            setState(() => _cardsFailed = false);
+                            _fillCards();
+                          },
+                        ),
+                      )
+                    : waiting
+                    ? const Center(child: CircularProgressIndicator())
+                    : const SizedBox(),
+              ),
+            ],
           ],
         ],
       ),
