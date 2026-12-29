@@ -468,7 +468,9 @@ void main() {
     expect(find.text('서울특별시청'), findsOneWidget);
     await tester.pump(AddressSearchScreen.debounce);
     await tester.pumpAndSettle();
-    // 이미 부른 검색어로 다시 눌러도 다시 부르지 않는다.
+    // 이미 부른 검색어로 다시 눌러도 다시 부르지 않는다. 첫 검색이 포커스를 풀어 다시 누른다.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(_calls.where((c) => c.contains('search')), hasLength(1));
