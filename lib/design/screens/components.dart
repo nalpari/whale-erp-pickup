@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../home/list_parts.dart' show highlight;
 import '../../navigation/app_nav.dart';
-import '../../navigation/screen_frame.dart';
-import '../../navigation/screens.dart';
 import '../../widgets/app_footer.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/badges.dart';
@@ -16,13 +14,13 @@ import '../../widgets/input_text.dart';
 import '../../widgets/keep_words.dart';
 import '../../widgets/layer_popup.dart';
 import '../../widgets/layer_sheet.dart';
-import '../../widgets/motion.dart';
 import '../../widgets/product_tiles.dart';
 import '../../widgets/segment_tab.dart';
 import '../../widgets/select_options.dart';
 import '../../widgets/small_button.dart';
 import '../../widgets/top_nav.dart';
 import '../drink.dart';
+import '../guide_page.dart';
 import '../sample_order.dart';
 
 void _none() {}
@@ -55,20 +53,6 @@ class _ComponentsPageState extends State<ComponentsPage> {
   static const _latte = SampleDrink('coffee_latte');
   static const _iced = SampleDrink('coffee_iced');
 
-  final _keys = {
-    for (final name in [
-      '입력',
-      '버튼',
-      '선택',
-      '탭과 이동',
-      '뱃지',
-      '카드',
-      '팝업',
-      '바텀시트',
-      '결과 없음',
-    ])
-      name: GlobalKey(),
-  };
   static const _codeError = '인증번호가 맞지 않아요. 다시 확인해 주세요.';
   final _code = TextEditingController(text: '1234');
   final _fixed = TextEditingController(text: 'whale@example.com');
@@ -90,70 +74,26 @@ class _ComponentsPageState extends State<ComponentsPage> {
     super.dispose();
   }
 
-  void _jump(GlobalKey key) => Scrollable.ensureVisible(
-    key.currentContext!,
-    duration: AppMotion.move(context, AppMotion.tab),
-    curve: AppMotion.curve,
-  );
-
   @override
-  Widget build(BuildContext context) => ScreenFrame(
-    screen: AppScreen.search,
+  Widget build(BuildContext context) => GuidePage(
     title: '컴포넌트',
-    background: Colors.white,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.tabLine)),
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                for (final MapEntry(key: name, value: key) in _keys.entries)
-                  Tappable(
-                    onTap: () => _jump(key),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.center,
-                      child: Text(name, style: AppText.itemName),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          // 묶음 위치로 바로 옮길 수 있게 모두 미리 그린다(ListView 는 보이는 것만 그린다).
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.only(bottom: 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _section('입력', _inputs()),
-                _section('버튼', _buttons()),
-                _section('선택', _selects()),
-                _section('탭과 이동', _navs()),
-                _section('뱃지', _badges()),
-                _section('카드', _cards()),
-                _section('팝업', _popups()),
-                _section('바텀시트', _sheets()),
-                _section('결과 없음', _empties()),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ),
+    sections: [
+      for (final (name, parts) in [
+        ('입력', _inputs()),
+        ('버튼', _buttons()),
+        ('선택', _selects()),
+        ('탭과 이동', _navs()),
+        ('뱃지', _badges()),
+        ('카드', _cards()),
+        ('팝업', _popups()),
+        ('바텀시트', _sheets()),
+        ('결과 없음', _empties()),
+      ])
+        (name, _section(name, parts)),
+    ],
   );
 
   Widget _section(String title, List<_Part> parts) => Column(
-    key: _keys[title],
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
