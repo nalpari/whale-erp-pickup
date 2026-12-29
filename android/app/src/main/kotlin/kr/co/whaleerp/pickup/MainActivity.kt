@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -70,12 +71,17 @@ class MainActivity : FlutterActivity() {
         // 한쪽이 꺼지거나 요청이 실패해도 다른 쪽을 기다리고, 둘 다 안 되면 실패로 끝낸다.
         val giveUp = { p: String -> if (alive.remove(p) && alive.isEmpty()) finish(null) }
 
+        // 요청 10초 넘게 전에 잡힌 값은 버린다. 직전 10초 안의 값(막 끝난 와이파이 검색 등)은 받는다.
+        // 다 버리면 다음 값이 10초 안에 오지 않아 실내에서 다시 실패할 수 있다. 10초는 androidx 기준과 같다.
+        val oldest = SystemClock.elapsedRealtimeNanos() - 10_000_000_000L
         pending.add(cancel)
         handler.postDelayed(timeout, timeoutMs)
         if (providers.isEmpty()) return finish(null)
         for (provider in providers) {
             val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) = finish(location)
+                override fun onLocationChanged(location: Location) {
+                    if (location.elapsedRealtimeNanos >= oldest) finish(location)
+                }
                 override fun onProviderDisabled(p: String) = giveUp(p)
                 override fun onProviderEnabled(p: String) { if (!done) alive.add(p) } // 다시 켜지면 그쪽도 기다린다
                 // Android 10 이하는 이 메서드가 기본 구현 없이 불린다.
