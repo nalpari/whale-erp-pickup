@@ -89,8 +89,8 @@ Future<Located> _useCurrentLocation(bool Function() alive) async {
     if (await appNav.sheet<bool>(const _PermissionGuide()) != true) return stop;
     p = await deviceLocation.request();
   }
-  // iOS 는 한 번, Android 는 두 번 거부하면 다시 묻지 못해 설정으로 보낸다.
-  if (p == LocationPermission.deniedForever) {
+  // 권한 창에서 거부하면 설정으로 안내한다. Android 는 첫 거부가 denied, iOS 는 deniedForever 로 온다.
+  if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
     if (await appNav.confirm('위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.', ok: '설정 열기')) {
       await deviceLocation.openAppSettings();
     }
