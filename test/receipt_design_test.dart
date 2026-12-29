@@ -397,7 +397,8 @@ void main() {
     expect(_text('영수증이 저장되었습니다.'), findsOneWidget);
     expect(_rect(tester, '영수증이 저장되었습니다.').bottom, lessThan(at.top));
     expect(find.byType(ReceiptSampleScreen), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
     expect(_text('영수증이 저장되었습니다.'), findsNothing);
   });
 

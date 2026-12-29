@@ -41,10 +41,6 @@ class AppNav {
 
   DateTime? _exitAskedAt;
   OverlayEntry? _toast;
-  Timer? _toastTimer;
-
-  /// 안내가 아래에서 올라왔다가 아래로 사라진다. 지금은 디자인 가이드만 켠다.
-  bool toastMotion = false;
   var _moving = GlobalKey<_MovingToastState>();
 
   /// 맨 아래에 탭 화면이 있는지. 로그인 화면이나 푸시로 시작하면 없다.
@@ -130,22 +126,10 @@ class AppNav {
     }
   }
 
-  /// 2초 안내. 화면 맨 위 층에 띄워 바텀시트 · 확인창에 가려지지 않는다.
-  void toast(String message) {
-    if (toastMotion) return _moveToast(message);
-    _toast?.remove();
-    _toastTimer?.cancel();
-    final entry = OverlayEntry(builder: (_) => _Toast(message));
-    _navigator.overlay!.insert(entry);
-    _toast = entry;
-    _toastTimer = Timer(const Duration(seconds: 2), () {
-      entry.remove();
-      if (_toast == entry) _toast = null;
-    });
-  }
-
+  /// 2초 안내. 아래에서 올라왔다가 아래로 사라진다.
+  /// 화면 맨 위 층에 띄워 바텀시트 · 확인창에 가려지지 않는다.
   /// 보이는 동안 또 부르면 다시 올라오지 않고 글만 바뀐다.
-  void _moveToast(String message) {
+  void toast(String message) {
     if (_moving.currentState case final shown?) return shown.show(message);
     _toast?.remove();
     _moving = GlobalKey();
@@ -164,9 +148,11 @@ class AppNav {
     _toast = entry;
   }
 
-  /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
+  /// 입력한 값이 있을 때 나가도 되는지 묻는 레이어 팝업(NAV-13).
   Future<bool> confirmLeave() =>
-      confirm('입력한 내용이 저장되지 않습니다. 나가시겠습니까?', cancel: '계속 입력', ok: '나가기');
+      popup(title: '입력한 내용이 저장되지 않습니다. 나가시겠습니까?', cancel: '계속 입력', ok: '나가기');
+
+  /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
 
   Future<bool> confirm(
     String message, {
@@ -529,15 +515,13 @@ class _MovingToastState extends State<_MovingToast>
 }
 
 class _Toast extends StatelessWidget {
-  const _Toast(this.message, {this.animation});
+  const _Toast(this.message, {required this.animation});
 
   final String message;
-  final Animation<double>? animation;
+  final Animation<double> animation;
 
   /// 흐린 채로 [AppMotion.toastShift] 아래에서 제자리로 온다.
   Widget _move(BuildContext context, Widget child) {
-    final animation = this.animation;
-    if (animation == null) return child;
     final shift = AppMotion.still(context) ? 0.0 : AppMotion.toastShift;
     return FadeTransition(
       opacity: animation,

@@ -7,6 +7,7 @@ import 'motion.dart';
 /// 화면 위 머리줄(Figma 「Top Nav」). 뒤로가기 · 제목 · 작은 버튼 · 장바구니.
 /// 풀팝업은 뒤로가기 대신 오른쪽 끝에 X 를 보인다(NAV-02). [center] 면 제목이 화면 가운데에 온다.
 /// 뒤로가기와 닫기는 직접 처리하지 않고 [onBack] · [onClose] 로 공통 함수를 받는다.
+/// [onPhoto] 면 사진 위에 겹친다. 바탕이 투명하고 제목을 숨기며 ← 는 흰 원([RoundBack]) 안에 있다.
 class TopNav extends StatelessWidget {
   const TopNav({
     super.key,
@@ -17,6 +18,7 @@ class TopNav extends StatelessWidget {
     this.onCart,
     this.onClose,
     this.center = false,
+    this.onPhoto = false,
   }) : assert(onBack == null || onClose == null),
        assert(!center || onClose != null);
 
@@ -37,11 +39,12 @@ class TopNav extends StatelessWidget {
 
   /// 제목을 가운데에 놓는다. X 가 있을 때만 쓴다.
   final bool center;
+  final bool onPhoto;
 
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 54),
-    color: Colors.white,
+    color: onPhoto ? null : Colors.white,
     padding: EdgeInsets.only(
       left: center
           ? 18
@@ -53,7 +56,10 @@ class TopNav extends StatelessWidget {
     ),
     child: Row(
       children: [
-        if (onBack != null) ...[
+        if (onBack != null && onPhoto) ...[
+          RoundBack(onTap: onBack!),
+          const SizedBox(width: 10),
+        ] else if (onBack != null) ...[
           Tappable(
             onTap: onBack,
             label: '뒤로가기',
@@ -73,18 +79,11 @@ class TopNav extends StatelessWidget {
           child: Semantics(
             header: true,
             child: Text(
-              title,
+              onPhoto ? '' : title,
               textAlign: center ? TextAlign.center : null,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 20,
-                height: 1.5,
-                leadingDistribution: TextLeadingDistribution.even,
-                letterSpacing: -0.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
+              style: AppText.headline,
             ),
           ),
         ),
@@ -101,6 +100,37 @@ class TopNav extends StatelessWidget {
             ),
           ),
       ],
+    ),
+  );
+}
+
+/// 사진 위의 둥근 ←. 원은 36 이고 누르는 칸은 44 다.
+class RoundBack extends StatelessWidget {
+  const RoundBack({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    label: '뒤로가기',
+    scale: 0.9,
+    child: const SizedBox.square(
+      dimension: 44,
+      child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+          ),
+          child: SizedBox.square(
+            dimension: 36,
+            child: Center(
+              child: AppIcon('back', size: 19, color: AppColors.ink),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

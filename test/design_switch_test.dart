@@ -157,7 +157,7 @@ void main() {
     expect(find.text('누른 횟수 1'), findsOneWidget);
     expect(_offset(tester), offset);
     // 돌아온 뒤의 ← 는 고객 앱에서 동작한다.
-    await _tap(tester, find.byTooltip('뒤로'));
+    await _tap(tester, find.bySemanticsLabel('뒤로가기'));
     expect(find.byType(_Page), findsNothing);
     expect(nav.tab.value, AppScreen.home);
   });
@@ -235,7 +235,7 @@ void main() {
     await _tap(tester, _toApp);
     expect(tester.takeException(), isNull);
     expect(find.text('누른 횟수 1'), findsOneWidget);
-    await _tap(tester, find.byTooltip('뒤로'));
+    await _tap(tester, find.bySemanticsLabel('뒤로가기'));
     expect(find.byType(_Page), findsNothing);
   });
 

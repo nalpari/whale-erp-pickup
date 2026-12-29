@@ -353,7 +353,7 @@ void main() {
     await tester.tap(find.text('주소 검색'));
     await tester.pumpAndSettle();
     expect(find.text('주소검색'), findsOneWidget);
-    expect(find.byTooltip('뒤로'), findsNothing);
+    expect(find.bySemanticsLabel('뒤로가기'), findsNothing);
 
     await tester.enterText(find.byType(TextField), '세');
     await tester.pump(AddressSearchScreen.debounce * 2);

@@ -5,6 +5,7 @@ import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screen_frame.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/widgets/top_nav.dart';
 
 import 'app.dart';
 
@@ -46,15 +47,15 @@ void main() {
     await _start(tester);
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('뒤로'), findsOneWidget);
-    await tester.tap(find.byTooltip('뒤로'));
+    expect(find.bySemanticsLabel('뒤로가기'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('뒤로가기'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeTab), findsOneWidget);
 
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
     await _systemBack(tester);
-    expect(find.byTooltip('뒤로'), findsNothing);
+    expect(find.bySemanticsLabel('뒤로가기'), findsNothing);
   });
 
   testWidgets('바로 연 하위 화면의 ← 는 화면 목록의 바로 열었을 때 화면을 같은 값으로 연다(NAV-05)', (
@@ -132,7 +133,7 @@ void main() {
     await _start(tester);
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('뒤로'));
+    await tester.tap(find.bySemanticsLabel('뒤로가기'));
     await tester.pump();
     expect(find.text('결제를 처리하고 있습니다.'), findsOneWidget);
     await _toastGone(tester);
@@ -183,6 +184,31 @@ void main() {
     expect(texts, ['시트', '안내']);
     await _toastGone(tester);
     expect(find.text('안내'), findsNothing);
+  });
+
+  testWidgets('머리줄은 54 이고, 글자를 키우면 제목 줄만큼 커진다', (tester) async {
+    Future<double> height(double scale) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: const MaterialApp(
+            home: ScreenFrame(screen: AppScreen.search, child: SizedBox()),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(TopNav)).height;
+    }
+
+    expect(await height(1), ScreenFrame.headerHeight);
+    expect(await height(2), 20 * 2 * 1.5);
+    // 아래 선은 흰 머리줄에 가려지지 않게 그 위에 그린다.
+    final line = find.ancestor(
+      of: find.byType(TopNav),
+      matching: find.byWidgetPredicate(
+        (w) => w is Container && w.foregroundDecoration != null,
+      ),
+    );
+    expect(line, findsOneWidget);
   });
 
   testWidgets('사진 위 머리줄은 위쪽을 어둡게 해 흰 상태 표시줄이 보인다', (tester) async {

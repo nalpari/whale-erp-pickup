@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/widgets/motion.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/count_stepper.dart';
 
@@ -520,6 +521,7 @@ void main() {
     await tester.pump();
     appNav.toast('안내');
     await tester.pump();
+    await tester.pump(AppMotion.toast);
     expect(tester.getRect(find.text('안내')).bottom, lessThan(844 - 300 - 96));
     await tester.pump(const Duration(seconds: 3));
   });
