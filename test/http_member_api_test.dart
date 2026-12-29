@@ -153,6 +153,19 @@ void main() {
     },
   );
 
+  test('그사이 로그아웃하고 다시 로그인했으면 앞 회원의 거절된 토큰으로 새 회원 토큰을 주지 않는다', () async {
+    await login();
+    final before = await api.accessToken();
+    await api.logout();
+    server.replies['POST auth/login'] = (_) =>
+        FakeServer.json(200, {..._login, 'accessToken': 'b1'});
+    await login();
+    expect(await api.accessToken(), 'b1');
+    expect(await api.accessToken(expired: before), isNull);
+    expect(server.calls.where((c) => c == 'POST auth/refresh'), isEmpty);
+    expect(await api.accessToken(), 'b1');
+  });
+
   test('서버의 거절을 앱 오류로 바꾼다', () async {
     void reply(int status, Object body) =>
         server.replies['POST auth/login'] = (_) =>
