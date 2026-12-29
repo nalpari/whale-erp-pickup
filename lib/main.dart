@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'design/design_switch.dart';
 import 'home/address_search_screen.dart';
 import 'home_shell.dart';
 import 'navigation/app_nav.dart';
@@ -18,7 +19,8 @@ void main() {
     throw StateError('PICKUP_API_URL 없이 출시용으로 빌드했습니다.');
   }
   api = ApiClient(apiUrl);
-  runApp(const PickupApp());
+  // 개발용 실행에만 「디자인」 버튼을 넣는다. 배포판과 profile 에는 들어가지 않는다.
+  runApp(kDebugMode ? const DesignSwitch(app: PickupApp()) : const PickupApp());
 }
 
 class PickupApp extends StatefulWidget {

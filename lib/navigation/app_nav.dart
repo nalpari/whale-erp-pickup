@@ -13,7 +13,8 @@ import 'screens.dart';
 
 /// 화면 이동 · 뒤로가기를 한 곳에서 처리한다(PL-NAVBCK NAV-18).
 /// 화면 코드는 Navigator · PopScope 를 직접 쓰지 않고 이 객체와 [BackScope] 만 쓴다.
-final appNav = AppNav();
+/// 값은 개발용 디자인 가이드(lib/design/design_switch.dart)만 바꾼다. 그 파일을 지우면 final 로 되돌린다.
+AppNav appNav = AppNav();
 
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
