@@ -5,214 +5,10 @@ import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/photo.dart';
-import '../widgets/sheet_frame.dart';
+import '../widgets/product_tiles.dart';
 import 'home_models.dart';
 
-/// 검색 · 즐겨찾기의 점포 목록이 함께 쓰는 조각. 홈은 `lib/widgets/store_list.dart` 를 쓴다.
-
-/// 검색어 입력칸. [onSubmit] 은 키보드 [검색] · 돋보기를 누를 때다.
-class SearchInput extends StatelessWidget {
-  const SearchInput({
-    super.key,
-    required this.controller,
-    required this.hint,
-    required this.onSubmit,
-    this.autofocus = false,
-    this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final VoidCallback onSubmit;
-  final bool autofocus;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    autofocus: autofocus,
-    textInputAction: TextInputAction.search,
-    maxLength: 50,
-    onSubmitted: (_) => onSubmit(),
-    onChanged: onChanged,
-    style: AppText.body,
-    decoration: InputDecoration(
-      hintText: hint,
-      hintStyle: AppText.small,
-      counterText: '',
-      filled: true,
-      fillColor: AppColors.page,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSpace.radius),
-        borderSide: BorderSide.none,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      suffixIcon: IconButton(
-        onPressed: onSubmit,
-        tooltip: '검색하기',
-        icon: const Icon(Icons.search, color: AppColors.ink),
-      ),
-    ),
-  );
-}
-
-class ListChip extends StatelessWidget {
-  const ListChip({
-    super.key,
-    required this.child,
-    required this.onTap,
-    this.on = false,
-  });
-
-  final Widget child;
-  final VoidCallback onTap;
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      minimumSize: const Size.fromHeight(48),
-      backgroundColor: on ? AppColors.primary : Colors.white,
-      foregroundColor: on ? Colors.white : AppColors.ink,
-      side: on ? null : const BorderSide(color: AppColors.fieldLine),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      textStyle: const TextStyle(fontFamily: AppText.family, fontSize: 14),
-    ),
-    child: child,
-  );
-}
-
-/// 정렬 · [영업중] · [초기화] 한 줄.
-class FilterBar extends StatelessWidget {
-  const FilterBar({
-    super.key,
-    required this.sortLabel,
-    required this.onSort,
-    required this.openOnly,
-    required this.onOpen,
-    required this.onReset,
-  });
-
-  final String sortLabel;
-  final VoidCallback onSort;
-  final bool openOnly;
-  final VoidCallback onOpen;
-  final VoidCallback onReset;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Semantics(
-          label: '정렬',
-          child: ListChip(
-            onTap: onSort,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    sortLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const Icon(Icons.expand_more, size: 18),
-              ],
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(width: 6),
-      // 이름 「영업중」과 켜짐 · 꺼짐을 한 번에 읽는다.
-      Expanded(
-        child: MergeSemantics(
-          child: Semantics(
-            toggled: openOnly,
-            child: ListChip(
-              on: openOnly,
-              onTap: onOpen,
-              child: const Text('영업중'),
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(width: 6),
-      Expanded(
-        child: ListChip(
-          onTap: onReset,
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.refresh, size: 18),
-              SizedBox(width: 4),
-              Text('초기화'),
-            ],
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// 정렬 바텀시트. 선택하면 그 값으로 닫힌다.
-class SortSheet<T> extends StatelessWidget {
-  const SortSheet({
-    super.key,
-    required this.values,
-    required this.current,
-    required this.label,
-  });
-
-  final List<T> values;
-  final T current;
-  final String Function(T) label;
-
-  @override
-  Widget build(BuildContext context) => SheetFrame(
-    title: '정렬',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final s in values)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.side,
-            ),
-            title: Text(
-              label(s),
-              style: s == current ? AppText.strong : AppText.body,
-            ),
-            trailing: s == current
-                ? const Icon(Icons.check, color: AppColors.primary)
-                : null,
-            selected: s == current,
-            onTap: () => appNav.close(s),
-          ),
-      ],
-    ),
-  );
-}
-
-/// 제목 옆 건수 — 99를 넘으면 「99+」.
-class CountBadge extends StatelessWidget {
-  const CountBadge(this.count, {super.key});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: AppColors.primary,
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      child: Text(count > 99 ? '99+' : '$count', style: AppText.badge),
-    ),
-  );
-}
+/// 홈 · 검색 · 즐겨찾기의 점포 목록이 함께 쓰는 조각. 모양은 `lib/widgets/store_list.dart` 에 있다.
 
 /// [text] 에서 [query] 와 같은 글자(대소문자 무시)를 파란색으로(F-STRSCH).
 TextSpan highlight(String text, String query, TextStyle style) {
@@ -238,161 +34,55 @@ String? whereText(double? meters, StoreCard card) => meters != null
     ? null
     : dongAddress(card.address!);
 
-/// 점포 한 줄: 사진 · 점포명 · [line] · ★ 찜 수 · 주문수 · 거리. 누르면 점포 메인.
-class StoreRow extends StatelessWidget {
-  const StoreRow(
+/// 점포 사진. 준비중이고 사진이 없으면 글자 「준비중」만 보인다(F-STRLST).
+Widget storePhoto(StoreSummary store, StoreCard card) =>
+    !store.isOpen && card.imageUrl == null
+    ? const SizedBox()
+    : AppPhoto(card.imageUrl);
+
+void openStore(StoreSummary store) => appNav.push<void>(
+  AppScreen.storeMain,
+  args: (storeId: store.id, productId: null),
+);
+
+/// 점포 카드 하나. 찜 수는 찜을 넣고 빼면 바로 바뀐다.
+class StoreCardTile extends StatelessWidget {
+  const StoreCardTile(
     this.store,
     this.meters,
     this.card, {
     super.key,
-    this.line,
-    this.query = '',
-    this.below,
+    this.markedName,
+    this.markedMenus,
+    this.onUnfavorite,
   });
 
   final StoreSummary store;
   final double? meters;
   final StoreCard card;
 
-  /// 둘째 줄. 없으면 메뉴 이름 두 개다.
-  final InlineSpan? line;
+  /// 검색어를 강조한 점포명 · 메뉴(검색하기).
+  final InlineSpan? markedName;
+  final InlineSpan? markedMenus;
 
-  /// 점포명에서 강조할 검색어.
-  final String query;
-
-  /// 사진 아래([★ 찜 삭제]).
-  final Widget? below;
+  /// 있으면 사진 아래에 [★ 찜 삭제]를 보인다(즐겨찾기).
+  final VoidCallback? onUnfavorite;
 
   @override
-  Widget build(BuildContext context) {
-    final where = whereText(meters, card);
-    final second =
-        line ??
-        (card.menuNames.isEmpty
-            ? null
-            : TextSpan(text: card.menuNames.take(2).join(', ')));
-    return InkWell(
-      onTap: () => appNav.push(
-        AppScreen.storeMain,
-        args: (storeId: store.id, productId: null),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.side,
-          vertical: 10,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
-              children: [
-                StorePhoto(store.isOpen, card.imageUrl, size: 84),
-                ?below,
-              ],
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    highlight(store.name, query, AppText.strong),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (second != null)
-                    Text.rich(
-                      second,
-                      style: AppText.small,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ListenableBuilder(
-                    listenable: favorites,
-                    builder: (_, _) {
-                      final n = favorites.count(store.id, store.favorites);
-                      return Text.rich(
-                        TextSpan(
-                          children: [
-                            const WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Icon(
-                                Icons.star,
-                                size: 14,
-                                color: AppColors.tabOff,
-                              ),
-                            ),
-                            TextSpan(text: ' $n  주문수 : ${store.orders}'),
-                          ],
-                        ),
-                        style: AppText.small,
-                        semanticsLabel: '찜 $n, 주문수 ${store.orders}',
-                      );
-                    },
-                  ),
-                  if (where != null)
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Icon(
-                              Icons.place,
-                              size: 14,
-                              color: AppColors.tabOff,
-                            ),
-                          ),
-                          TextSpan(text: ' $where'),
-                        ],
-                      ),
-                      style: AppText.small,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 점포 사진. 준비중이면 사진 위에 「준비중」, 사진이 없으면 글자만(F-STRLST · F-STRSCH).
-class StorePhoto extends StatelessWidget {
-  const StorePhoto(this.isOpen, this.url, {super.key, required this.size});
-
-  final bool isOpen;
-  final String? url;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(AppSpace.radius),
-    child: SizedBox.square(
-      dimension: size,
-      child: isOpen
-          ? AppPhoto(url)
-          : url == null
-          ? const ColoredBox(
-              color: AppColors.soft,
-              child: Center(child: Text('준비중', style: AppText.strong)),
-            )
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                AppPhoto(url),
-                // ponytail: 색 · 어둡기는 대략값, 디자인 가이드가 나오면 맞춘다.
-                ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  child: Center(
-                    child: Text(
-                      '준비중',
-                      style: AppText.strong.copyWith(color: Colors.white),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: favorites,
+    builder: (_, _) => StoreTile(
+      photo: storePhoto(store, card),
+      name: store.name,
+      menus: card.menuNames.take(3).join(', '),
+      markedName: markedName,
+      markedMenus: markedMenus,
+      favorites: favorites.count(store.id, store.favorites),
+      orders: store.orders,
+      distance: whereText(meters, card),
+      closed: !store.isOpen,
+      onTap: () => openStore(store),
+      onUnfavorite: onUnfavorite,
     ),
   );
 }

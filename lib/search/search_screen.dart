@@ -8,11 +8,16 @@ import '../favorites/favorite_state.dart';
 import '../home/home_location.dart';
 import '../home/home_models.dart';
 import '../home/list_parts.dart';
-import '../navigation/app_nav.dart';
 import '../navigation/screen_frame.dart';
 import '../navigation/screens.dart';
 import '../store/store_models.dart' show Json;
 import '../store/store_widgets.dart' show CartButton, Loading;
+import '../widgets/input_box.dart' show ClearButton;
+import '../widgets/keep_words.dart';
+import '../widgets/motion.dart';
+import '../widgets/product_tiles.dart';
+import '../widgets/small_button.dart';
+import '../widgets/store_list.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/format.dart';
 
@@ -263,18 +268,13 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _openSort() async {
-    final s = await appNav.sheet<SearchSort>(
-      SortSheet(
-        values: SearchSort.values,
-        current: _effectiveSort,
-        label: (s) => s.label,
-      ),
-      drag: true,
-    );
+    final s = await openSortSheet({
+      for (final s in SearchSort.values) s: s.label,
+    }, _effectiveSort);
     if (s == null) return;
     // 위치 없이 가까운 순을 선택하면 위치 설정 바텀시트를 연다. 정하지 않으면 정렬은 그대로다.
     if (s == SearchSort.near && homeLocation.place == null) {
-      await homeLocation.open();
+      await homeLocation.open(late: true);
       if (!mounted || homeLocation.place == null) return;
     }
     _changed(() => _sort = s);
@@ -293,82 +293,143 @@ class _SearchScreenState extends State<SearchScreen> {
     screen: AppScreen.search,
     background: Colors.white,
     action: const CartButton(),
-    child: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.side,
-            12,
-            AppSpace.side,
-            12,
-          ),
-          child: SearchInput(
-            controller: _input,
-            hint: '매장명이나 메뉴 이름으로 찾습니다.',
-            autofocus: true,
-            onSubmit: _search,
-          ),
-        ),
-        Expanded(child: _q == null ? _recentList() : _results()),
-      ],
+    child: NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        final menus = _q == null || _result == null ? 0 : _menuRows().length;
+        return n.metrics.axis == Axis.vertical &&
+            n.metrics.extentAfter < 300 &&
+            _more(
+              _menuShown < menus,
+              () => _menuShown += SearchScreen.menuPage,
+            );
+      },
+      child: CustomScrollView(
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(child: _controls()),
+          for (final section in _q == null ? _recentList() : _results()) ...[
+            _band,
+            SliverToBoxAdapter(child: section),
+          ],
+        ],
+      ),
     ),
   );
 
-  Widget _recentList() {
+  /// 묶음 사이의 회색 띠.
+  static const _band = SliverToBoxAdapter(
+    child: ColoredBox(color: AppColors.page, child: SizedBox(height: 10)),
+  );
+
+  /// 검색칸과 필터 줄 묶음.
+  Widget _controls() => StoreSection(
+    top: false,
+    children: [
+      SearchInput(
+        controller: _input,
+        label: '매장 · 메뉴 검색어',
+        hint: '매장명이나 메뉴 이름으로 찾습니다.',
+        maxLength: 50,
+        autofocus: true,
+        onSearch: _search,
+      ),
+      const SizedBox(height: 18),
+      FilterBar(
+        sort: _effectiveSort.label,
+        onSort: _openSort,
+        openOnly: _openOnly,
+        onOpenOnly: () => _changed(() => _openOnly = !_openOnly),
+        // 정렬 · [영업중]만 기본값으로 돌린다. 검색어는 유지한다.
+        onReset: () => _changed(() {
+          _sort = null;
+          _openOnly = false;
+        }),
+      ),
+    ],
+  );
+
+  /// 시안이 없어 DESIGN.md 의 목록 규칙을 따른다: 제목 줄 오른쪽 끝에 [전체 삭제],
+  /// 줄은 위아래 16 · 사이 선(tabLine) · 이름 itemName.
+  List<Widget> _recentList() {
     // 최근 검색어가 없으면 그 영역을 표시하지 않는다.
-    if (_recent.isEmpty) return const SizedBox();
-    return ListView(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.side, 8, 8, 0),
-          child: Row(
+    if (_recent.isEmpty) return const [];
+    return [
+      StoreSection(
+        border: false,
+        bottom: 16,
+        children: [
+          Row(
             children: [
-              const Expanded(child: Text('최근 검색어', style: AppText.strong)),
-              TextButton(
-                onPressed: () async {
+              const Expanded(child: SectionTitle('최근 검색어')),
+              SmallButton.line(
+                '전체 삭제',
+                onTap: () async {
                   final r = await RecentSearches.clear();
                   if (mounted) setState(() => _recent = r);
                 },
-                child: const Text('전체 삭제'),
               ),
             ],
           ),
-        ),
-        for (final r in _recent)
-          ListTile(
-            contentPadding: const EdgeInsets.only(
-              left: AppSpace.side,
-              right: 8,
-            ),
-            title: Text(r, style: AppText.body),
-            onTap: () => _search(r),
-            trailing: IconButton(
-              tooltip: '삭제',
-              icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
-              onPressed: () async {
+          const SizedBox(height: 6),
+          for (final (i, r) in _recent.indexed)
+            _RecentRow(
+              r,
+              last: i == _recent.length - 1,
+              onTap: () => _search(r),
+              onRemove: () async {
                 final list = await RecentSearches.remove(r);
                 if (mounted) setState(() => _recent = list);
               },
             ),
-          ),
-      ],
-    );
+        ],
+      ),
+    ];
   }
 
-  Widget _results() {
+  List<Widget> _results() {
     final result = _result;
     if (result == null) {
-      return _error != null
-          ? Loading<Object>(
-              data: null,
-              error: _error,
-              onRetry: () => _search(_q),
-              builder: (_) => const SizedBox(),
-            )
-          : const Center(child: CircularProgressIndicator());
+      return [
+        StoreSection(
+          border: false,
+          bottom: 0,
+          children: [
+            if (_error != null)
+              Loading<Object>(
+                data: null,
+                error: _error,
+                onRetry: () => _search(_q),
+                builder: (_) => const SizedBox(),
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.only(top: 18, bottom: 40),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+          ],
+        ),
+      ];
     }
     final stores = _storeRows();
     final menus = _menuRows();
+    if (stores.isEmpty && menus.isEmpty) {
+      return [
+        StoreSection(
+          border: false,
+          bottom: 0,
+          children: [
+            // [영업중]으로 모두 가려졌으면 따로 알린다.
+            EmptyStores(
+              _storeRows(openOnly: false).isNotEmpty ||
+                      _menuRows(openOnly: false).isNotEmpty
+                  ? EmptyStores.closed
+                  : EmptyStores.none,
+            ),
+          ],
+        ),
+      ];
+    }
     final q = _q!;
     final storeVisible = _withCards(stores.take(_storeShown), (r) => r.$1.id);
     final menuVisible = _withCards(
@@ -378,117 +439,92 @@ class _SearchScreenState extends State<SearchScreen> {
     final waiting =
         storeVisible.length < math.min(_storeShown, stores.length) ||
         menuVisible.length < math.min(_menuShown, menus.length);
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) =>
-          n.metrics.axis == Axis.vertical &&
-          n.metrics.extentAfter < 300 &&
-          _more(
-            _menuShown < menus.length,
-            () => _menuShown += SearchScreen.menuPage,
-          ),
-      child: CustomScrollView(
-        controller: _scroll,
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.side),
-              child: FilterBar(
-                sortLabel: _effectiveSort.label,
-                onSort: _openSort,
-                openOnly: _openOnly,
-                onOpen: () => _changed(() => _openOnly = !_openOnly),
-                // 정렬 · [영업중]만 기본값으로 돌린다. 검색어는 유지한다.
-                onReset: () => _changed(() {
-                  _sort = null;
-                  _openOnly = false;
-                }),
+    final state = _cardsFailed
+        ? Center(
+            child: SmallButton.line(
+              '다시 시도',
+              onTap: () {
+                setState(() => _cardsFailed = false);
+                _fillCards();
+              },
+            ),
+          )
+        : waiting
+        ? const Center(child: CircularProgressIndicator())
+        : null;
+    // 한 섹션만 없으면 그 섹션을 표시하지 않는다.
+    return [
+      if (stores.isNotEmpty)
+        StoreSection(
+          side: 0,
+          bottom: 25, // 카드의 줄 높이가 시안보다 3 길다.
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
+              child: SectionTitle('매장', count: stores.length, capped: true),
+            ),
+            const SizedBox(height: 18),
+            NotificationListener<ScrollNotification>(
+              onNotification: (n) =>
+                  n.metrics.axis == Axis.horizontal &&
+                  n.metrics.extentAfter < 200 &&
+                  _more(
+                    _storeShown < stores.length,
+                    () => _storeShown += SearchScreen.storePage,
+                  ),
+              child: SnapCards(
+                // 조건이 바뀌면 첫 카드부터 다시 보인다.
+                key: ValueKey((q, _effectiveSort, _openOnly)),
+                width: 110,
+                gap: 29,
+                count: storeVisible.length,
+                builder: (i, width) {
+                  final (r, c) = storeVisible[i];
+                  return SearchTile(
+                    photo: storePhoto(r.$1, c),
+                    name: highlight(r.$1.name, q, AppText.itemName),
+                    address: c.address == null ? '' : dongAddress(c.address!),
+                    width: width,
+                    closed: !r.$1.isOpen,
+                    onTap: () => openStore(r.$1),
+                  );
+                },
               ),
             ),
-          ),
-          if (stores.isEmpty && menus.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              // [영업중]으로 모두 가려졌으면 따로 알린다.
-              child: Center(
-                child: Text(
-                  _storeRows(openOnly: false).isNotEmpty ||
-                          _menuRows(openOnly: false).isNotEmpty
-                      ? '영업중인 매장이 없습니다.'
-                      : '검색결과가 없습니다.',
-                  style: AppText.body,
-                ),
-              ),
-            )
-          else ...[
-            // 한 섹션만 없으면 그 섹션을 표시하지 않는다.
-            if (stores.isNotEmpty) ...[
-              _title('매장', stores.length),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 168,
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (n) =>
-                        n.metrics.extentAfter < 200 &&
-                        _more(
-                          _storeShown < stores.length,
-                          () => _storeShown += SearchScreen.storePage,
-                        ),
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.side - 6,
-                      ),
-                      children: [
-                        for (final (r, c) in storeVisible)
-                          _StoreCardTile(r.$1, c, q),
-                      ],
-                    ),
+            // 메뉴 섹션이 없으면 [다시 시도] · 기다림은 여기에 보인다.
+            if (menus.isEmpty && state != null)
+              Padding(padding: const EdgeInsets.only(top: 16), child: state),
+          ],
+        ),
+      if (menus.isNotEmpty)
+        StoreSection(
+          border: false,
+          bottom: 0,
+          children: [
+            SectionTitle('이 메뉴를 파는 매장', count: menus.length, capped: true),
+            const SizedBox(height: 22),
+            for (final (r, c) in menuVisible)
+              Padding(
+                key: ValueKey(r.$1.store.id),
+                padding: const EdgeInsets.only(bottom: 19),
+                child: StoreCardTile(
+                  r.$1.store,
+                  r.$2,
+                  c,
+                  markedName: highlight(r.$1.store.name, q, AppText.itemName),
+                  markedMenus: TextSpan(
+                    children: [
+                      highlight(r.$1.menu, q, AppText.itemSub),
+                      TextSpan(text: ' ${won(r.$1.price)}'),
+                    ],
                   ),
                 ),
               ),
-            ],
-            if (menus.isNotEmpty) ...[
-              _title('이 메뉴를 파는 매장', menus.length),
-              SliverList.list(
-                children: [
-                  for (final (r, c) in menuVisible)
-                    StoreRow(
-                      r.$1.store,
-                      r.$2,
-                      c,
-                      query: q,
-                      line: TextSpan(
-                        children: [
-                          highlight(r.$1.menu, q, AppText.small),
-                          TextSpan(text: ' ${won(r.$1.price)}'),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: _cardsFailed
-                    ? Center(
-                        child: TextButton(
-                          onPressed: () {
-                            setState(() => _cardsFailed = false);
-                            _fillCards();
-                          },
-                          child: const Text('다시 시도'),
-                        ),
-                      )
-                    : waiting
-                    ? const Center(child: CircularProgressIndicator())
-                    : const SizedBox(),
-              ),
-            ),
+            if (state != null)
+              Padding(padding: const EdgeInsets.only(bottom: 16), child: state),
           ],
-        ],
-      ),
-    );
+        ),
+    ];
   }
 
   /// 카드를 받은 데까지만. 받지 못한 다음 줄부터는 [다시 시도] 아래로 미룬다.
@@ -501,59 +537,46 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     return out;
   }
-
-  Widget _title(String text, int count) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 24, AppSpace.side, 8),
-      child: Row(
-        children: [
-          Text(text, style: AppText.section),
-          const SizedBox(width: 6),
-          CountBadge(count),
-        ],
-      ),
-    ),
-  );
 }
 
-/// [매장] 섹션 카드: 사진 · 점포명 · 동 단위 주소(위치가 있어도 거리 대신, F-STRSCH).
-class _StoreCardTile extends StatelessWidget {
-  const _StoreCardTile(this.store, this.card, this.query);
+/// 최근 검색어 한 줄. 누르면 그 검색어로 찾고, 오른쪽 X 는 그 줄만 지운다.
+class _RecentRow extends StatelessWidget {
+  const _RecentRow(
+    this.text, {
+    required this.last,
+    required this.onTap,
+    required this.onRemove,
+  });
 
-  final StoreSummary store;
-  final StoreCard card;
-  final String query;
+  final String text;
+  final bool last;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => appNav.push<void>(
-      AppScreen.storeMain,
-      args: (storeId: store.id, productId: null),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: last
+          ? null
+          : const Border(bottom: BorderSide(color: AppColors.tabLine)),
     ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: SizedBox(
-        width: 104,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            StorePhoto(store.isOpen, card.imageUrl, size: 104),
-            const SizedBox(height: 8),
-            Text.rich(
-              highlight(store.name, query, AppText.strong),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    child: Row(
+      children: [
+        Expanded(
+          child: Tappable(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: KeepWordsText(text, style: AppText.itemName),
             ),
-            if (card.address != null)
-              Text(
-                dongAddress(card.address!),
-                style: AppText.small,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-          ],
+          ),
         ),
-      ),
+        ClearButton(
+          label: '$text 삭제',
+          onTap: onRemove,
+          align: Alignment.centerRight,
+        ),
+      ],
     ),
   );
 }

@@ -11,13 +11,11 @@ import '../widgets/app_icon.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/motion.dart';
-import '../widgets/photo.dart';
-import '../widgets/product_tiles.dart';
 import '../widgets/small_button.dart';
 import '../widgets/store_list.dart';
 import 'home_location.dart';
 import 'home_models.dart';
-import 'list_parts.dart' show whereText;
+import 'list_parts.dart' show StoreCardTile;
 import 'location.dart';
 import 'location_sheet.dart';
 
@@ -175,7 +173,7 @@ class _HomeTabState extends State<HomeTab> {
     if (s == null) return;
     // 위치 없이 가까운순을 선택하면 위치부터 정한다. 정하지 않으면 정렬은 그대로다.
     if (s == StoreSort.near && _place == null) {
-      await homeLocation.open();
+      await homeLocation.open(late: true);
       if (!mounted || _place == null) return;
     }
     _changed(() => _sort = s);
@@ -268,7 +266,7 @@ class _HomeTabState extends State<HomeTab> {
                       AppSpace.edge,
                       19,
                     ),
-                    child: _StoreCard(s, d, c),
+                    child: StoreCardTile(s, d, c),
                   ),
               ],
             ),
@@ -363,35 +361,5 @@ class _HomeTabState extends State<HomeTab> {
       SectionTitle('주변 점포', count: count),
       ?state,
     ],
-  );
-}
-
-/// 점포 카드 하나. 찜 수는 찜을 넣고 빼면 바로 바뀐다.
-class _StoreCard extends StatelessWidget {
-  const _StoreCard(this.store, this.meters, this.card);
-
-  final StoreSummary store;
-  final double? meters;
-  final StoreCard card;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: favorites,
-    builder: (_, _) => StoreTile(
-      // 준비중이고 사진이 없으면 글자 「준비중」만 보인다(F-STRLST).
-      photo: !store.isOpen && card.imageUrl == null
-          ? const SizedBox()
-          : AppPhoto(card.imageUrl),
-      name: store.name,
-      menus: card.menuNames.take(3).join(', '),
-      favorites: favorites.count(store.id, store.favorites),
-      orders: store.orders,
-      distance: whereText(meters, card),
-      closed: !store.isOpen,
-      onTap: () => appNav.push(
-        AppScreen.storeMain,
-        args: (storeId: store.id, productId: null),
-      ),
-    ),
   );
 }

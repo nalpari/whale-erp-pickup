@@ -395,6 +395,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('정렬 시트의 가까운순을 빠르게 두 번 눌러도 [현재 위치 사용]이 눌리지 않는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('주문많은 순'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('가까운순'));
+    // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // 기기에서는 같은 자리에 올라온 [현재 위치 사용]을 곧바로 다시 누른다.
+    await tester.tap(find.text('현재 위치 사용'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsNothing);
+    await tester.pump(LocationSheet.answerWait);
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+  });
+
   testWidgets('위치 없이 가까운순을 선택하면 위치 설정 바텀시트를 연다', (tester) async {
     await _start(tester);
     await tester.tap(find.text('주문많은 순'));

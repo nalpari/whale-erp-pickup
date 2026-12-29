@@ -87,7 +87,8 @@ class HomeLocation extends ChangeNotifier {
   }
 
   /// 위치 설정 바텀시트(와 주소검색)를 열어 기준 위치를 바꾼다.
-  Future<void> open() async {
+  /// [late] 는 정렬 시트에서 열 때다(LocationSheet.late).
+  Future<void> open({bool late = false}) async {
     final saved = await LocationStore.savedAddress();
     final agreed = await LocationStore.agreed();
     final paused = await LocationStore.paused();
@@ -100,6 +101,7 @@ class HomeLocation extends ChangeNotifier {
           current: place,
           agreed: agreed,
           paused: paused,
+          late: late,
         ),
       ),
     );
