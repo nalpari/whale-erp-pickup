@@ -26,6 +26,7 @@ class ScreenFrame extends StatelessWidget {
     required this.screen,
     required this.child,
     this.title,
+    this.logo,
     this.header = HeaderLook.plain,
     this.dirty = false,
     this.busy = false,
@@ -50,6 +51,9 @@ class ScreenFrame extends StatelessWidget {
 
   /// 데이터로 정해지는 화면 이름(메뉴 이름 등). 비면 화면 목록의 이름이다.
   final String? title;
+
+  /// 있으면 제목 대신 가운데에 보인다(홈의 가로 로고). 낭독기는 로고 대신 화면 이름을 읽는다.
+  final Widget? logo;
   final HeaderLook header;
   final bool dirty;
   final bool busy;
@@ -77,9 +81,10 @@ class ScreenFrame extends StatelessWidget {
         appBar: PreferredSize(
           preferredSize: Size.fromHeight(headerHeightOf(context)),
           child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: clear
-                ? SystemUiOverlayStyle.light
-                : SystemUiOverlayStyle.dark,
+            // light · dark 에는 바탕색이 없어 Android 14 이하에서 엔진 기본값(회색)이 깔린다.
+            value:
+                (clear ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                    .copyWith(statusBarColor: Colors.transparent),
             child: Container(
               // 선은 흰 머리줄(`TopNav`) 위에 그려야 보인다.
               foregroundDecoration: clear
@@ -102,7 +107,10 @@ class ScreenFrame extends StatelessWidget {
                 bottom: false,
                 child: TopNav(
                   title: title ?? screen.title,
+                  logo: logo,
                   onPhoto: clear,
+                  // AppBar 처럼 Android 에서만 제목을 화면 이름으로 읽게 한다. 사진 위는 제목이 없다.
+                  namesRoute: !clear && _namesRoute(Theme.of(context).platform),
                   onBack: sub ? appNav.back : null,
                   // 풀팝업은 오른쪽 위 X 로 닫는다(NAV-01). ← 와 함께 두지 않는다(NAV-02).
                   onClose: popup ? appNav.back : null,
@@ -133,10 +141,19 @@ class ScreenFrame extends StatelessWidget {
                         ? 0
                         : MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  child: SafeArea(top: false, child: bottom!),
+                  // 하단 메뉴(`BottomNav`)는 아래 안전 영역을 스스로 비운다.
+                  child: SafeArea(
+                    top: false,
+                    bottom: screen.kind != ScreenKind.tabRoot,
+                    child: bottom!,
+                  ),
                 ),
               ),
       ),
     );
   }
 }
+
+/// AppBar 와 같은 조건: iOS · macOS 는 화면 이름을 따로 붙이지 않는다.
+bool _namesRoute(TargetPlatform p) =>
+    p != TargetPlatform.iOS && p != TargetPlatform.macOS;

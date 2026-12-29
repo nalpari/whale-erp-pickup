@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../home/home_models.dart' show distanceText;
-import '../widgets/empty_view.dart';
 import '../widgets/product_tiles.dart';
 import 'drink.dart';
 import 'place_sheet.dart';
@@ -105,36 +104,6 @@ mixin StoreFilter<W extends StatefulWidget, T> on State<W> {
       closed: !s.open,
       onTap: () => openStore(book, s),
       onUnfavorite: onUnfavorite,
-    ),
-  );
-}
-
-/// 묶음 안의 결과 없음. 바뀌면 낭독기가 알린다.
-class EmptyStores extends StatelessWidget {
-  const EmptyStores(
-    this.title, {
-    super.key,
-    this.icon = 'empty_store',
-    this.message,
-    this.padding = const EdgeInsets.only(top: 18, bottom: 40),
-  });
-
-  final String title;
-  final String icon;
-  final String? message;
-  final EdgeInsets padding;
-
-  static const none = '검색결과가 없습니다.';
-  static const closed = '영업중인 매장이 없습니다.';
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: padding,
-    child: MergeSemantics(
-      child: Semantics(
-        liveRegion: true,
-        child: EmptyView(icon: icon, title: title, message: message),
-      ),
     ),
   );
 }

@@ -7,10 +7,17 @@ import '../favorites/favorite_state.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
 import '../store/store_widgets.dart' show Loading;
+import '../widgets/app_icon.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/keep_words.dart';
+import '../widgets/motion.dart';
+import '../widgets/photo.dart';
+import '../widgets/product_tiles.dart';
+import '../widgets/small_button.dart';
+import '../widgets/store_list.dart';
 import 'home_location.dart';
 import 'home_models.dart';
-import 'list_parts.dart';
+import 'list_parts.dart' show whereText;
 import 'location.dart';
 import 'location_sheet.dart';
 
@@ -162,14 +169,9 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _openSort() async {
-    final s = await appNav.sheet<StoreSort>(
-      SortSheet(
-        values: StoreSort.values,
-        current: _effectiveSort,
-        label: (s) => s.label,
-      ),
-      drag: true,
-    );
+    final s = await openSortSheet<StoreSort>({
+      for (final s in StoreSort.values) s: s.label,
+    }, _effectiveSort);
     if (s == null) return;
     // 위치 없이 가까운순을 선택하면 위치부터 정한다. 정하지 않으면 정렬은 그대로다.
     if (s == StoreSort.near && _place == null) {
@@ -218,46 +220,69 @@ class _HomeTabState extends State<HomeTab> {
         primary: true,
         slivers: [
           SliverToBoxAdapter(child: _controls()),
+          // 묶음 사이의 회색 띠.
+          const SliverToBoxAdapter(
+            child: ColoredBox(
+              color: AppColors.page,
+              child: SizedBox(height: 10),
+            ),
+          ),
           if (!ready)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _error != null
-                  ? Loading<Object>(
-                      data: null,
-                      error: _error,
-                      onRetry: _load,
-                      builder: (_) => const SizedBox(),
-                    )
-                  : const Center(child: CircularProgressIndicator()),
+            SliverToBoxAdapter(
+              child: _nearby(
+                null,
+                _error != null
+                    ? Loading<Object>(
+                        data: null,
+                        error: _error,
+                        onRetry: _load,
+                        builder: (_) => const SizedBox(),
+                      )
+                    : const Padding(
+                        padding: EdgeInsets.only(top: 18, bottom: 40),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+              ),
             )
           else if (rows.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Text(
+            SliverToBoxAdapter(
+              child: _nearby(
+                0,
+                EmptyStores(
                   _openOnly && _rows(openOnly: false).isNotEmpty
-                      ? '영업중인 매장이 없습니다.'
+                      ? EmptyStores.closed
                       : '주변 매장이 없습니다',
-                  style: AppText.body,
                 ),
               ),
             )
           else ...[
-            SliverToBoxAdapter(child: _Heading(rows.length)),
+            SliverToBoxAdapter(child: _nearby(rows.length, null)),
             SliverList.list(
-              children: [for (final (s, d, c) in visible) StoreRow(s, d, c)],
+              children: [
+                for (final (s, d, c) in visible)
+                  Padding(
+                    key: ValueKey(s.id),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.edge,
+                      0,
+                      AppSpace.edge,
+                      19,
+                    ),
+                    child: _StoreCard(s, d, c),
+                  ),
+              ],
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: _cardsFailed
                     ? Center(
-                        child: TextButton(
-                          onPressed: () {
+                        child: SmallButton.line(
+                          '다시 시도',
+                          onTap: () {
                             setState(() => _cardsFailed = false);
                             _fillCards();
                           },
-                          child: const Text('다시 시도'),
                         ),
                       )
                     : waiting
@@ -271,90 +296,102 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _controls() => ColoredBox(
-    color: Colors.white,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 16, AppSpace.side, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListField(
-            color: AppColors.page,
-            onTap: () => appNav.push<void>(AppScreen.search),
-            child: const Row(
-              children: [
-                Expanded(child: Text('매장명, 메뉴검색', style: AppText.small)),
-                Icon(Icons.search, color: AppColors.ink),
-              ],
+  /// 검색칸 · 위치 버튼 · 필터 줄 묶음.
+  Widget _controls() {
+    final where = _loc == null
+        ? '위치를 확인하는 중'
+        : placeLabel(_place, failed: _loc!.failed);
+    return StoreSection(
+      top: false,
+      children: [
+        Tappable(
+          onTap: () => appNav.push<void>(AppScreen.search),
+          child: SearchLook(
+            child: KeepWordsText(
+              '매장명, 메뉴검색',
+              style: AppText.item.copyWith(color: AppColors.hint),
             ),
           ),
-          const SizedBox(height: 8),
-          ListField(
-            label: '위치 설정',
-            onTap: homeLocation.open,
-            child: Row(
-              children: [
-                const Icon(Icons.place_outlined, color: AppColors.ink),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _loc == null
-                        ? '위치를 확인하는 중'
-                        : placeLabel(_place, failed: _loc!.failed),
-                    style: AppText.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 8),
+        Tappable(
+          onTap: homeLocation.open,
+          label: '위치 설정, $where',
+          // 시안의 선은 자리를 차지하지 않는다. Container 는 선만큼 안쪽으로 민다.
+          child: DecoratedBox(
+            decoration: outlineBox(12),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 18, 4),
+              child: Row(
+                children: [
+                  const SizedBox.square(
+                    dimension: 44,
+                    child: Center(child: AppIcon('pin', size: 22)),
                   ),
-                ),
-              ],
-            ),
-          ),
-          // 주소를 쓰는 동안에는 보이지 않는다.
-          if (_place?.approx ?? false)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                '정확한 위치를 사용하지 않아 거리가 실제와 다를 수 있습니다.',
-                style: AppText.small,
+                  Expanded(child: KeepWordsText(where, style: AppText.item)),
+                ],
               ),
             ),
-          const SizedBox(height: 12),
-          FilterBar(
-            sortLabel: _effectiveSort.label,
-            onSort: _openSort,
-            openOnly: _openOnly,
-            onOpen: () => _changed(() => _openOnly = !_openOnly),
-            onReset: _reset,
           ),
-        ],
-      ),
-    ),
+        ),
+        // 주소를 쓰는 동안에는 보이지 않는다.
+        if (_place?.approx ?? false)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: KeepWordsText(
+              '정확한 위치를 사용하지 않아 거리가 실제와 다를 수 있습니다.',
+              style: AppText.itemSub.copyWith(color: AppColors.sub),
+            ),
+          ),
+        const SizedBox(height: 18),
+        FilterBar(
+          sort: _effectiveSort.label,
+          onSort: _openSort,
+          openOnly: _openOnly,
+          onOpenOnly: () => _changed(() => _openOnly = !_openOnly),
+          onReset: _reset,
+        ),
+      ],
+    );
+  }
+
+  /// 「주변 점포」 제목과 개수. [count] 가 없으면(불러오는 중) 개수를 숨긴다.
+  Widget _nearby(int? count, Widget? state) => StoreSection(
+    border: false,
+    bottom: state == null ? 22 : 0,
+    children: [
+      SectionTitle('주변 점포', count: count),
+      ?state,
+    ],
   );
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.count);
+/// 점포 카드 하나. 찜 수는 찜을 넣고 빼면 바로 바뀐다.
+class _StoreCard extends StatelessWidget {
+  const _StoreCard(this.store, this.meters, this.card);
 
-  final int count;
+  final StoreSummary store;
+  final double? meters;
+  final StoreCard card;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(AppSpace.side, 24, AppSpace.side, 8),
-    child: Row(
-      children: [
-        const Text('주변 점포', style: AppText.section),
-        const SizedBox(width: 6),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            child: Text('$count', style: AppText.badge),
-          ),
-        ),
-      ],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: favorites,
+    builder: (_, _) => StoreTile(
+      // 준비중이고 사진이 없으면 글자 「준비중」만 보인다(F-STRLST).
+      photo: !store.isOpen && card.imageUrl == null
+          ? const SizedBox()
+          : AppPhoto(card.imageUrl),
+      name: store.name,
+      menus: card.menuNames.take(3).join(', '),
+      favorites: favorites.count(store.id, store.favorites),
+      orders: store.orders,
+      distance: whereText(meters, card),
+      closed: !store.isOpen,
+      onTap: () => appNav.push(
+        AppScreen.storeMain,
+        args: (storeId: store.id, productId: null),
+      ),
     ),
   );
 }

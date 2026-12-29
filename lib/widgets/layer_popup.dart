@@ -14,6 +14,7 @@ class LayerPopup extends StatelessWidget {
     required this.onOk,
     this.cancel,
     this.onCancel,
+    this.namesRoute = false,
   });
 
   /// [body] 에서 굵게 보일 글자.
@@ -29,6 +30,9 @@ class LayerPopup extends StatelessWidget {
   /// 왼쪽 버튼. 없으면 [ok] 하나만 넓게 보인다.
   final String? cancel;
   final VoidCallback? onCancel;
+
+  /// 창으로 띄울 때 제목을 화면 이름으로 읽게 한다(`appNav.popup`).
+  final bool namesRoute;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -57,6 +61,7 @@ class LayerPopup extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
+                      namesRoute: namesRoute ? true : null,
                       child: KeepWordsText(title, style: AppText.popupTitle),
                     ),
                     if (body case final body?) ...[

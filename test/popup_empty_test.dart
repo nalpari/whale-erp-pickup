@@ -164,6 +164,8 @@ void main() {
       ),
       findsOne,
     );
+    // 제목은 한 번만 읽는다.
+    expect(find.semantics.byLabel(_title), findsOne);
     expect(find.semantics.byLabel('픽업번호 : 100\n상품이 제조중 입니다.'), findsOne);
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
@@ -91,9 +91,17 @@ class HomeLocation extends ChangeNotifier {
     final saved = await LocationStore.savedAddress();
     final agreed = await LocationStore.agreed();
     final paused = await LocationStore.paused();
-    final r = await appNav.sheet<Object>(
-      LocationSheet(saved: saved, agreed: agreed, paused: paused),
-      drag: true,
+    final r = await appNav.layerSheet<Object>(
+      // 열린 동안 현재 위치를 다시 읽으면 강조도 따라 바뀐다.
+      ListenableBuilder(
+        listenable: this,
+        builder: (_, _) => LocationSheet(
+          saved: saved,
+          current: place,
+          agreed: agreed,
+          paused: paused,
+        ),
+      ),
     );
     switch (r) {
       case Place p:

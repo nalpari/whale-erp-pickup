@@ -9,8 +9,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/home/address_search_screen.dart';
+import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/location.dart';
+import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/widgets/store_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
@@ -41,6 +44,9 @@ var _stores = <Map<String, Object?>>[];
 var _cardsFail = false;
 var _hidden = <int>{};
 
+/// 주소검색이 이만큼 먼저 실패한다.
+var _addressFails = 0;
+
 /// 점포 목록 응답을 잡아 두는 문. 부른 순간의 [_stores] 로 답한다.
 Completer<void>? _storesGate;
 
@@ -50,6 +56,7 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   _calls.clear();
+  _addressFails = 0;
   api = ApiClient(
     'http://t',
     client: MockClient((req) async {
@@ -79,10 +86,15 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
                     'storeId': int.parse(id),
                     'address': '서울 중구 무교로 $id (무교동)',
                     'imageUrl': null,
-                    'menuNames': ['아메리카노', '라떼'],
+                    'menuNames': ['아메리카노', '라떼', '쿠키', '요거트'],
                   },
             ],
           };
+        case '/pickup/addresses/search' when _addressFails > 0:
+          _addressFails--;
+          return http.Response('{}', 500);
+        case '/pickup/addresses/search' when req.body.contains('영건'):
+          body = {'items': <Object>[], 'total': 0};
         case '/pickup/addresses/search' when req.body.contains('많은'):
           // 15건을 10건씩 나눠 준다.
           final page = (jsonDecode(req.body) as Map)['page'] as int;
@@ -250,6 +262,32 @@ void main() {
     expect(find.text('현재위치 사용 중'), findsOneWidget);
   });
 
+  testWidgets('[현재 위치 사용]을 빠르게 두 번 눌러도 약관 · 권한 안내를 넘기지 않는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // 기기에서는 같은 자리에 올라온 [동의]를 곧바로 다시 누른다.
+    await tester.tap(find.text('동의'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    expect(await LocationStore.agreed(), isFalse);
+    await tester.pump(LocationSheet.answerWait);
+    await tester.tap(find.text('동의'));
+    // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.tap(find.text('계속'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.'), findsOneWidget);
+    expect(_device.requests, 0);
+  });
+
   testWidgets('[현재 위치 사용]: 약관 동의 → 권한 사전 안내 → OS 팝업 → 현재 위치', (tester) async {
     await _start(tester);
     await tester.tap(find.text('설정한 위치가 없습니다'));
@@ -258,10 +296,12 @@ void main() {
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
     expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
     expect(find.text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.'), findsOneWidget);
     _device.position = (lat: _lat, lng: _lng);
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(_device.requests, 1);
@@ -276,7 +316,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닫기').last);
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(_device.requests, 0);
     expect(await LocationStore.agreed(), isFalse);
@@ -310,6 +350,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(_device.requests, 1);
@@ -333,6 +374,27 @@ void main() {
     expect(await LocationStore.agreed(), isFalse);
   });
 
+  testWidgets('점포 카드는 메뉴 이름을 3개까지 보인다', (tester) async {
+    _stores = [_store(1, '가까운점', km: 1)];
+    await _start(tester);
+    expect(find.text('아메리카노, 라떼, 쿠키'), findsOneWidget);
+  });
+
+  testWidgets('너비 320 에서 글자를 2배로 키워도 넘치지 않는다', (tester) async {
+    _stores = [_store(1, '가까운점', km: 1)];
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _start(tester);
+    tester.view
+      ..physicalSize = const Size(960, 1920)
+      ..devicePixelRatio = 3;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('위치 없이 가까운순을 선택하면 위치 설정 바텀시트를 연다', (tester) async {
     await _start(tester);
     await tester.tap(find.text('주문많은 순'));
@@ -340,7 +402,7 @@ void main() {
     await tester.tap(find.text('가까운순'));
     await tester.pumpAndSettle();
     expect(find.text('위치 설정'), findsOneWidget);
-    await tester.tap(find.byTooltip('닫기'));
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     // 정하지 않고 닫으면 정렬은 그대로다.
     expect(find.text('주문많은 순'), findsOneWidget);
@@ -396,6 +458,109 @@ void main() {
     await tester.pump(AddressSearchScreen.debounce);
     await tester.pumpAndSettle();
     expect(find.text('없는건물'), findsOneWidget);
+  });
+
+  testWidgets('주소검색: 결과가 없으면 0건과 빈 화면을 보인다', (tester) async {
+    await openAddressSearch(tester);
+    await tester.enterText(find.byType(TextField), '영건로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('검색 결과 0건', findRichText: true), findsOneWidget);
+    expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('주소검색: 불러오지 못하면 [다시 시도]로 다시 부른다', (tester) async {
+    await openAddressSearch(tester);
+    _addressFails = 1;
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시청'), findsNothing);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시청'), findsOneWidget);
+  });
+
+  testWidgets('주소검색: 불러오지 못한 뒤 키보드 [검색]으로도 다시 부른다', (tester) async {
+    await openAddressSearch(tester);
+    _addressFails = 1;
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('다시 시도'), findsOneWidget);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시청'), findsOneWidget);
+  });
+
+  testWidgets('주소검색: 키보드 [검색]은 기다리지 않고 부르고, 같은 검색어는 다시 부르지 않는다', (
+    tester,
+  ) async {
+    await openAddressSearch(tester);
+    await tester.enterText(find.byType(TextField), '세');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump(AddressSearchScreen.debounce);
+    expect(_calls.where((c) => c.contains('search')), isEmpty);
+
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('서울특별시청'), findsOneWidget);
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    // 이미 부른 검색어로 다시 눌러도 다시 부르지 않는다. 첫 검색이 포커스를 풀어 다시 누른다.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(_calls.where((c) => c.contains('search')), hasLength(1));
+  });
+
+  testWidgets('위치 설정은 지금 쓰는 마지막 주소만 강조한다', (tester) async {
+    await _start(tester);
+    const saved = Place.address('서울 중구 세종대로 110', 37.5, 126.9);
+    for (final (current, picked) in [
+      (saved, true),
+      (const Place.current(37.5, 126.9), false),
+      (null, false),
+    ]) {
+      unawaited(
+        appNav.layerSheet<Object>(
+          LocationSheet(
+            saved: saved,
+            current: current,
+            agreed: true,
+            paused: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PlaceRow>(find.byType(PlaceRow)).selected,
+        picked,
+        reason: '$current',
+      );
+      await _closeSheet(tester);
+    }
+  });
+
+  testWidgets('위치 설정이 열린 동안 현재 위치로 바뀌면 마지막 주소 강조를 끈다', (tester) async {
+    await _start(tester);
+    const saved = Place.address('서울 중구 세종대로 110', 37.5, 126.9);
+    await LocationStore.saveAddress(saved);
+    homeLocation.set((place: saved, failed: false));
+    unawaited(homeLocation.open());
+    await tester.pumpAndSettle();
+    bool picked() => tester.widget<PlaceRow>(find.byType(PlaceRow)).selected;
+    expect(picked(), isTrue);
+    homeLocation.set((place: const Place.current(37.5, 126.9), failed: false));
+    await tester.pump();
+    expect(picked(), isFalse);
+    await _closeSheet(tester);
   });
 
   testWidgets('주소검색: 결과가 한 화면에 다 들어가도 다음 쪽을 받는다', (tester) async {
@@ -526,6 +691,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
     _device.position = (lat: _lat, lng: _lng);
@@ -535,6 +701,7 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsOneWidget);
@@ -852,7 +1019,7 @@ void main() {
     expect(find.text('기기의 위치 서비스가 꺼져 있습니다.'), findsOneWidget);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닫기'));
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsNothing);
     expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
@@ -864,7 +1031,7 @@ void main() {
     _device.current = LocationPermission.deniedForever;
     await tester.tap(find.text('현재위치 사용 중'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닫기'));
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsNothing);
   });
@@ -889,3 +1056,7 @@ void main() {
     FlutterError.onError = original;
   });
 }
+
+/// 바텀시트 위의 어둠을 눌러 맨 위 시트를 닫는다.
+Future<void> _closeSheet(WidgetTester tester) =>
+    tester.tapAt(const Offset(5, 5));

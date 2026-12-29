@@ -9,6 +9,8 @@ import 'navigation/screen_frame.dart';
 import 'navigation/screens.dart';
 import 'store/store_widgets.dart' show CartButton;
 import 'widgets/app_theme.dart';
+import 'widgets/bottom_nav.dart';
+import 'widgets/pickup_logo.dart';
 
 /// 탭 첫 화면 넷과 아래 탭. 각 탭 내용은 담당 일감에서 채운다.
 /// 하위 화면은 이 위에 쌓여 아래 탭이 보이지 않는다.
@@ -59,6 +61,7 @@ class _HomeShellState extends State<HomeShell> {
       screen: tab,
       // 찜 탭 글자는 「찜」, 화면명은 「즐겨찾기」다(S-FVLIST).
       title: tab == AppScreen.favorites ? '즐겨찾기' : null,
+      logo: tab == AppScreen.home ? const PickupLogo.row() : null,
       background: Colors.white,
       action: tab == AppScreen.home || tab == AppScreen.favorites
           ? const CartButton()
@@ -93,65 +96,19 @@ class _TabBar extends StatelessWidget {
   const _TabBar({required this.current, required this.onSelect});
 
   static const _icons = {
-    AppScreen.home: Icons.home_outlined,
-    AppScreen.favorites: Icons.star_border,
-    AppScreen.orders: Icons.receipt_long_outlined,
-    AppScreen.myPage: Icons.person_outline,
+    AppScreen.home: 'nav_home',
+    AppScreen.favorites: 'nav_favorite',
+    AppScreen.orders: 'nav_orders',
+    AppScreen.myPage: 'nav_my',
   };
 
   final AppScreen current;
   final void Function(AppScreen) onSelect;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: AppColors.tabLine)),
-    ),
-    child: SafeArea(
-      top: false,
-      // 높이가 정해져 있어 글자를 크게 하면 두 줄이 되어 넘친다.
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.3,
-        child: SizedBox(
-          height: 56,
-          child: Row(
-            children: [
-              for (final t in AppScreen.tabs)
-                Expanded(
-                  child: Semantics(
-                    selected: t == current,
-                    button: true,
-                    child: InkResponse(
-                      onTap: () => onSelect(t),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _icons[t],
-                            size: 22,
-                            color: t == current
-                                ? AppColors.ink
-                                : AppColors.tabOff,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            t.title,
-                            style: AppText.tab.copyWith(
-                              color: t == current
-                                  ? AppColors.ink
-                                  : AppColors.tabOff,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => BottomNav(
+    items: [for (final t in AppScreen.tabs) (icon: _icons[t]!, label: t.title)],
+    index: AppScreen.tabs.indexOf(current),
+    onChanged: (i) => onSelect(AppScreen.tabs[i]),
   );
 }

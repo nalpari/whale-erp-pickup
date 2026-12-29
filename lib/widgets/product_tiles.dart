@@ -64,7 +64,7 @@ class StoreTile extends StatelessWidget {
     required this.menus,
     required this.favorites,
     required this.orders,
-    required this.distance,
+    this.distance,
     this.markedName,
     this.markedMenus,
     this.closed = false,
@@ -82,8 +82,8 @@ class StoreTile extends StatelessWidget {
   final int favorites;
   final int orders;
 
-  /// 예: 「58m 도보 1분」. 기준 위치가 없으면 동 단위 주소.
-  final String distance;
+  /// 예: 「58m 도보 1분」. 기준 위치가 없으면 동 단위 주소, 주소도 모르면 null 이라 줄을 숨긴다.
+  final String? distance;
 
   /// 준비중이면 사진 위에 「준비중」을 겹친다.
   final bool closed;
@@ -106,11 +106,14 @@ class StoreTile extends StatelessWidget {
         markedName ?? TextSpan(text: name),
         style: AppText.itemName,
       ),
-      const SizedBox(height: 5),
-      KeepWordsText.rich(
-        markedMenus ?? TextSpan(text: menus),
-        style: AppText.itemSub,
-      ),
+      // 메뉴가 없는 점포는 줄을 숨긴다.
+      if (markedMenus != null || menus.isNotEmpty) ...[
+        const SizedBox(height: 5),
+        KeepWordsText.rich(
+          markedMenus ?? TextSpan(text: menus),
+          style: AppText.itemSub,
+        ),
+      ],
       // 시안의 줄은 앞줄의 줄 높이와 1 겹친다.
       Transform.translate(
         offset: const Offset(0, -1),
@@ -122,8 +125,10 @@ class StoreTile extends StatelessWidget {
           ],
         ),
       ),
-      const SizedBox(height: 1),
-      _IconText('map', distance),
+      if (distance case final distance?) ...[
+        const SizedBox(height: 1),
+        _IconText('map', distance),
+      ],
     ],
   );
 }

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
-import '../widgets/buttons.dart';
 import '../widgets/layer_popup.dart';
 import '../widgets/motion.dart';
 import '../widgets/photo.dart';
@@ -34,12 +33,19 @@ class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
   // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
   late final tab = ValueNotifier<AppScreen>(AppScreen.home)
-    ..addListener(() => _exitAskedAt = null);
+    ..addListener(_cancelExit);
 
   /// 화면 만들기. 앱 시작 때 한 번 등록한다. 탭 첫 화면 넷은 [AppScreen.home] 하나로 만든다.
   late Widget Function(AppScreen screen, Object? args) builder;
 
-  DateTime? _exitAskedAt;
+  /// 홈 종료 안내가 보이는 동안 켜져 있다(NAV-14).
+  Timer? _exitAsked;
+
+  void _cancelExit() {
+    _exitAsked?.cancel();
+    _exitAsked = null;
+  }
+
   OverlayEntry? _toast;
   var _moving = GlobalKey<_MovingToastState>();
 
@@ -75,14 +81,14 @@ class AppNav {
 
   /// 첫 화면. 앱을 새로 열 때마다 상태를 처음으로 되돌린다.
   List<Route<dynamic>> initialRoutes(AppScreen screen) {
-    _exitAskedAt = null;
+    _cancelExit();
     tab.value = AppScreen.home;
     _hasShell = screen.kind == ScreenKind.tabRoot;
     return [route<void>(screen)];
   }
 
   Future<T?> push<T>(AppScreen screen, {Object? args}) {
-    _exitAskedAt = null;
+    _cancelExit();
     return _navigator.push(route<T>(screen, args: args));
   }
 
@@ -153,49 +159,12 @@ class AppNav {
       popup(title: '입력한 내용이 저장되지 않습니다. 나가시겠습니까?', cancel: '계속 입력', ok: '나가기');
 
   /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
-
+  /// 모양은 [popup] 과 같다. 뒤로가기 · 어둠을 누르면 false 다.
   Future<bool> confirm(
     String message, {
     String ok = '확인',
     String? cancel = '취소',
-  }) async {
-    final result = await showDialog<bool>(
-      context: navigatorKey.currentContext!,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: AppText.body.copyWith(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  if (cancel != null) ...[
-                    Expanded(
-                      child: AppButton.outline(
-                        cancel,
-                        onTap: () => close(false),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(child: AppButton(ok, onTap: () => close(true))),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return result ?? false;
-  }
+  }) => popup(title: message, ok: ok, cancel: cancel);
 
   Future<void> alert(String message, {String ok = '확인'}) =>
       confirm(message, ok: ok, cancel: null);
@@ -218,12 +187,12 @@ class AppNav {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(22),
-            // 열리면 낭독기가 제목을 읽고 팝업 안에 머문다.
+            // 열리면 낭독기가 팝업 안에 머문다. 제목은 안의 제목 줄이 한 번 읽는다.
             child: Semantics(
-              namesRoute: true,
+              scopesRoute: true,
               explicitChildNodes: true,
-              label: title,
               child: LayerPopup(
+                namesRoute: true,
                 title: title,
                 body: body,
                 ok: ok,
@@ -320,13 +289,12 @@ class AppNav {
       tab.value = AppScreen.home;
       return;
     }
-    final now = DateTime.now();
-    final asked = _exitAskedAt;
-    if (asked != null && now.difference(asked) < const Duration(seconds: 2)) {
+    if (_exitAsked?.isActive ?? false) {
       SystemNavigator.pop();
       return;
     }
-    _exitAskedAt = now;
+    // 시계가 아니라 타이머로 재야 토스트가 보이는 시간과 같다.
+    _exitAsked = Timer(AppMotion.toastShown, () {});
     toast('한 번 더 누르면 앱이 종료됩니다.');
   }
 }
@@ -497,7 +465,7 @@ class _MovingToastState extends State<_MovingToast>
   void _rise() {
     _timer?.cancel();
     _shown.forward();
-    _timer = Timer(AppMotion.toast + const Duration(seconds: 2), () {
+    _timer = Timer(AppMotion.toastShown - AppMotion.toastOut, () {
       _shown.reverse();
     });
   }

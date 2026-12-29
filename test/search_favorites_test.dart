@@ -530,7 +530,8 @@ void main() {
     testWidgets('점포 메인 · 즐겨찾기 · 홈의 찜 표시와 수가 같다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z'};
       await _start(tester);
-      expect(find.textContaining(' 28  주문수'), findsOneWidget);
+      // 홈의 점포 카드는 찜 수를 「찜 28」로 읽는다.
+      expect(find.bySemanticsLabel(RegExp('찜 28')), findsOneWidget);
 
       await tester.tap(find.text('찜'));
       await tester.pumpAndSettle();
@@ -553,7 +554,7 @@ void main() {
       expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
       await tester.tap(find.text('홈'));
       await tester.pumpAndSettle();
-      expect(find.textContaining(' 27  주문수'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('찜 27')), findsOneWidget);
     });
 
     testWidgets('[★ 찜 삭제]는 바로 빼고, 실패하면 목록에 돌아온다', (tester) async {

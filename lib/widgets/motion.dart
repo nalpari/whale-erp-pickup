@@ -19,6 +19,10 @@ abstract final class AppMotion {
   static const toastOut = Duration(milliseconds: 200);
   static const toastShift = 24.0;
 
+  /// 안내를 부른 때부터 완전히 사라질 때까지(올라오고 내려가는 시간 포함).
+  /// 홈의 종료 판정(NAV-14 2초)도 이 값을 쓴다.
+  static const toastShown = Duration(seconds: 2);
+
   /// 칸이 펼쳐지거나 줄이 접혀 사라지는 시간.
   static const reveal = Duration(milliseconds: 200);
 
