@@ -218,8 +218,9 @@ class _OptionRow extends StatelessWidget {
       enabled: onTap != null,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: 48,
+        // 긴 이름 · 큰 글자에서는 줄이 늘어난다.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: Row(
             children: [
               // 선택 상태는 줄의 Semantics 가 알린다.

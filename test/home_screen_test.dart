@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,9 @@ var _stores = <Map<String, Object?>>[];
 var _cardsFail = false;
 var _hidden = <int>{};
 
+/// 점포 목록 응답을 잡아 두는 문. 부른 순간의 [_stores] 로 답한다.
+Completer<void>? _storesGate;
+
 Future<void> _start(WidgetTester tester, {bool settle = true}) async {
   tester.view
     ..physicalSize = const Size(1170, 2532)
@@ -61,7 +65,11 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
       Object? body;
       switch (path) {
         case '/pickup/stores':
-          body = {'items': _stores, 'total': _stores.length};
+          final items = _stores;
+          final gate = _storesGate;
+          _storesGate = null;
+          await gate?.future;
+          body = {'items': items, 'total': items.length};
         case '/pickup/stores/cards':
           if (_cardsFail) return http.Response('{}', 500);
           body = {
@@ -75,6 +83,22 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
                     'menuNames': ['아메리카노', '라떼'],
                   },
             ],
+          };
+        case '/pickup/addresses/search' when req.body.contains('많은'):
+          // 15건을 10건씩 나눠 준다.
+          final page = (jsonDecode(req.body) as Map)['page'] as int;
+          body = {
+            'items': [
+              for (var i = (page - 1) * 10 + 1; i <= min(page * 10, 15); i++)
+                {
+                  'zipCode': '0000$i',
+                  'roadAddress': '많은로 $i',
+                  'roadAddressBase': '많은로 $i',
+                  'jibunAddress': '많은동 $i',
+                  'buildingName': '많은건물$i',
+                },
+            ],
+            'total': 15,
           };
         case '/pickup/addresses/search' when req.body.contains('없는'):
           body = {
@@ -136,6 +160,7 @@ void main() {
   setUp(() {
     _cardsFail = false;
     _hidden = {};
+    _storesGate = null;
     _stores = [
       _store(1, '가까운점', km: 0.3, orders: 1),
       _store(2, '먼점', km: 6, orders: 99),
@@ -351,6 +376,46 @@ void main() {
     );
   });
 
+  Future<void> openAddressSearch(WidgetTester tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('주소 검색'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('주소검색: 글자를 바꾸면 기다리는 동안 앞 검색 결과를 보이지 않는다', (tester) async {
+    await openAddressSearch(tester);
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시청'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '없는로');
+    await tester.pump();
+    expect(find.text('서울특별시청'), findsNothing);
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('없는건물'), findsOneWidget);
+  });
+
+  testWidgets('주소검색: 결과가 한 화면에 다 들어가도 다음 쪽을 받는다', (tester) async {
+    await openAddressSearch(tester);
+    // 큰 화면이라 첫 10건이 스크롤 없이 다 보인다.
+    tester.view.physicalSize = const Size(1170, 9000);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '많은로');
+    await tester.pump(AddressSearchScreen.debounce);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(_calls.where((c) => c.contains('search')), [
+      '/pickup/addresses/search {"keyword":"많은로","page":1}',
+      '/pickup/addresses/search {"keyword":"많은로","page":2}',
+    ]);
+    expect(find.text('많은건물15'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('20곳씩 보이고 목록 끝에서 다음 20곳을 받는다', (tester) async {
     _stores = [
       for (var i = 1; i <= 25; i++) _store(i, '점포$i', orders: 100 - i),
@@ -362,6 +427,25 @@ void main() {
     );
     await tester.scrollUntilVisible(find.text('점포25'), 300);
     expect(_calls.last, '/pickup/stores/cards?21,22,23,24,25');
+  });
+
+  testWidgets('겹쳐 부른 점포 목록은 늦게 온 앞 응답이 새 목록을 덮지 않는다', (tester) async {
+    await _start(tester);
+    // 앱 복귀로 다시 받는 사이 [초기화]로 또 받는다. 앞 응답이 나중에 온다.
+    _stores = [_store(1, '옛점', km: 0.3)];
+    final gate = _storesGate = Completer<void>();
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    _stores = [_store(2, '새점', km: 0.3)];
+    await tester.tap(find.text('초기화'));
+    await tester.pumpAndSettle();
+    expect(find.text('새점'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('새점'), findsOneWidget);
+    expect(find.text('옛점'), findsNothing);
   });
 
   testWidgets('카드를 받지 못하면 [다시 시도]', (tester) async {

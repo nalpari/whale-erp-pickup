@@ -109,9 +109,10 @@ class _FavoritesTabState extends State<FavoritesTab> {
   /// 점포 메인이나 이 화면에서 찜을 바꿨다. 뺀 점포는 바로 목록에서 사라진다.
   void _onFavorites() {
     // 찜 전송이 끝났으면 목록을 다시 받는다(보내는 중에 받은 목록에는 그 점포가 없을 수 있다).
+    // 첫 목록을 받는 중이면 새로 받아 그 응답을 버린다.
     if (favorites.settled != _settled) {
       _settled = favorites.settled;
-      if (_active && _items != null) _load(keepView: true);
+      if (_active) _load(keepView: _items != null);
     }
     setState(() {});
     _fillCards();

@@ -77,7 +77,11 @@ class _HomeTabState extends State<HomeTab> {
     _fillCards();
   }
 
+  /// 마지막으로 부른 목록 요청. 늦게 온 앞 요청의 응답은 버린다.
+  int _req = 0;
+
   Future<void> _load({bool keepView = false}) async {
+    final req = ++_req;
     if (!keepView) {
       setState(() {
         _error = null;
@@ -87,6 +91,7 @@ class _HomeTabState extends State<HomeTab> {
     final v = favorites.version;
     try {
       final s = await HomeApi.stores();
+      if (req != _req) return;
       favorites.seen([
         for (final x in s) (id: x.id, count: x.favorites, fav: null),
       ], since: v);
@@ -95,7 +100,7 @@ class _HomeTabState extends State<HomeTab> {
       _fillCards();
     } on ApiException catch (e) {
       // 다시 받다 실패하면 보던 목록을 유지한다.
-      if (mounted && !keepView) setState(() => _error = e);
+      if (mounted && !keepView && req == _req) setState(() => _error = e);
     }
   }
 

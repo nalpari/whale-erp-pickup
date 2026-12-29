@@ -223,8 +223,10 @@ class _StoreMainScreenState extends State<StoreMainScreen>
     final i = await appNav.sheet<int>(
       _CategorySheet([for (final s in sections) s.name], _selected.value),
     );
-    // 시트를 연 사이 다시 읽어 분류가 줄었을 수 있다.
-    if (i != null && i < _sectionKeys.length) _goTo(i);
+    if (i == null) return;
+    // 시트를 연 사이 다시 읽어 분류가 바뀌었을 수 있어 분류 ID 로 찾는다.
+    final now = _data!.menus.sections.indexWhere((s) => s.id == sections[i].id);
+    if (now >= 0) _goTo(now);
   }
 
   @override
@@ -455,9 +457,10 @@ class _Head extends StatelessWidget {
             builder: (context, _) {
               final id = args.storeId;
               final count = favorites.count(id, head.favoriteCount);
-              // 비회원에게는 늘 ☆(S-FVTOGL).
+              // 비회원에게는 늘 ☆(S-FVTOGL). 읽을 때 [favorites] 에 넣은 값만 쓴다 —
+              // head.isFavorite 는 회원이 바뀐 뒤 다시 읽지 못하면 앞 회원의 값이다.
               final isMember = MemberScope.of(context).value != null;
-              final on = isMember && (favorites.isFav(id) ?? head.isFavorite);
+              final on = isMember && (favorites.isFav(id) ?? false);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
