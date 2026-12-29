@@ -100,16 +100,18 @@ void main() {
 
     final rows = find.byType(MenuRow);
     expect(
-      [for (var i = 0; i < 4; i++) tester.getRect(rows.at(i)).top - 64],
-      [147, 227, 299, 371],
+      [for (var i = 0; i < 5; i++) tester.getRect(rows.at(i)).top - 64],
+      [147, 227, 299, 371, 443],
     );
+    // 「약관 및 정책」은 이 시안에 없는 줄이라 아래 줄이 72 씩 내려간다.
     // 시안의 글자 가운데. 로그아웃도 보이는 자리는 시안과 같다.
     for (final (name, y) in [
       ('내정보 수정 / 탈퇴', 147 + 44),
       ('환경설정', 227 + 36),
-      ('버전정보', 299 + 36),
-      ('2.116.0', 299 + 36),
-      ('로그아웃', 371 + 29.5),
+      ('약관 및 정책', 299 + 36),
+      ('버전정보', 371 + 36),
+      ('2.116.0', 371 + 36),
+      ('로그아웃', 443 + 29.5),
     ]) {
       expect(
         tester.getRect(_text(name)).center.dy - 64,
@@ -151,8 +153,8 @@ void main() {
       of: find.byType(MenuRow),
       matching: find.byType(Tappable),
     );
-    expect(taps, findsNWidgets(3));
-    for (var i = 0; i < 3; i++) {
+    expect(taps, findsNWidgets(4));
+    for (var i = 0; i < 4; i++) {
       expect(tester.getSize(taps.at(i)).width, 375);
       expect(tester.getSize(taps.at(i)).height, greaterThanOrEqualTo(44));
     }
@@ -169,7 +171,7 @@ void main() {
     await _open(tester, _tabs);
     expect(tester.widget<TopNav>(find.byType(TopNav)).onBack, isNull);
     expect(_menu(tester), 3);
-    for (final name in ['구매후기 관리', '결제수단 관리', 'WHALE 포인트', '약관 및 정책']) {
+    for (final name in ['구매후기 관리', '결제수단 관리', 'WHALE 포인트']) {
       expect(_text(name), findsNothing);
     }
   });

@@ -10,6 +10,7 @@ import '../store_parts.dart';
 import 'edit_info_screen.dart';
 import 'home_tabs.dart';
 import 'settings_screen.dart';
+import 'terms_screen.dart';
 
 /// 마이페이지(Figma 45:2426). 모양과 문구는 시안, 동작은 명세(F-MYINFO · R-MYPAGE)를 따른다.
 /// 하단 메뉴는 `HomeSampleTabs` 가 보인다.
@@ -44,6 +45,11 @@ class _MyPageSampleScreenState extends State<MyPageSampleScreen> {
     ),
   );
 
+  static void _terms() => appNav.push<void>(
+    AppScreen.search,
+    args: const BackScope(screen: AppScreen.search, child: TermsSampleScreen()),
+  );
+
   /// 로그아웃하면 이동 기록을 비우고 홈을 연다(NAV-10).
   Future<void> _logout() async {
     if (await appNav.popup(title: '로그아웃하시겠습니까?')) openHome();
@@ -67,6 +73,7 @@ class _MyPageSampleScreenState extends State<MyPageSampleScreen> {
           ),
           MenuRow('내정보 수정 / 탈퇴', top: 32, onTap: _edit),
           MenuRow('환경설정', onTap: _settings),
+          const MenuRow('약관 및 정책', onTap: _terms),
           const MenuRow('버전정보', value: sampleVersion),
           MenuRow.last('로그아웃', onTap: _logout),
         ],

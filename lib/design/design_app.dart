@@ -26,6 +26,7 @@ import 'screens/sign_up_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/store_info_screen.dart';
 import 'screens/store_screen.dart';
+import 'screens/terms_screen.dart';
 
 // 상수 목록의 원소는 상수로 쓸 수 없어 따로 적는다. samplePlaces 의 첫째 · 둘째 주소다.
 const _firstPlace = '서울 서대문구 연세로5다길 22';
@@ -278,6 +279,7 @@ const _designs = <(String?, List<(String, Widget)>)>[
         '환경설정',
         BackScope(screen: AppScreen.search, child: SettingsSampleScreen()),
       ),
+      ('이용약관', BackScope(screen: AppScreen.search, child: TermsSampleScreen())),
     ],
   ),
 ];
