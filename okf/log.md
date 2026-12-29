@@ -1,10 +1,12 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 전자영수증 참고용 화면을 Layout 에 반영했다. 하단 메뉴의 아이콘 효과를 없앤 것은 구조가 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 고객 앱의 개발용 「디자인」 버튼(`design_switch.dart`)과 가이드 본체(`design_app.dart`)를 Layout 에 반영하고, 삭제한 `lib/main_design.dart` 를 제외했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 컴포넌트 화면의 「뱃지」 묶음과 주문 상태 · 준비중 · 개수 뱃지(`badges.dart`)를 Layout 에 반영했다.
 
 ## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주문내역 · 주문상세 참고용 화면, 주문내역 카드와 새로고침 버튼(`refresh_button.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 결제 실패 · 주문 완료 참고용 화면과 진행 단계 위젯(`order_steps.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니의 지도 · 옵션변경 · 요청사항 바텀시트와 금액 버튼을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 떠 있다가 제자리에서 멈추는 버튼(`dock_scroll.dart`)을 Layout 에 반영했다.
