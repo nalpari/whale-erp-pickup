@@ -682,6 +682,21 @@ void main() {
       expect(find.text('검색 결과 2곳'), findsOneWidget);
     });
 
+    testWidgets('마지막 주소 없이 현재 위치를 읽는 동안에는 최근 찜한 순이고, 읽으면 가까운 순이다', (
+      tester,
+    ) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      _allowed();
+      final hold = (deviceLocation as FakeLocation).hold = Completer<void>();
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('최근 찜한 순'), findsOneWidget);
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('가까운 순'), findsOneWidget);
+    });
+
     testWidgets('현재 위치를 읽는 동안에도 마지막 주소로 가까운 순이다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z'};
       _allowed();

@@ -193,7 +193,8 @@ void main() {
     expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
     expect(find.textContaining('1.2km 도보 18분'), findsOneWidget);
     // 현재 위치 좌표는 서버로 보내지 않는다 — 카드는 점포 번호로만 받는다.
-    expect(_calls, ['/pickup/stores', '/pickup/stores/cards?1,3']);
+    // 읽는 동안 기준 위치 없는 목록(5km 거르기 없음)을 먼저 보여 세 곳의 카드를 받는다.
+    expect(_calls, ['/pickup/stores', '/pickup/stores/cards?1,2,3']);
     expect(await LocationStore.records(), hasLength(1));
   });
 
@@ -539,6 +540,57 @@ void main() {
     expect(find.text('현재위치 사용 중'), findsOneWidget);
     expect(_device.reads, 1);
     expect(await LocationStore.records(), hasLength(1));
+  });
+
+  /// 동의 · 권한이 있고 마지막 주소는 없다. 현재 위치 읽기는 끝나지 않게 붙잡는다.
+  Future<void> startReadingNoAddress(WidgetTester tester) async {
+    await _allowed();
+    _device.hold = Completer<void>();
+    await _start(tester, settle: false);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('마지막 주소가 없으면 읽는 동안 기준 위치 없는 목록을 먼저 보이고, 읽으면 현재 위치로 바꾼다', (
+    tester,
+  ) async {
+    await startReadingNoAddress(tester);
+    expect(find.text('위치를 확인하는 중'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('주문많은 순'), findsOneWidget);
+    expect(find.textContaining('도보'), findsNothing);
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
+  });
+
+  testWidgets('마지막 주소가 없고 읽지 못하면 먼저 보인 목록을 유지한다', (tester) async {
+    await startReadingNoAddress(tester);
+    _device.position = null;
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
+    expect(find.text('주문많은 순'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('읽는 동안 고객이 바꾼 정렬은 위치를 읽은 뒤에도 그대로다', (tester) async {
+    await startReadingNoAddress(tester);
+    await tester.tap(find.text('주문많은 순'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('찜 많은 순').last);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('찜 많은 순'), findsOneWidget);
   });
 
   /// 동의 · 권한이 있고 마지막 주소가 있다. 현재 위치 읽기는 끝나지 않게 붙잡는다.

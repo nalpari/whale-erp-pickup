@@ -16,6 +16,9 @@ class HomeLocation extends ChangeNotifier {
   /// 마지막 바뀜이 앱 복귀 때 다시 읽은 것인지. 그때는 화면이 보던 자리 · 개수를 유지한다.
   bool keepView = false;
 
+  /// 처음 현재 위치를 읽는 중이고 마지막 주소가 없다. 홈은 기준 위치 없는 목록을 먼저 보인다.
+  bool reading = false;
+
   /// 바꿀 때마다 올린다. 스스로 읽는 동안 고객이 위치를 정했으면 읽은 값을 버린다.
   int _seq = 0;
   Future<void>? _relocating;
@@ -23,6 +26,7 @@ class HomeLocation extends ChangeNotifier {
   void set(Located loc, {bool keepView = false}) {
     _seq++;
     _loc = loc;
+    reading = false;
     this.keepView = keepView;
     notifyListeners();
   }
@@ -31,10 +35,17 @@ class HomeLocation extends ChangeNotifier {
   Future<void> relocate() => _relocating ??= () async {
     final seq = _seq;
     // 처음 읽을 때는 위치를 읽는 동안(최대 10초) 마지막 주소로 목록을 먼저 보인다.
+    // 주소가 없으면 기준 위치 없는 목록을 먼저 보인다.
     // 고객이 정한 것이 아니라 seq 를 올리지 않는다 — 읽은 현재 위치가 이어서 바꾼다.
-    final early = _loc == null ? await _earlyAddress() : null;
-    if (early != null && seq == _seq && _loc == null) {
-      _loc = (place: early, failed: false);
+    final pre = _loc == null ? await _preview() : null;
+    final early = pre?.saved;
+    final shown = pre != null && seq == _seq && _loc == null;
+    if (shown) {
+      if (early != null) {
+        _loc = (place: early, failed: false);
+      } else {
+        reading = true;
+      }
       keepView = false;
       notifyListeners();
     }
@@ -45,18 +56,18 @@ class HomeLocation extends ChangeNotifier {
       reportLocationError(e, st, 'locate');
       r = (place: early, failed: true);
     }
-    // 주소로 보던 목록이 현재 위치 기준으로 바뀌면 맨 위부터 보인다.
-    if (seq == _seq) set(r, keepView: early == null || r.place == early);
+    // 먼저 보인 목록이 현재 위치 기준으로 바뀌면 맨 위부터 보인다.
+    if (seq == _seq) set(r, keepView: !shown || r.place == early);
   }().whenComplete(() => _relocating = null);
 
-  /// 현재 위치를 읽을 수 있을 때만 마지막 주소. 읽지 않으면 locate 가 바로 그 주소를 준다.
-  Future<Place?> _earlyAddress() async {
+  /// 현재 위치를 읽을 수 있을 때만 마지막 주소(없으면 saved 가 null). 읽지 않으면 null — locate 가 바로 답한다.
+  Future<({Place? saved})?> _preview() async {
     try {
-      final saved = await LocationStore.savedAddress();
-      return saved != null && await currentUsable() ? saved : null;
+      if (!await currentUsable()) return null;
+      return (saved: await LocationStore.savedAddress());
     } catch (e, st) {
-      // 먼저 보일 주소를 못 찾아도 현재 위치 읽기는 이어 간다.
-      reportLocationError(e, st, 'earlyAddress');
+      // 먼저 보일 목록을 정하지 못해도 현재 위치 읽기는 이어 간다.
+      reportLocationError(e, st, 'preview');
       return null;
     }
   }
