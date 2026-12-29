@@ -80,6 +80,8 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
       const Center(child: PickupLogo.dark()),
       const SizedBox(height: 32),
       AutofillGroup(
+        // 시안이라 휴대폰에 로그인 정보를 저장하지 않는다.
+        onDisposeAction: AutofillContextAction.cancel,
         child: Column(
           children: [
             InputBox(

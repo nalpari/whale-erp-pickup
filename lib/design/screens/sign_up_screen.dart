@@ -137,7 +137,11 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
                     AppSpace.edge,
                     22 + MediaQuery.paddingOf(context).bottom,
                   ),
-                  child: AutofillGroup(child: _form()),
+                  child: AutofillGroup(
+                    onDisposeAction: AutofillContextAction
+                        .cancel, // 시안이라 휴대폰에 로그인 정보를 저장하지 않는다.
+                    child: _form(),
+                  ),
                 ),
               ),
             ),

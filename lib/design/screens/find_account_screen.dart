@@ -109,7 +109,11 @@ class _FindAccountSampleScreenState extends State<FindAccountSampleScreen> {
           key: ValueKey(tab),
           visible: tab == _tab,
           maintainState: true,
-          child: AutofillGroup(child: form),
+          child: AutofillGroup(
+            onDisposeAction:
+                AutofillContextAction.cancel, // 시안이라 휴대폰에 로그인 정보를 저장하지 않는다.
+            child: form,
+          ),
         ),
       const SizedBox(height: 20),
       const AppFooter(
