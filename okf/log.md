@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 내정보 수정 화면과 비밀번호 바텀시트를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 마이페이지의 머리줄 선, 주문내역의 빈 화면, 홈 · 주문 완료 · 주문내역의 상품 요약을 바꿨다. 구조가 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 마이페이지 참고용 화면과 회원 카드(`member_card.dart`) · 메뉴 한 줄(`menu_row.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 전자영수증 참고용 화면을 Layout 에 반영했다. 하단 메뉴의 아이콘 효과를 없앤 것은 구조가 그대로라 본문은 바꾸지 않았다.
