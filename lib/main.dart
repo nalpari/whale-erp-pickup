@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'design/design_switch.dart';
 import 'favorites/favorite_state.dart';
 import 'home/address_search_screen.dart';
 import 'home_shell.dart';
@@ -35,9 +36,11 @@ Future<void> main() async {
       ? DemoMemberApi()
       : HttpMemberApi(apiUrl, SecureTokenStore());
   api = ApiClient(apiUrl, accessToken: memberApi.accessToken);
-  runApp(
-    PickupApp(session: MemberSession(memberApi, await memberApi.restore())),
+  final app = PickupApp(
+    session: MemberSession(memberApi, await memberApi.restore()),
   );
+  // 개발용 실행에만 「디자인」 버튼을 넣는다. 배포판과 profile 에는 들어가지 않는다.
+  runApp(kDebugMode ? DesignSwitch(app: app) : app);
 }
 
 class PickupApp extends StatefulWidget {

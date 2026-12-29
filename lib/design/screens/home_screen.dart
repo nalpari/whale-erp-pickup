@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+
+import '../../navigation/app_nav.dart';
+import '../../navigation/screens.dart';
+import '../../widgets/app_icon.dart';
+import '../../widgets/app_theme.dart';
+import '../../widgets/keep_words.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/pickup_logo.dart';
+import '../../widgets/product_tiles.dart';
+import '../../widgets/top_nav.dart';
+import '../drink.dart';
+import '../on_entered.dart';
+import '../place_sheet.dart';
+import '../sample_order.dart';
+import '../sample_stores.dart';
+import '../store_filter.dart';
+import '../store_parts.dart';
+import 'cart_screen.dart';
+import 'search_screen.dart';
+
+enum HomeSort {
+  near('가까운 순'),
+  orders('주문많은 순'),
+  favorites('찜 많은 순');
+
+  const HomeSort(this.label);
+
+  final String label;
+}
+
+/// 홈을 열면서 함께 띄울 시트. 가이드 목록에서 쓴다.
+enum HomeSheet { place, sort }
+
+/// 홈(Figma 13:1052). 모양은 시안, 동작과 문구는 명세(F-STRLST · F-LOCSET · F-REORDR)를 따른다.
+class HomeSampleScreen extends StatefulWidget {
+  const HomeSampleScreen({
+    super.key,
+    required this.book,
+    this.stores = sampleStores,
+    this.sheet,
+  });
+
+  final PlaceBook book;
+  final List<SampleStore> stores;
+  final HomeSheet? sheet;
+
+  @override
+  State<HomeSampleScreen> createState() => _HomeSampleScreenState();
+}
+
+class _HomeSampleScreenState extends State<HomeSampleScreen>
+    with StoreFilter<HomeSampleScreen, HomeSort>, OnEntered {
+  @override
+  PlaceBook get book => widget.book;
+
+  @override
+  Map<HomeSort, String> get sorts => {
+    for (final s in HomeSort.values) s: s.label,
+  };
+
+  @override
+  HomeSort get near => HomeSort.near;
+
+  @override
+  HomeSort get unplaced => HomeSort.orders;
+
+  @override
+  VoidCallback? get onEntered => switch (widget.sheet) {
+    HomeSheet.place => () => choosePlace(book),
+    HomeSheet.sort => openSort,
+    null => null,
+  };
+
+  void _openSearch() => appNav.push<void>(
+    AppScreen.search,
+    args: BackScope(
+      screen: AppScreen.search,
+      child: SearchSampleScreen(book: book),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SampleFrame(
+    header: const _Header(),
+    controller: scroll,
+    sections: [_search(), _reorders(), _nearby()],
+  );
+
+  Widget _search() => StoreSection(
+    top: false,
+    children: [
+      Tappable(
+        onTap: _openSearch,
+        child: SearchLook(
+          child: KeepWordsText(
+            '매장명, 메뉴검색',
+            style: AppText.item.copyWith(color: AppColors.hint),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Tappable(
+        onTap: () => choosePlace(book),
+        // 시안의 선은 자리를 차지하지 않는다. Container 는 선만큼 안쪽으로 민다.
+        child: DecoratedBox(
+          decoration: outlineBox(12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 4, 18, 4),
+            child: Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 44,
+                  child: Center(child: AppIcon('pin', size: 22)),
+                ),
+                Expanded(
+                  child: KeepWordsText(
+                    book.current ?? '설정한 위치가 없습니다',
+                    style: AppText.item,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 18),
+      filterBar(),
+    ],
+  );
+
+  Widget _reorders() => StoreSection(
+    side: 0,
+    bottom: 21, // 카드의 누르는 칸이 시안보다 7 길다.
+    children: [
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpace.edge),
+        child: SectionTitle('나의 주문내역'),
+      ),
+      const SizedBox(height: 18),
+      SnapCards(
+        width: 253,
+        gap: 18,
+        count: sampleReorders.length,
+        builder: (i, _) {
+          final item = sampleReorders[i];
+          return ReorderTile(
+            photo: SampleDrink(item.photo),
+            name: item.name,
+            summary: reorderSummary(item.lines),
+            closed: !item.open,
+            onReorder: noop,
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _nearby() {
+    final stores = sortStores(onlyOpen(widget.stores), switch (sort) {
+      HomeSort.near => [byNear],
+      HomeSort.orders => [byOrders, byFavorites, byName],
+      HomeSort.favorites => [byFavorites, byOrders, byName],
+    });
+    return StoreSection(
+      border: false,
+      bottom: 0,
+      children: [
+        SectionTitle('주변 점포', count: stores.length),
+        const SizedBox(height: 22),
+        if (stores.isEmpty)
+          EmptyStores(
+            widget.stores.isEmpty ? '주변 매장이 없습니다.' : EmptyStores.closed,
+          ),
+        for (final s in stores) storeTile(s, menus: 3),
+      ],
+    );
+  }
+}
+
+/// 고정된 머리줄. 로고는 시안처럼 장바구니를 뺀 너비의 가운데에 온다.
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(24, 0, 24, 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: Center(child: PickupLogo.row()),
+          ),
+        ),
+        CartButton(count: 4, onTap: openCart),
+      ],
+    ),
+  );
+}

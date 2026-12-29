@@ -6,12 +6,29 @@ import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
+import '../widgets/layer_popup.dart';
+import '../widgets/motion.dart';
 import '../widgets/photo.dart';
 import 'screens.dart';
 
 /// 화면 이동 · 뒤로가기를 한 곳에서 처리한다(PL-NAVBCK NAV-18).
 /// 화면 코드는 Navigator · PopScope 를 직접 쓰지 않고 이 객체와 [BackScope] 만 쓴다.
-final appNav = AppNav();
+/// 값은 개발용 디자인 가이드(lib/design/design_switch.dart)만 바꾼다. 그 파일을 지우면 final 로 되돌린다.
+AppNav appNav = AppNav();
+
+/// 지금의 [appNav] 로 움직이는 앱의 틀. [first] 에서 시작한다.
+Widget navApp({
+  required String title,
+  required ThemeData theme,
+  required AppScreen first,
+}) => MaterialApp(
+  title: title,
+  debugShowCheckedModeBanner: false,
+  theme: theme,
+  navigatorKey: appNav.navigatorKey,
+  onGenerateRoute: (_) => null,
+  onGenerateInitialRoutes: (_) => appNav.initialRoutes(first),
+);
 
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
@@ -25,6 +42,10 @@ class AppNav {
   DateTime? _exitAskedAt;
   OverlayEntry? _toast;
   Timer? _toastTimer;
+
+  /// 안내가 아래에서 올라왔다가 아래로 사라진다. 지금은 디자인 가이드만 켠다.
+  bool toastMotion = false;
+  var _moving = GlobalKey<_MovingToastState>();
 
   /// 맨 아래에 탭 화면이 있는지. 로그인 화면이나 푸시로 시작하면 없다.
   bool _hasShell = false;
@@ -111,6 +132,7 @@ class AppNav {
 
   /// 2초 안내. 화면 맨 위 층에 띄워 바텀시트 · 확인창에 가려지지 않는다.
   void toast(String message) {
+    if (toastMotion) return _moveToast(message);
     _toast?.remove();
     _toastTimer?.cancel();
     final entry = OverlayEntry(builder: (_) => _Toast(message));
@@ -120,6 +142,26 @@ class AppNav {
       entry.remove();
       if (_toast == entry) _toast = null;
     });
+  }
+
+  /// 보이는 동안 또 부르면 다시 올라오지 않고 글만 바뀐다.
+  void _moveToast(String message) {
+    if (_moving.currentState case final shown?) return shown.show(message);
+    _toast?.remove();
+    _moving = GlobalKey();
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _MovingToast(
+        message,
+        key: _moving,
+        onGone: () {
+          entry.remove();
+          if (_toast == entry) _toast = null;
+        },
+      ),
+    );
+    _navigator.overlay!.insert(entry);
+    _toast = entry;
   }
 
   /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
@@ -172,6 +214,56 @@ class AppNav {
   Future<void> alert(String message, {String ok = '확인'}) =>
       confirm(message, ok: ok, cancel: null);
 
+  /// 어둠 위에 뜨는 레이어 팝업. [확인] 이면 true, [취소] · 뒤로가기 · 어둠을 누르면 false 다.
+  /// [cancel] 이 없으면 버튼 하나다.
+  Future<bool> popup({
+    required String title,
+    InlineSpan? body,
+    String ok = '확인',
+    String? cancel = '취소',
+  }) async {
+    final result = await showGeneralDialog<bool>(
+      context: navigatorKey.currentContext!,
+      barrierDismissible: true,
+      barrierLabel: '닫기',
+      barrierColor: AppColors.dim,
+      transitionDuration: AppMotion.popup,
+      pageBuilder: (_, _, _) => SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            // 열리면 낭독기가 제목을 읽고 팝업 안에 머문다.
+            child: Semantics(
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: title,
+              child: LayerPopup(
+                title: title,
+                body: body,
+                ok: ok,
+                onOk: () => close(true),
+                cancel: cancel,
+                onCancel: () => close(false),
+              ),
+            ),
+          ),
+        ),
+      ),
+      transitionBuilder: (context, animation, _, child) {
+        final t = animation.drive(CurveTween(curve: AppMotion.curve));
+        final start = AppMotion.still(context) ? 1.0 : AppMotion.popupScale;
+        return FadeTransition(
+          opacity: t,
+          child: ScaleTransition(
+            scale: t.drive(Tween(begin: start, end: 1.0)),
+            child: child,
+          ),
+        );
+      },
+    );
+    return result ?? false;
+  }
+
   /// 입력이 없는 바텀시트는 [drag] 로 끌어서 닫게 한다.
   Future<T?> sheet<T>(Widget child, {bool drag = false}) =>
       showModalBottomSheet<T>(
@@ -187,6 +279,29 @@ class AppNav {
         builder: (_) => child,
       );
 
+  /// 시안 모양의 바텀시트(`LayerSheet`). 어둠 · 아래로 끌기 · 뒤로가기로 닫히면 null 이다.
+  /// 입력이 있는 시트는 [drag] 를 끈다. 끌어서 닫으면 입력 중 확인(NAV-13)을 거치지 않는다.
+  Future<T?> layerSheet<T>(Widget child, {bool drag = true}) {
+    final context = navigatorKey.currentContext!;
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      enableDrag: drag,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      barrierColor: AppColors.dim,
+      barrierLabel: '닫기',
+      sheetAnimationStyle: AnimationStyle(
+        duration: AppMotion.move(context, AppMotion.sheet),
+        reverseDuration: AppMotion.move(context, AppMotion.sheet),
+        curve: AppMotion.curve,
+        reverseCurve: AppMotion.curve.flipped,
+      ),
+      builder: (_) => child,
+    );
+  }
+
   /// 사진을 화면 가득 보인다. 손가락으로 키우고 X · 뒤로가기로 닫는다.
   Future<void> photo(String? url) => showGeneralDialog<void>(
     context: navigatorKey.currentContext!,
@@ -197,10 +312,11 @@ class AppNav {
   Future<void> _onBlocked(
     AppScreen? screen, {
     required bool dirty,
+    Future<bool> Function()? askLeave,
     required bool isFirst,
     Object? args,
   }) async {
-    if (dirty && !await confirmLeave()) return;
+    if (dirty && !await (askLeave ?? confirmLeave)()) return;
     if (screen?.kind == ScreenKind.tabRoot) {
       _backOnTab();
     } else if (screen?.kind == ScreenKind.flowEnd) {
@@ -237,8 +353,10 @@ class BackScope extends StatelessWidget {
     this.dirty = false,
     this.busy = false,
     this.busyMessage,
+    this.askLeave,
+    this.onBack,
     required this.child,
-  });
+  }) : assert(onBack == null || !dirty);
 
   final AppScreen? screen;
 
@@ -251,6 +369,13 @@ class BackScope extends StatelessWidget {
 
   /// [busy] 인 동안 뒤로가기를 누르면 보일 토스트(NAV-08 PG 결제 응답 대기).
   final String? busyMessage;
+
+  /// [dirty] 일 때 나가도 되는지 묻는 창. 없으면 [AppNav.confirmLeave] 다.
+  final Future<bool> Function()? askLeave;
+
+  /// 바로 전 화면이 아닌 곳으로 가는 뒤로가기(NAV-08 결제 실패 · 주문완료).
+  /// [screen] 없이 쓰면 iOS 왼쪽 끝 밀기는 동작하지 않는다(NAV-14).
+  final VoidCallback? onBack;
   final Widget child;
 
   @override
@@ -261,7 +386,7 @@ class BackScope extends StatelessWidget {
         screen == null ||
         screen!.kind == ScreenKind.sub ||
         screen!.kind == ScreenKind.popup;
-    final canPop = plain && !dirty && !busy && !isFirst;
+    final canPop = plain && !dirty && !busy && !isFirst && onBack == null;
     // canPop 이 false 면 iOS 는 밀어서 뒤로가기를 아예 시작하지 않아 직접 받는다(NAV-11).
     final edgeSwipe =
         !canPop &&
@@ -275,10 +400,13 @@ class BackScope extends StatelessWidget {
         if (didPop) return;
         if (busy) {
           if (busyMessage != null) appNav.toast(busyMessage!);
+        } else if (onBack case final onBack?) {
+          onBack();
         } else {
           appNav._onBlocked(
             screen,
             dirty: dirty,
+            askLeave: askLeave,
             isFirst: isFirst,
             args: route?.settings.arguments,
           );
@@ -337,10 +465,92 @@ class _StillRoute<T> extends MaterialPageRoute<T> {
   Duration get reverseTransitionDuration => Duration.zero;
 }
 
-class _Toast extends StatelessWidget {
-  const _Toast(this.message);
+/// 아래에서 올라와 2초 보이고 아래로 사라지는 안내. 「동작 줄이기」면 움직이지 않고 흐려지기만 한다.
+class _MovingToast extends StatefulWidget {
+  const _MovingToast(this.message, {super.key, required this.onGone});
 
   final String message;
+
+  /// 다 사라진 뒤에 부른다.
+  final VoidCallback onGone;
+
+  @override
+  State<_MovingToast> createState() => _MovingToastState();
+}
+
+class _MovingToastState extends State<_MovingToast>
+    with SingleTickerProviderStateMixin {
+  late var _message = widget.message;
+  late final _shown = AnimationController(
+    vsync: this,
+    duration: AppMotion.toast,
+    reverseDuration: AppMotion.toastOut,
+  );
+  late final _curve = CurvedAnimation(
+    parent: _shown,
+    curve: AppMotion.curve,
+    reverseCurve: AppMotion.curve.flipped,
+  );
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed) widget.onGone();
+    });
+    _rise();
+  }
+
+  /// 사라지는 중이면 그 자리에서 다시 올라온다.
+  void show(String message) {
+    setState(() => _message = message);
+    _rise();
+  }
+
+  void _rise() {
+    _timer?.cancel();
+    _shown.forward();
+    _timer = Timer(AppMotion.toast + const Duration(seconds: 2), () {
+      _shown.reverse();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _curve.dispose();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Toast(_message, animation: _curve);
+}
+
+class _Toast extends StatelessWidget {
+  const _Toast(this.message, {this.animation});
+
+  final String message;
+  final Animation<double>? animation;
+
+  /// 흐린 채로 [AppMotion.toastShift] 아래에서 제자리로 온다.
+  Widget _move(BuildContext context, Widget child) {
+    final animation = this.animation;
+    if (animation == null) return child;
+    final shift = AppMotion.still(context) ? 0.0 : AppMotion.toastShift;
+    return FadeTransition(
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (_, child) => Transform.translate(
+          offset: Offset(0, shift * (1 - animation.value)),
+          child: child,
+        ),
+        child: child,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -351,17 +561,20 @@ class _Toast extends StatelessWidget {
         MediaQuery.viewInsetsOf(context).bottom +
         96,
     child: IgnorePointer(
-      child: Semantics(
-        liveRegion: true,
-        child: Material(
-          color: AppColors.ink.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppText.body.copyWith(color: Colors.white),
+      child: _move(
+        context,
+        Semantics(
+          liveRegion: true,
+          child: Material(
+            color: AppColors.ink.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppText.body.copyWith(color: Colors.white),
+              ),
             ),
           ),
         ),

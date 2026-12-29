@@ -42,7 +42,7 @@ Stop 훅(`.claude/hooks/okf-stale.sh`)이 이를 확인한다.
 
 @DESIGN.md
 
-DESIGN.md 는 아직 빈 틀이다. 디자인 기준은 명세 보관소 DC-PKSAMP(픽업 앱 디자인 샘플 비교)이고 기준 샘플(쟁점 PKS-1)은 아직 정하지 않았다. 정해지면 그 값을 DESIGN.md 로 옮긴 뒤 화면을 만든다. PRODUCT.md 는 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에 적힌 사실만 담는다.
+화면을 만들거나 수정하기 전에 DESIGN.md 를 먼저 읽고 그 값과 컴포넌트를 쓴다. 디자인 규칙은 DESIGN.md 에만 적고 다른 문서는 그 파일을 가리킨다. PRODUCT.md 는 명세 보관소 PRD · DC-PKTECH · DC-PKJRNY 에 적힌 사실만 담는다.
 
 ## 문구
 

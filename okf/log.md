@@ -1,6 +1,42 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 디자인 가이드 브랜치에 main(회원 화면 · 위치 읽기)을 합쳤다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 디자인 가이드 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 이용약관 참고용 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 환경설정 참고용 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원탈퇴 참고용 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 내정보 수정 화면과 비밀번호 바텀시트를 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 마이페이지의 머리줄 선, 주문내역의 빈 화면, 홈 · 주문 완료 · 주문내역의 상품 요약을 바꿨다. 구조가 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 마이페이지 참고용 화면과 회원 카드(`member_card.dart`) · 메뉴 한 줄(`menu_row.dart`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 전자영수증 참고용 화면을 Layout 에 반영했다. 하단 메뉴의 아이콘 효과를 없앤 것은 구조가 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 고객 앱의 개발용 「디자인」 버튼(`design_switch.dart`)과 가이드 본체(`design_app.dart`)를 Layout 에 반영하고, 삭제한 `lib/main_design.dart` 를 제외했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 컴포넌트 화면의 「뱃지」 묶음과 주문 상태 · 준비중 · 개수 뱃지(`badges.dart`)를 Layout 에 반영했다.
+
+## 2026-12-28
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주문내역 · 주문상세 참고용 화면, 주문내역 카드와 새로고침 버튼(`refresh_button.dart`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 결제 실패 · 주문 완료 참고용 화면과 진행 단계 위젯(`order_steps.dart`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니의 지도 · 옵션변경 · 요청사항 바텀시트와 금액 버튼을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 떠 있다가 제자리에서 멈추는 버튼(`dock_scroll.dart`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니 참고용 화면과 선택 칸 · 결제수단 위젯을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 매장정보 · 메뉴상세 참고용 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 화면의 상품 뱃지 글자 굵기를 통일했다. 구조는 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 매장 참고용 화면의 준비중 띠 문구와 상품 뱃지 너비를 맞췄다. 구조는 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 매장 참고용 화면을 Layout 에 반영했다. 하단 메뉴 전환 애니메이션과 메뉴 카드의 뱃지 · 일시품절은 구조가 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 화면의 필터 세 칸 너비, 하단 메뉴 아래 여백, 「준비중」 굵기를 맞췄다. 구조는 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주소검색 · 검색하기 · 즐겨찾기 참고용 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 바텀시트와 점포 카드의 간격을 시안에 맞췄다. 구조는 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈과 바텀시트 참고용 화면, 가로 로고(`PickupLogo.row`)를 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 바텀시트 틀(`layer_sheet.dart`, `appNav.layerSheet`)과 작은 버튼(`small_button.dart`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 단어 단위 줄바꿈 글 위젯(`keep_words.dart`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 레이어 팝업(`layer_popup.dart`, `appNav.popup`)과 결과 없음 안내(`empty_view.dart`)를 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 아이디 · 비밀번호 찾기 참고용 화면을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원가입 완료 참고용 화면과 `WhiteCard` 의 여백 값을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 입력칸 이름 · 안내 문구(`input_text.dart`)와 흰 묶음 카드(`white_card.dart`)를 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 진한색 로고(`PickupLogo.dark`)를 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Figma 기본 컴포넌트 위젯과 애니메이션 값(`lib/widgets/motion.dart`), 아이콘(`assets/icons/`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 디자인 가이드(`lib/main_design.dart` · `lib/design/`)와 로고 위젯 · 그림(`assets/images/`)을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 앱 글꼴 Pretendard 1.3.9(`assets/fonts/`)를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 마지막 주소가 없으면 처음 현재 위치를 읽는 동안 기준 위치 없는 목록을 먼저 보인다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Android 11 이하 현재 위치를 GPS 와 NETWORK 에 함께 청한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 처음 현재 위치를 읽는 동안 마지막 주소 기준 목록을 먼저 보인다.
