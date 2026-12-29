@@ -463,12 +463,12 @@ class _FindPasswordFormState extends State<_FindPasswordForm> {
           // 가입하지 않은 이메일도 똑같이 안내한다(MBR-27).
           _CodeSection(_code, canSend: emailRule.hasMatch(_email.text.trim())),
           const SizedBox(height: 16),
-          _newPassword('새 비밀번호', '영문+숫자+특수문자 8~20자', _password),
+          _newPassword('새 비밀번호', passwordGuide, _password),
           const SizedBox(height: 16),
-          _newPassword('비밀번호 확인', '비밀번호 재입력', _confirm, last: true),
+          _newPassword('비밀번호 확인', passwordAgain, _confirm, last: true),
           if (_open && _same) ...[
             const SizedBox(height: 12),
-            const InputNote('비밀번호 확인 일치 ✓', success: true),
+            const InputNote(passwordSame, success: true),
           ],
         ],
       ),

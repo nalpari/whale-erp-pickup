@@ -7,3 +7,8 @@ final emailRule = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
 final passwordRule = RegExp(
   r'^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[!-/:-@\[-`{-~])[!-~]{8,20}$',
 );
+
+/// 회원가입 · 비밀번호 찾기 · 비밀번호 재설정이 함께 쓰는 문구.
+const passwordGuide = '영문+숫자+특수문자 8~20자';
+const passwordAgain = '비밀번호 재입력';
+const passwordSame = '비밀번호 확인 일치 ✓';

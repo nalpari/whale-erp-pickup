@@ -17,6 +17,13 @@ import '../widgets/motion.dart';
 /// 아직 갈 화면이 없어 누르는 느낌만 준다.
 void noop() {}
 
+/// 입력한 값이 있을 때 나가도 되는지 시안 모양의 팝업으로 묻는다(NAV-13).
+Future<bool> askLeave() => appNav.popup(
+  title: '입력한 내용이 저장되지 않습니다. 나가시겠습니까?',
+  cancel: '계속 입력',
+  ok: '나가기',
+);
+
 /// 시안의 간격은 글자의 위아래 여백을 뺀 값이다. 15 크기 글자의 한쪽 여백.
 const itemTrim = 6.0;
 

@@ -183,11 +183,7 @@ class _WriteSheetState extends State<_WriteSheet> {
     final length = _text.text.characters.length;
     return BackScope(
       dirty: _note.isNotEmpty,
-      askLeave: () => appNav.popup(
-        title: '입력한 내용이 저장되지 않습니다. 나가시겠습니까?',
-        cancel: '계속 입력',
-        ok: '나가기',
-      ),
+      askLeave: askLeave,
       child: LayerSheet(
         title: '요청사항 직접 입력',
         bottom: Row(

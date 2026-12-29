@@ -214,7 +214,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
         label: '비밀번호',
         showLabel: true,
         required: true,
-        hint: '영문+숫자+특수문자 8~20자',
+        hint: passwordGuide,
         enabled: _open,
         controller: _password,
         focusNode: _passwordFocus,
@@ -227,7 +227,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
         label: '비밀번호 확인',
         showLabel: true,
         required: true,
-        hint: '영문+숫자+특수문자 8~20자',
+        hint: passwordGuide,
         enabled: _open,
         controller: _confirm,
         password: true,
@@ -236,7 +236,7 @@ class _SignUpSampleScreenState extends State<SignUpSampleScreen> {
       ),
       if (_same) ...[
         const SizedBox(height: 12),
-        const InputNote('비밀번호 확인 일치 ✓', success: true),
+        const InputNote(passwordSame, success: true),
       ],
     ],
   );
