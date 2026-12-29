@@ -34,8 +34,10 @@ Future<void> _show(
       key: UniqueKey(),
       theme: buildAppTheme(),
       builder: (context, app) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(reduceMotion: still, textScaler: TextScaler.linear(text)),
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: still,
+          textScaler: TextScaler.linear(text),
+        ),
         child: app!,
       ),
       home: child,

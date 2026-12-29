@@ -46,7 +46,11 @@ abstract final class AppMotion {
 
   /// 「동작 줄이기」면 이동과 크기 변화를 없앤다. 색은 그대로 바뀐다.
   static bool still(BuildContext context) =>
-      MediaQuery.reduceMotionOf(context) ||
+      WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .reduceMotion ||
       MediaQuery.disableAnimationsOf(context);
 
   /// 이동 · 크기 변화에 쓸 시간. 「동작 줄이기」면 0 이다.

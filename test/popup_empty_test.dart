@@ -42,8 +42,10 @@ Future<void> _show(
       theme: buildAppTheme(),
       navigatorKey: appNav.navigatorKey,
       builder: (context, app) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(text), reduceMotion: still),
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(text),
+          disableAnimations: still,
+        ),
         child: app!,
       ),
       home: Material(child: Center(child: child)),

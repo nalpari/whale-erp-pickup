@@ -56,7 +56,7 @@ Future<void> _show(
       builder: (context, app) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(text),
-          reduceMotion: still,
+          disableAnimations: still,
           padding: EdgeInsets.only(bottom: safe),
         ),
         child: app!,
