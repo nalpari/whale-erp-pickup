@@ -190,6 +190,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
           times: [DateTime.now()],
           minutes: _minutes!,
           note: _note ?? '',
+          method: _method!,
         ),
       ),
     );

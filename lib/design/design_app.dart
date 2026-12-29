@@ -16,6 +16,7 @@ import 'screens/menu_detail_screen.dart';
 import 'screens/order_detail_screen.dart';
 import 'screens/order_done_screen.dart';
 import 'screens/pay_failed_screen.dart';
+import 'screens/receipt_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/sign_up_done_screen.dart';
 import 'screens/sign_up_screen.dart';
@@ -240,6 +241,13 @@ const _designs = <(String?, List<(String, Widget)>)>[
       (
         '주문상세',
         BackScope(screen: AppScreen.search, child: OrderDetailSampleScreen()),
+      ),
+      (
+        '전자영수증',
+        BackScope(
+          screen: AppScreen.addressSearch,
+          child: ReceiptSampleScreen(),
+        ),
       ),
     ],
   ),

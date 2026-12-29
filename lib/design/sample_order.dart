@@ -1,11 +1,23 @@
 /// 주문 완료 · 주문내역 · 주문상세의 예시 값. 모두 가짜다.
 library;
 
+import 'dart:math' show min;
+
+import '../widgets/format.dart';
 import 'sample_cart.dart';
 import 'sample_options.dart';
 
 /// 취소한 주문의 결과. [reason] 은 점포가 고른 사유나 자동 취소 안내이고, 고객 취소는 없다(S-ODVIEW).
-typedef SampleCancel = ({String? reason, bool refunded});
+/// [refundedAt] 은 환불이 끝난 시각이고, 끝나지 않았으면 없다.
+typedef SampleCancel = ({String? reason, DateTime? refundedAt});
+
+/// 영수증의 점포 · 사업자 정보. 실제 점포로 보이지 않게 번호를 0 으로 채웠다.
+typedef SampleSeller = ({
+  String phone,
+  String address,
+  String owner,
+  String businessNumber,
+});
 
 class SampleOrder {
   const SampleOrder({
@@ -16,6 +28,9 @@ class SampleOrder {
     required this.times,
     required this.minutes,
     this.note = '',
+    this.method = PayMethod.card,
+    this.discount = 0,
+    this.taxFree = const {},
     this.cancel,
   });
 
@@ -33,6 +48,13 @@ class SampleOrder {
 
   /// 요청사항. 없으면 빈 글이다.
   final String note;
+  final PayMethod method;
+
+  /// 지금은 할인이 없어 늘 0 이다(DC-P2ORDR).
+  final int discount;
+
+  /// 면세 메뉴의 이름.
+  final Set<String> taxFree;
   final SampleCancel? cancel;
 
   /// 진행 단계 가운데 지금 단계의 자리.
@@ -48,9 +70,34 @@ class SampleOrder {
   /// 전체 수량의 합.
   int get count => lines.fold(0, (sum, line) => sum + line.count);
 
-  /// 주문금액이자 결제 금액. 할인이 없다(DC-P2ORDR).
-  int get amount =>
+  /// 주문 금액.
+  int get amount => _sum(lines);
+
+  /// 결제 금액.
+  int get paid => amount - discount;
+
+  static int _sum(Iterable<SampleCartLine> lines) =>
       lines.fold(0, (sum, line) => sum + lineTotal(line, line.count));
+
+  /// 과세 금액 + 부가세 + 면세 금액 = 결제 금액. 실제 값은 서버가 계산해 저장한다(ORD-20).
+  ({int supply, int vat, int free}) get tax {
+    final free = min(
+      paid,
+      _sum(lines.where((line) => taxFree.contains(line.name))),
+    );
+    final taxed = paid - free;
+    final vat = (taxed / 11).round();
+    return (supply: taxed - vat, vat: vat, free: free);
+  }
+
+  SampleSeller get seller => (
+    phone: '02-000-0000',
+    address: store == sampleCartStore.name
+        ? sampleCartAddress
+        : '서울특별시 종로구 예시로 1, 1층 (예시동)',
+    owner: '홍길동',
+    businessNumber: '000-00-00000',
+  );
 
   /// 주문번호. YYMMDD + 점포코드 6자리 + 일련번호 4자리(ORD-15).
   String get no => [
@@ -102,7 +149,7 @@ final sampleDetail = SampleOrder(
       (name: '샷 추가', price: 500, count: 2),
     ]),
   ],
-  times: [DateTime(2026, 11, 4, 9, 18), DateTime(2026, 11, 4, 9, 20)],
+  times: [DateTime(2026, 11, 4, 9, 18, 25), DateTime(2026, 11, 4, 9, 20)],
   minutes: 30,
   note: '얼음 많이 넣어 주세요.',
 );
@@ -115,13 +162,14 @@ final sampleOrders = <SampleOrder>[
   sampleDetail,
   SampleOrder(
     number: 931,
+    method: PayMethod.kakao,
     store: _jongno,
     photo: 'coffee_latte',
     lines: [
       _line(_matcha, 6000, 2, [_ice, _regular]),
       _line(_matcha, 6000, 1, [_ice, _large]),
     ],
-    times: [DateTime(2026, 11, 4, 9, 31)],
+    times: [DateTime(2026, 11, 4, 9, 31, 8)],
     minutes: 20,
   ),
   SampleOrder(
@@ -130,7 +178,7 @@ final sampleOrders = <SampleOrder>[
     photo: 'coffee_black',
     lines: [_line('콜드브루', 4900, 2)],
     times: [
-      DateTime(2026, 11, 4, 8, 52),
+      DateTime(2026, 11, 4, 8, 52, 47),
       DateTime(2026, 11, 4, 8, 54),
       DateTime(2026, 11, 4, 9, 3),
     ],
@@ -139,13 +187,14 @@ final sampleOrders = <SampleOrder>[
   ),
   SampleOrder(
     number: 942,
+    method: PayMethod.naver,
     store: _jongno,
     photo: 'coffee_latte',
     lines: [
       _line(_matcha, 6000, 3, [_ice, _regular]),
     ],
     times: [
-      DateTime(2026, 10, 28, 12, 6),
+      DateTime(2026, 10, 28, 12, 6, 33),
       DateTime(2026, 10, 28, 12, 7),
       DateTime(2026, 10, 28, 12, 15),
       DateTime(2026, 10, 28, 12, 21),
@@ -154,11 +203,12 @@ final sampleOrders = <SampleOrder>[
   ),
   SampleOrder(
     number: 917,
+    method: PayMethod.toss,
     store: '초록찻집 을지로점',
     photo: 'fruit_tea',
     lines: [_line('레몬티', 5500, 1)],
     times: [
-      DateTime(2026, 10, 15, 15, 40),
+      DateTime(2026, 10, 15, 15, 40, 19),
       DateTime(2026, 10, 15, 15, 41),
       DateTime(2026, 10, 15, 15, 47),
       DateTime(2026, 10, 15, 15, 52),
@@ -171,7 +221,7 @@ final sampleOrders = <SampleOrder>[
     photo: 'coffee_cream',
     lines: [_line('크림라떼', 6000, 2)],
     times: [
-      DateTime(2026, 9, 30, 8, 20),
+      DateTime(2026, 9, 30, 8, 20, 52),
       DateTime(2026, 9, 30, 8, 22),
       DateTime(2026, 9, 30, 8, 30),
       DateTime(2026, 9, 30, 8, 33),
@@ -186,9 +236,9 @@ final sampleOrders = <SampleOrder>[
     lines: [
       _line(_matcha, 6000, 3, [_ice, _regular]),
     ],
-    times: [DateTime(2026, 11, 3, 18, 5)],
+    times: [DateTime(2026, 11, 3, 18, 5, 14)],
     minutes: 10,
-    cancel: (reason: null, refunded: false),
+    cancel: (reason: null, refundedAt: null),
   ),
   // 점포가 제조 중에 취소했다.
   SampleOrder(
@@ -196,10 +246,13 @@ final sampleOrders = <SampleOrder>[
     store: '고래커피 시청점',
     photo: 'coffee_iced',
     lines: [_line('더블샷 아메리카노', 3500, 2)],
-    times: [DateTime(2026, 10, 21, 13, 10), DateTime(2026, 10, 21, 13, 12)],
+    times: [DateTime(2026, 10, 21, 13, 10, 36), DateTime(2026, 10, 21, 13, 12)],
     minutes: 20,
     note: '얼음 적게 넣어주세요',
-    cancel: (reason: '재료가 소진되었습니다', refunded: true),
+    cancel: (
+      reason: '재료가 소진되었습니다',
+      refundedAt: DateTime(2026, 10, 21, 13, 16, 40),
+    ),
   ),
   // 접수하지 않아 서버가 취소했다.
   SampleOrder(
@@ -207,10 +260,36 @@ final sampleOrders = <SampleOrder>[
     store: '초록찻집 을지로점',
     photo: 'fruit_tea',
     lines: [_line('레몬티', 5500, 1)],
-    times: [DateTime(2026, 10, 7, 20, 44)],
+    times: [DateTime(2026, 10, 7, 20, 44, 5)],
     minutes: 5,
-    cancel: (reason: '매장이 주문을 확인하지 못해 자동으로 취소되었습니다.', refunded: true),
+    method: PayMethod.toss,
+    cancel: (
+      reason: '매장이 주문을 확인하지 못해 자동으로 취소되었습니다.',
+      refundedAt: DateTime(2026, 10, 7, 20, 54, 12),
+    ),
   ),
+];
+
+/// 메뉴 줄의 단가 · 수량 · 금액(S-ODVIEW).
+List<String> linePrices(SampleCartLine line) => [
+  won(line.price),
+  '${line.count}개',
+  won(line.price * line.count),
+];
+
+/// 옵션 이름. 수량이 2 이상이면 「×수량」을 붙인다(S-ODVIEW).
+String pickedLabel(SamplePicked option) => switch (option.count) {
+  final many? when many > 1 => '${option.name} ×$many',
+  _ => option.name,
+};
+
+/// 옵션 줄의 단가 · 메뉴 수량 · 금액. 0원이면 이름만 보이므로 비어 있다(S-ODVIEW).
+List<String> pickedPrices(SamplePicked option, int count) => [
+  if (option.price > 0) ...[
+    won(option.price),
+    '$count개',
+    '+${won(option.price * count)}',
+  ],
 ];
 
 /// 「아메리카노 외 2건」. N 은 전체 수량 − 1 이고 1개면 메뉴 이름만 보인다(S-OCDONE).

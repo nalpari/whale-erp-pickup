@@ -153,7 +153,7 @@ class OrderDoneSampleScreen extends StatelessWidget {
       children: [
         _row('매장', order.store),
         _row('주문 메뉴', orderSummary(order.menu, order.count)),
-        _row('결제 금액', won(order.amount), bold: true),
+        _row('결제 금액', won(order.paid), bold: true),
       ],
     ),
   );

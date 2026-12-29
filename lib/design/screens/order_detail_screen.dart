@@ -16,6 +16,7 @@ import '../sample_options.dart';
 import '../sample_order.dart';
 import '../store_parts.dart';
 import 'home_tabs.dart';
+import 'receipt_screen.dart';
 
 /// 주문 완료의 [주문 상세 보기]. ← 는 주문내역이다(NAV-08).
 void openPlacedOrder(SampleOrder order) => appNav.replace(
@@ -88,12 +89,12 @@ class OrderDetailSampleScreen extends StatelessWidget {
       _box(
         Column(
           children: [
-            _amount('주문금액', AppColors.ink),
+            _amount('주문금액', order.amount, AppColors.ink),
             const ColoredBox(
               color: AppColors.tabLine,
               child: SizedBox(height: 1, width: double.infinity),
             ),
-            _amount('결제 금액', AppColors.pay),
+            _amount('결제 금액', order.paid, AppColors.pay),
           ],
         ),
       ),
@@ -185,8 +186,11 @@ class OrderDetailSampleScreen extends StatelessWidget {
               KeepWordsText('결제 완료일 : ${dateClock(order.paidAt)}', style: _sub),
               KeepWordsText('주문번호 : ${order.no}', style: _sub),
               const SizedBox(height: 22),
-              // 전자영수증 화면은 시안이 없어 누르는 반응만 있다.
-              AppButton.look('영수증 보기', ButtonLook.line, onTap: noop),
+              AppButton.look(
+                '영수증 보기',
+                ButtonLook.line,
+                onTap: () => openReceipt(order),
+              ),
             ],
           ),
         ),
@@ -203,18 +207,18 @@ class OrderDetailSampleScreen extends StatelessWidget {
         if (cancel.reason case final reason?)
           KeepWordsText(reason, style: AppText.item),
         KeepWordsText(
-          cancel.refunded ? '환불 완료' : '환불 처리 중',
+          cancel.refundedAt != null ? '환불 완료' : '환불 처리 중',
           style: AppText.itemName,
         ),
       ],
     ),
   );
 
-  Widget _amount(String name, Color color) {
+  static Widget _amount(String name, int amount, Color color) {
     final style = _strong.copyWith(color: color);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 17, 24, 16),
-      child: CartPair(name, won(order.amount), style: style, value: style),
+      child: CartPair(name, won(amount), style: style, value: style),
     );
   }
 }
@@ -236,11 +240,7 @@ class _Menu extends StatelessWidget {
             line.name,
             style: OrderDetailSampleScreen._strong,
           ),
-          prices: [
-            won(line.price),
-            '${line.count}개',
-            won(line.price * line.count),
-          ],
+          prices: linePrices(line),
           style: OrderDetailSampleScreen._strong,
         ),
       ),
@@ -259,41 +259,11 @@ class _Menu extends StatelessWidget {
     ],
   );
 
-  /// 금액이 0 이면 이름만 보인다. 옵션 수량은 이름 뒤에 붙이고 수량 칸은 메뉴 수량이다.
-  Widget _option(SamplePicked option) {
-    final many = option.count ?? 1;
-    return _Priced(
-      name: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Container(
-            width: 4,
-            height: 4,
-            margin: const EdgeInsets.only(top: 10),
-            decoration: const BoxDecoration(
-              color: AppColors.stepOff,
-              shape: BoxShape.circle,
-            ),
-          ),
-          Flexible(
-            child: KeepWordsText(
-              many > 1 ? '${option.name} ×$many' : option.name,
-              style: OrderDetailSampleScreen._sub,
-            ),
-          ),
-        ],
-      ),
-      prices: [
-        if (option.price > 0) ...[
-          won(option.price),
-          '${line.count}개',
-          '+${won(option.price * line.count)}',
-        ],
-      ],
-      style: OrderDetailSampleScreen._sub.copyWith(fontWeight: FontWeight.w500),
-    );
-  }
+  Widget _option(SamplePicked option) => _Priced(
+    name: BulletText(pickedLabel(option)),
+    prices: pickedPrices(option, line.count),
+    style: BulletText.style.copyWith(fontWeight: FontWeight.w500),
+  );
 }
 
 /// 왼쪽 이름과 오른쪽의 단가 · 수량 · 금액. 이름 칸이 좁아지면 금액을 다음 줄로 내린다.
@@ -316,16 +286,10 @@ class _Priced extends StatelessWidget {
       if (prices.isEmpty) return name;
       final texts = [for (final p in prices) Text(p, style: style)];
       final scaler = MediaQuery.textScalerOf(context);
-      final width = prices.fold(0.0, (sum, p) {
-        final text = TextPainter(
-          text: TextSpan(text: p, style: style),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-        )..layout();
-        final w = text.width;
-        text.dispose();
-        return sum + _gap + w;
-      });
+      final width = prices.fold(
+        0.0,
+        (sum, p) => sum + _gap + lineWidth(context, p, style),
+      );
       // 이름에 네 글자 남짓의 자리가 있어야 나란히 놓는다.
       final beside =
           box.maxWidth - width >= scaler.scale(style.fontSize!) * 3.8;

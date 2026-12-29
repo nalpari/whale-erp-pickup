@@ -74,13 +74,6 @@ Finder _text(String text) => find.byWidgetPredicate((w) => _plain(w) == text);
 Rect _rect(WidgetTester tester, String text) =>
     tester.getRect(_text(text).first);
 
-Future<void> _tap(WidgetTester tester, Finder of) async {
-  await tester.ensureVisible(of);
-  await tester.pumpAndSettle();
-  await tester.tap(of);
-  await tester.pumpAndSettle();
-}
-
 Future<void> _back(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
@@ -418,12 +411,6 @@ void main() {
       }
     });
 
-    testWidgets('[영수증 보기]는 누르는 반응만 있다', (tester) async {
-      await _open(tester, const OrderDetailSampleScreen());
-      await _tap(tester, _text('영수증 보기'));
-      expect(find.byType(OrderDetailSampleScreen), findsOneWidget);
-    });
-
     testWidgets('요청사항이 없으면 제목만 있고 묶음의 높이는 같다', (tester) async {
       double height(String title) => tester
           .getSize(
@@ -471,7 +458,7 @@ void main() {
       times: order.times.sublist(0, 2),
       minutes: 0,
       note: order.note,
-      cancel: (reason: long * 2, refunded: false),
+      cancel: (reason: long * 2, refundedAt: null),
     );
     for (final text in [1.0, 1.3, 2.0]) {
       for (final o in [order, canceled]) {
