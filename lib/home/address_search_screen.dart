@@ -44,10 +44,11 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     super.dispose();
   }
 
-  /// 키보드의 [검색] · 돋보기는 기다리지 않고 바로 찾는다.
+  /// 키보드의 [검색] · 돋보기는 기다리는 중인 검색을 바로 부른다.
+  /// 이미 부른 검색어는 다시 부르지 않는다(받아 둔 다음 쪽도 그대로).
   void _searchNow() {
-    if (_keyword.isEmpty) return;
-    _timer?.cancel();
+    if (!(_timer?.isActive ?? false)) return;
+    _timer!.cancel();
     _load(fresh: true);
   }
 

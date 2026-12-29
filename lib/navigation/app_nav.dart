@@ -33,12 +33,19 @@ class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
   // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
   late final tab = ValueNotifier<AppScreen>(AppScreen.home)
-    ..addListener(() => _exitAskedAt = null);
+    ..addListener(_cancelExit);
 
   /// 화면 만들기. 앱 시작 때 한 번 등록한다. 탭 첫 화면 넷은 [AppScreen.home] 하나로 만든다.
   late Widget Function(AppScreen screen, Object? args) builder;
 
-  DateTime? _exitAskedAt;
+  /// 홈 종료 안내가 보이는 동안 켜져 있다(NAV-14).
+  Timer? _exitAsked;
+
+  void _cancelExit() {
+    _exitAsked?.cancel();
+    _exitAsked = null;
+  }
+
   OverlayEntry? _toast;
   var _moving = GlobalKey<_MovingToastState>();
 
@@ -74,14 +81,14 @@ class AppNav {
 
   /// 첫 화면. 앱을 새로 열 때마다 상태를 처음으로 되돌린다.
   List<Route<dynamic>> initialRoutes(AppScreen screen) {
-    _exitAskedAt = null;
+    _cancelExit();
     tab.value = AppScreen.home;
     _hasShell = screen.kind == ScreenKind.tabRoot;
     return [route<void>(screen)];
   }
 
   Future<T?> push<T>(AppScreen screen, {Object? args}) {
-    _exitAskedAt = null;
+    _cancelExit();
     return _navigator.push(route<T>(screen, args: args));
   }
 
@@ -180,12 +187,12 @@ class AppNav {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(22),
-            // 열리면 낭독기가 제목을 읽고 팝업 안에 머문다.
+            // 열리면 낭독기가 팝업 안에 머문다. 제목은 안의 제목 줄이 한 번 읽는다.
             child: Semantics(
-              namesRoute: true,
+              scopesRoute: true,
               explicitChildNodes: true,
-              label: title,
               child: LayerPopup(
+                namesRoute: true,
                 title: title,
                 body: body,
                 ok: ok,
@@ -282,13 +289,12 @@ class AppNav {
       tab.value = AppScreen.home;
       return;
     }
-    final now = DateTime.now();
-    final asked = _exitAskedAt;
-    if (asked != null && now.difference(asked) < AppMotion.toastShown) {
+    if (_exitAsked?.isActive ?? false) {
       SystemNavigator.pop();
       return;
     }
-    _exitAskedAt = now;
+    // 시계가 아니라 타이머로 재야 토스트가 보이는 시간과 같다.
+    _exitAsked = Timer(AppMotion.toastShown, () {});
     toast('한 번 더 누르면 앱이 종료됩니다.');
   }
 }

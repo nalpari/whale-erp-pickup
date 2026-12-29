@@ -197,6 +197,30 @@ void main() {
     expect(find.text('다음'), findsNothing);
   });
 
+  testWidgets('홈 종료 안내가 사라진 뒤에 누르면 다시 안내한다(NAV-14)', (tester) async {
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (c) async {
+        calls.add(c);
+        return null;
+      },
+    );
+    await _start(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await _frames(tester, 21);
+    expect(find.text('한 번 더 누르면 앱이 종료됩니다.'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'SystemNavigator.pop'), isEmpty);
+    expect(find.text('한 번 더 누르면 앱이 종료됩니다.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'SystemNavigator.pop'), hasLength(1));
+    await _toastGone(tester);
+  });
+
   testWidgets('토스트는 바텀시트 위에 보인다', (tester) async {
     _override = _plain;
     await _start(tester);
