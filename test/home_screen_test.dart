@@ -48,7 +48,6 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
   _calls.clear();
   api = ApiClient(
     'http://t',
-    customerId: null,
     client: MockClient((req) async {
       final path = req.url.path;
       _calls.add(

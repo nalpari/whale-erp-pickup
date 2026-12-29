@@ -30,11 +30,11 @@ Future<void> main() async {
   if (apiUrl.isEmpty && kReleaseMode && !kIsWeb) {
     throw StateError('PICKUP_API_URL 없이 출시용으로 빌드했습니다.');
   }
-  api = ApiClient(apiUrl);
   // 서버 주소가 없으면 회원 화면은 로컬 확인용으로 실행한다.
   final MemberApi memberApi = apiUrl.isEmpty
       ? DemoMemberApi()
       : HttpMemberApi(apiUrl, SecureTokenStore());
+  api = ApiClient(apiUrl, accessToken: memberApi.accessToken);
   runApp(
     PickupApp(session: MemberSession(memberApi, await memberApi.restore())),
   );

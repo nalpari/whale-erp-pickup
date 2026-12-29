@@ -383,6 +383,19 @@ class HttpMemberApi implements MemberApi {
     }
   }
 
+  @override
+  Future<String?> accessToken({String? expired}) async {
+    if (await _saved() == null) return null;
+    try {
+      if (_access == null || _access == expired) await _refresh();
+    } on MemberError catch (e) {
+      // 접속이 끝났으면 _refresh 가 로그아웃시켰다. 비회원으로 부른다.
+      if (e == MemberError.signedOut) return null;
+      rethrow;
+    }
+    return _access;
+  }
+
   /// 동시에 여러 요청이 만료를 만나도 갱신은 한 번만 한다.
   Future<void> _refresh() {
     final running = _refreshing;

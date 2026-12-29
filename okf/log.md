@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 찜을 로그인 회원에 연결했다. `ApiClient` 가 가상 고객 번호(`PICKUP_DEV_CUSTOMER`) 대신 로그인 토큰을 싣는다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주소 검색 · 좌표 찾기의 503 서버 문구를 보이게 했다(`ApiClient.post` 의 `show503`).
 
 ## 2026-12-24

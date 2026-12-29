@@ -2,19 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HandshakeException;
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// 서버 주소. `--dart-define=PICKUP_API_URL=https://…` 로 준다.
 const apiUrl = String.fromEnvironment('PICKUP_API_URL');
 
-/// 고객 인증이 생기기 전까지 쓰는 가상 고객 번호. `--dart-define=PICKUP_DEV_CUSTOMER=<번호>`.
-/// 출시용 빌드에서는 넣지 않고, 서버도 개발 환경에서만 받는다.
-const int? devCustomerId = kReleaseMode
-    ? null
-    : bool.hasEnvironment('PICKUP_DEV_CUSTOMER')
-    ? int.fromEnvironment('PICKUP_DEV_CUSTOMER')
-    : null;
+/// 로그인한 회원의 액세스 토큰, 비회원이면 null. [expired] 는 서버가 거절한 토큰이라 갱신해서 준다.
+typedef AccessToken = Future<String?> Function({String? expired});
 
 /// 앱이 쓰는 서버 호출부. 앱을 시작할 때 한 번 만든다.
 late ApiClient api;
@@ -32,18 +26,17 @@ class ApiException implements Exception {
 
 /// whale-erp-api `/pickup/*` 를 부른다. 화면은 이 객체로만 서버를 부른다.
 class ApiClient {
-  ApiClient(
-    this.baseUrl, {
-    http.Client? client,
-    this.customerId = devCustomerId,
-  }) : _client = client ?? http.Client();
+  ApiClient(this.baseUrl, {http.Client? client, this.accessToken})
+    : _client = client ?? http.Client();
 
   static const timeout = Duration(seconds: 15);
   static const offlineMessage = '서버에 연결할 수 없습니다.';
   static const failMessage = '요청을 처리하지 못했습니다.';
 
   final String baseUrl;
-  final int? customerId;
+
+  /// 로그인했으면 모든 요청에 토큰을 싣는다 — 공개 경로는 읽지 않고, 점포 메인은 내 찜 여부를 본다.
+  final AccessToken? accessToken;
   final http.Client _client;
 
   Future<Object?> get(String path, {Map<String, String>? query}) =>
@@ -64,27 +57,37 @@ class ApiClient {
     Object? json,
     bool show503 = false,
   }) async {
-    final request =
-        http.Request(
-            method,
-            Uri.parse('$baseUrl$path').replace(queryParameters: query),
-          )
-          ..headers['accept'] = 'application/json'
-          ..headers.addAll({
-            if (customerId != null) 'x-pickup-dev-customer': '$customerId',
-          });
-    if (json != null) {
-      request
-        ..headers['content-type'] = 'application/json'
-        ..body = jsonEncode(json);
-    }
-    final http.Response res;
-    try {
+    Future<http.Response> send(String? token) {
+      final request =
+          http.Request(
+              method,
+              Uri.parse('$baseUrl$path').replace(queryParameters: query),
+            )
+            ..headers['accept'] = 'application/json'
+            ..headers.addAll({
+              if (token != null) 'authorization': 'Bearer $token',
+            });
+      if (json != null) {
+        request
+          ..headers['content-type'] = 'application/json'
+          ..body = jsonEncode(json);
+      }
       // 응답 머리와 본문을 합쳐 한 번만 잰다.
-      res = await _client
+      return _client
           .send(request)
           .then(http.Response.fromStream)
           .timeout(timeout);
+    }
+
+    http.Response res;
+    try {
+      final token = await _token();
+      res = await send(token);
+      // 액세스 토큰이 만료됐으면 한 번 갱신해 다시 부른다. 갱신하지 못하면(접속 종료) 회원 쪽이 로그아웃시킨다.
+      if (res.statusCode == 401 && token != null) {
+        final renewed = await _token(expired: token);
+        if (renewed != null && renewed != token) res = await send(renewed);
+      }
     } on TimeoutException {
       throw const ApiException(0, offlineMessage);
     } on http.ClientException {
@@ -106,6 +109,15 @@ class ApiClient {
     final shown = res.statusCode < 500 || (show503 && res.statusCode == 503);
     final message = first is String && shown ? first : failMessage;
     throw ApiException(res.statusCode, message);
+  }
+
+  /// 토큰을 갱신하다 서버에 닿지 않으면 연결 실패로 본다.
+  Future<String?> _token({String? expired}) async {
+    try {
+      return await accessToken?.call(expired: expired);
+    } on Exception {
+      throw const ApiException(0, offlineMessage);
+    }
   }
 
   static Object? _json(String text) {
