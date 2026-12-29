@@ -30,15 +30,36 @@ class HomeLocation extends ChangeNotifier {
   /// 묻지 않고 다시 읽는다. 겹쳐 부르면 앞의 것을 기다린다(위치를 두 번 읽지 않는다).
   Future<void> relocate() => _relocating ??= () async {
     final seq = _seq;
+    // 처음 읽을 때는 위치를 읽는 동안(최대 10초) 마지막 주소로 목록을 먼저 보인다.
+    // 고객이 정한 것이 아니라 seq 를 올리지 않는다 — 읽은 현재 위치가 이어서 바꾼다.
+    final early = _loc == null ? await _earlyAddress() : null;
+    if (early != null && seq == _seq && _loc == null) {
+      _loc = (place: early, failed: false);
+      keepView = false;
+      notifyListeners();
+    }
     Located r;
     try {
       r = await locate();
     } catch (e, st) {
       reportLocationError(e, st, 'locate');
-      r = (place: null, failed: true);
+      r = (place: early, failed: true);
     }
-    if (seq == _seq) set(r, keepView: true);
+    // 주소로 보던 목록이 현재 위치 기준으로 바뀌면 맨 위부터 보인다.
+    if (seq == _seq) set(r, keepView: early == null || r.place == early);
   }().whenComplete(() => _relocating = null);
+
+  /// 현재 위치를 읽을 수 있을 때만 마지막 주소. 읽지 않으면 locate 가 바로 그 주소를 준다.
+  Future<Place?> _earlyAddress() async {
+    try {
+      final saved = await LocationStore.savedAddress();
+      return saved != null && await currentUsable() ? saved : null;
+    } catch (e, st) {
+      // 먼저 보일 주소를 못 찾아도 현재 위치 읽기는 이어 간다.
+      reportLocationError(e, st, 'earlyAddress');
+      return null;
+    }
+  }
 
   /// 앱으로 돌아오면 현재 위치를 다시 본다 — 그사이 권한이나 기기 위치를 껐을 수 있다.
   /// 고객이 정한 주소는 바꾸지 않는다.

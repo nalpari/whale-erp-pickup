@@ -682,6 +682,27 @@ void main() {
       expect(find.text('검색 결과 2곳'), findsOneWidget);
     });
 
+    testWidgets('현재 위치를 읽는 동안에도 마지막 주소로 가까운 순이다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      _allowed();
+      SharedPreferences.setMockInitialValues({
+        'location.agreed': true,
+        'location.version': LocationStore.termsVersion,
+        'place.address': '서울 중구 무교로 16',
+        'place.lat': _lat,
+        'place.lng': _lng,
+      });
+      final hold = (deviceLocation as FakeLocation).hold = Completer<void>();
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('가까운 순'), findsOneWidget);
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('가까운 순'), findsOneWidget);
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
     testWidgets('위치가 없으면 최근 찜한 순이 기본이고 빈 문구 셋을 가른다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-22T00:00:00Z'};
       await _start(tester);
