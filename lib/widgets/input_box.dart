@@ -87,7 +87,9 @@ class InputBox extends StatefulWidget {
 class _InputBoxState extends State<InputBox> {
   bool get _readOnly => widget.readOnly || widget.fixed;
 
-  late final _focus = widget.focusNode ?? FocusNode();
+  /// 밖에서 받은 노드가 없을 때만 만든다. 만든 노드만 여기서 폐기한다.
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
   bool _hidden = true;
 
   @override
@@ -96,12 +98,24 @@ class _InputBoxState extends State<InputBox> {
     _focus.addListener(_onFocus);
   }
 
+  @override
+  void didUpdateWidget(InputBox old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode == widget.focusNode) return;
+    (old.focusNode ?? _own)?.removeListener(_onFocus);
+    if (widget.focusNode != null) {
+      _own?.dispose();
+      _own = null;
+    }
+    _focus.addListener(_onFocus);
+  }
+
   void _onFocus() => setState(() {});
 
   @override
   void dispose() {
     _focus.removeListener(_onFocus);
-    if (widget.focusNode == null) _focus.dispose();
+    _own?.dispose();
     super.dispose();
   }
 

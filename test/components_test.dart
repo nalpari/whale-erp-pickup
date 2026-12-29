@@ -807,4 +807,40 @@ void main() {
             as BoxDecoration;
     expect(track.color, AppColors.primary);
   });
+
+  testWidgets('입력칸은 밖에서 받은 포커스 노드를 폐기하지 않고 바뀐 노드를 따라간다', (tester) async {
+    final first = FocusNode();
+    final second = FocusNode();
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    Future<void> show(FocusNode? node) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InputBox(label: '이메일', focusNode: node),
+        ),
+      ),
+    );
+    BoxDecoration border() =>
+        tester
+                .widget<AnimatedContainer>(
+                  find.descendant(
+                    of: find.byType(InputBox),
+                    matching: find.byType(AnimatedContainer),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+
+    await show(first);
+    await show(second);
+    second.requestFocus();
+    await tester.pumpAndSettle();
+    expect((border().border! as Border).top.color, AppColors.primary);
+
+    // 밖에서 노드를 그만 주고 입력칸이 사라져도 받았던 노드는 계속 쓸 수 있다.
+    await show(null);
+    await tester.pumpWidget(const SizedBox());
+    expect(() => first.addListener(() {}), returnsNormally);
+    expect(() => second.addListener(() {}), returnsNormally);
+  });
 }
