@@ -5,6 +5,13 @@ import 'app_theme.dart';
 /// 상품 뱃지 하나 — 이름과 BP 가 정한 색(#RRGGBB).
 typedef MenuBadge = ({String name, String color});
 
+/// 진행 중인 주문의 상태 뱃지(Figma 25:2107). 순서는 진행 단계와 같다.
+const orderBadges = <MenuBadge>[
+  (name: '주문접수', color: '#132F62'),
+  (name: '제조중', color: '#1A9288'),
+  (name: '제조완료', color: '#D05B17'),
+];
+
 Color _colorOf(String hex) {
   final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
   return v == null ? AppColors.primary : Color(0xFF000000 | v);
@@ -53,5 +60,59 @@ class Badges extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+/// 점포명 옆의 「준비중」. 시안에 없어 상품 뱃지 크기로 그린다.
+class ClosedBadge extends StatelessWidget {
+  const ClosedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+    decoration: BoxDecoration(
+      color: AppColors.page,
+      borderRadius: BorderRadius.circular(100),
+    ),
+    child: Text(
+      '준비중',
+      style: AppText.itemSub.copyWith(
+        fontSize: 12,
+        letterSpacing: -0.3,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+/// 묶음 제목 옆의 개수.
+class SectionCount extends StatelessWidget {
+  const SectionCount(this.count, {super.key, this.unit = ''});
+
+  final int count;
+
+  /// 화면 낭독기가 숫자 뒤에 읽는 단위.
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    decoration: BoxDecoration(
+      color: AppColors.primary,
+      borderRadius: BorderRadius.circular(100),
+    ),
+    child: Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Text(
+        '$count',
+        semanticsLabel: '$count$unit',
+        style: AppText.itemName.copyWith(
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
+    ),
   );
 }

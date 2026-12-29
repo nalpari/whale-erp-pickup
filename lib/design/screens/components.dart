@@ -6,6 +6,7 @@ import '../../navigation/screen_frame.dart';
 import '../../navigation/screens.dart';
 import '../../widgets/app_footer.dart';
 import '../../widgets/app_theme.dart';
+import '../../widgets/badges.dart';
 import '../../widgets/bottom_nav.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/count_stepper.dart';
@@ -45,11 +46,26 @@ class _ComponentsPageState extends State<ComponentsPage> {
     ButtonLook.darkSmall: '8r',
     ButtonLook.lineSmall: '8r_Line',
   };
+  static const _menuBadges = <MenuBadge>[
+    (name: '신메뉴', color: '#4C4DDC'),
+    (name: 'HOT', color: '#DC2F43'),
+    (name: 'ICE', color: '#4FBFFF'),
+  ];
   static const _latte = SampleDrink('coffee_latte');
   static const _iced = SampleDrink('coffee_iced');
 
   final _keys = {
-    for (final name in ['입력', '버튼', '선택', '탭과 이동', '카드', '팝업', '바텀시트', '결과 없음'])
+    for (final name in [
+      '입력',
+      '버튼',
+      '선택',
+      '탭과 이동',
+      '뱃지',
+      '카드',
+      '팝업',
+      '바텀시트',
+      '결과 없음',
+    ])
       name: GlobalKey(),
   };
   static const _codeError = '인증번호가 맞지 않아요. 다시 확인해 주세요.';
@@ -120,6 +136,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
                 _section('버튼', _buttons()),
                 _section('선택', _selects()),
                 _section('탭과 이동', _navs()),
+                _section('뱃지', _badges()),
                 _section('카드', _cards()),
                 _section('팝업', _popups()),
                 _section('바텀시트', _sheets()),
@@ -158,6 +175,33 @@ class _ComponentsPageState extends State<ComponentsPage> {
       ],
     ],
   );
+
+  List<_Part> _badges() => [
+    ('상품 뱃지 — 신메뉴 · HOT · ICE', const Badges(_menuBadges, tall: true)),
+    ('주문 상태 뱃지 — 주문접수 · 제조중 · 제조완료', const Badges(orderBadges, tall: true)),
+    (
+      '준비중 — 점포명 옆',
+      const Align(alignment: Alignment.centerLeft, child: ClosedBadge()),
+    ),
+    (
+      '개수 — 묶음 제목 옆',
+      const Wrap(
+        spacing: 8,
+        children: [SectionCount(4), SectionCount(12), SectionCount(120)],
+      ),
+    ),
+    (
+      '장바구니 숫자 — 기본과 사진 위, 99 를 넘으면 99+',
+      const Wrap(
+        spacing: 8,
+        children: [
+          CartButton(count: 4, onTap: _none),
+          CartButton.round(count: 12, onTap: _none),
+          CartButton(count: 100, onTap: _none),
+        ],
+      ),
+    ),
+  ];
 
   List<_Part> _inputs() => [
     ('기본', const InputBox(label: '이름', hint: '이름을 입력해 주세요')),
@@ -360,11 +404,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
         description: '상큼한 복숭아의 달콤함과 부드러운 복숭아요거트',
         price: 6000,
         originalPrice: 8600,
-        badges: [
-          (name: '신메뉴', color: '#4C4DDC'),
-          (name: 'HOT', color: '#DC2F43'),
-          (name: 'ICE', color: '#4FBFFF'),
-        ],
+        badges: _menuBadges,
         onTap: _none,
       ),
     ),

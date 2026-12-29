@@ -9,6 +9,7 @@ import '../../navigation/screens.dart';
 import '../../widgets/app_footer.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_theme.dart';
+import '../../widgets/badges.dart';
 import '../../widgets/format.dart';
 import '../../widgets/keep_words.dart';
 import '../../widgets/motion.dart';
@@ -231,7 +232,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
                     style: AppText.popupTitle.copyWith(color: AppColors.ink),
                   ),
                 ),
-                if (!_open) const _ClosedMark(),
+                if (!_open) const ClosedBadge(),
               ],
             ),
             const SizedBox(height: 7),
@@ -347,28 +348,6 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
       ),
       SizedBox(height: MediaQuery.paddingOf(context).bottom),
     ],
-  );
-}
-
-/// 점포명 옆의 「준비중」. 시안에 없어 뱃지 크기로 그린다.
-class _ClosedMark extends StatelessWidget {
-  const _ClosedMark();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-    decoration: BoxDecoration(
-      color: AppColors.page,
-      borderRadius: BorderRadius.circular(100),
-    ),
-    child: Text(
-      '준비중',
-      style: AppText.itemSub.copyWith(
-        fontSize: 12,
-        letterSpacing: -0.3,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
   );
 }
 

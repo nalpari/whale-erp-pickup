@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/badges.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/layer_sheet.dart';
@@ -204,27 +205,7 @@ class SectionTitle extends StatelessWidget {
         spacing: 6,
         children: [
           Flexible(child: KeepWordsText(text, style: AppText.headline)),
-          if (count case final count?)
-            Container(
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Text(
-                  '$count',
-                  semanticsLabel: '$count곳',
-                  style: AppText.itemName.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
+          if (count case final count?) SectionCount(count, unit: '곳'),
         ],
       ),
     ),

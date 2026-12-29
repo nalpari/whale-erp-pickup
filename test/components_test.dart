@@ -177,6 +177,7 @@ void main() {
         '팝업',
         '카드',
         '버튼',
+        '뱃지',
         '탭과 이동',
         '선택',
         '입력',
@@ -745,7 +746,7 @@ void main() {
     final start = tester.getTopLeft(tab).dx;
     await tester.tap(find.text('비밀번호 찿기'));
     await tester.tap(find.bySemanticsLabel('수량 더하기').first);
-    await tester.tap(find.bySemanticsLabel(RegExp('^장바구니, ')));
+    await tester.tap(find.bySemanticsLabel(RegExp('^장바구니, ')).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
     // 중간 자리 없이 바로 옮긴다.
