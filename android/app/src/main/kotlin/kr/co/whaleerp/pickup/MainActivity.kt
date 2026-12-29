@@ -77,7 +77,7 @@ class MainActivity : FlutterActivity() {
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) = finish(location)
                 override fun onProviderDisabled(p: String) = giveUp(p)
-                override fun onProviderEnabled(p: String) {}
+                override fun onProviderEnabled(p: String) { if (!done) alive.add(p) } // 다시 켜지면 그쪽도 기다린다
                 // Android 10 이하는 이 메서드가 기본 구현 없이 불린다.
                 @Deprecated("Android 10 이하 호환")
                 override fun onStatusChanged(p: String?, status: Int, extras: Bundle?) {}
