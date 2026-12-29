@@ -80,7 +80,13 @@ class ScreenFrame extends StatelessWidget {
             value: clear
                 ? SystemUiOverlayStyle.light
                 : SystemUiOverlayStyle.dark,
-            child: DecoratedBox(
+            child: Container(
+              // 선은 흰 머리줄(`TopNav`) 위에 그려야 보인다.
+              foregroundDecoration: clear
+                  ? null
+                  : const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: AppColors.page)),
+                    ),
               decoration: BoxDecoration(
                 color: clear ? null : Colors.white,
                 // 사진이 밝거나 없어도(기본 그림) 흰 상태 표시줄이 읽히게 위쪽을 어둡게 한다.
@@ -91,9 +97,6 @@ class ScreenFrame extends StatelessWidget {
                         colors: [Color(0x66000000), Color(0x00000000)],
                       )
                     : null,
-                border: clear
-                    ? null
-                    : const Border(bottom: BorderSide(color: AppColors.page)),
               ),
               child: SafeArea(
                 bottom: false,

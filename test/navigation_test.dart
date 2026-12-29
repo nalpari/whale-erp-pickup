@@ -201,6 +201,14 @@ void main() {
 
     expect(await height(1), ScreenFrame.headerHeight);
     expect(await height(2), 20 * 2 * 1.5);
+    // 아래 선은 흰 머리줄에 가려지지 않게 그 위에 그린다.
+    final line = find.ancestor(
+      of: find.byType(TopNav),
+      matching: find.byWidgetPredicate(
+        (w) => w is Container && w.foregroundDecoration != null,
+      ),
+    );
+    expect(line, findsOneWidget);
   });
 
   testWidgets('사진 위 머리줄은 위쪽을 어둡게 해 흰 상태 표시줄이 보인다', (tester) async {
