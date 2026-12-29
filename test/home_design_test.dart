@@ -483,4 +483,28 @@ void main() {
     }
     expect(left(4), closeTo(22, 0.5));
   });
+
+  testWidgets('탭이 넘어가는 도중에 다른 탭을 눌러도 본문이 사라지지 않는다', (tester) async {
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
+    final body = find.ancestor(
+      of: find.byWidgetPredicate(
+        (w) => w is IndexedStack && w.children.length == 4,
+      ),
+      matching: find.byType(Opacity),
+    );
+    double opacity() => tester.widget<Opacity>(body.first).opacity;
+
+    // 홈 → 마이페이지가 막 시작했을 때 주문내역을 누른다.
+    await tester.tap(find.text('마이페이지').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tap(find.text('주문내역').last);
+    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      expect(opacity(), greaterThan(0.3));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+  });
 }

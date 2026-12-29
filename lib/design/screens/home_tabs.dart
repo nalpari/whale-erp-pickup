@@ -78,6 +78,13 @@ class _HomeSampleTabsState extends State<HomeSampleTabs> {
   /// 바로 전 탭.
   late int _from = _tab;
 
+  /// 움직이는 값(탭의 자리)의 마지막 값. 도중에 다른 탭을 누르면 이 값으로 보이던 탭을 찾는다.
+  late double _at = _tab.toDouble();
+
+  /// [at] 에서 보이는 탭. 전 탭과 새 탭 가운데 가까운 쪽이다.
+  int _shownAt(double at) =>
+      (at - _from).abs() < (at - _tab).abs() ? _from : _tab;
+
   @override
   void dispose() {
     _book.dispose();
@@ -88,7 +95,9 @@ class _HomeSampleTabsState extends State<HomeSampleTabs> {
     if (tab == _tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _from = _tab;
+      // 움직이는 도중이면 지금 보이는 탭에서 이어 간다. 바로 전 탭(_tab)을 쓰면
+      // 아직 보이지 않던 탭으로 바뀌며 본문이 잠깐 사라진다.
+      _from = _shownAt(_at);
       _tab = tab;
     });
   }
@@ -120,7 +129,8 @@ class _HomeSampleTabsState extends State<HomeSampleTabs> {
     duration: AppMotion.move(context, AppMotion.menu),
     curve: AppMotion.curve,
     builder: (_, at, _) {
-      final shown = (at - _from).abs() < (at - _tab).abs() ? _from : _tab;
+      _at = at;
+      final shown = _shownAt(at);
       final span = (_tab - _from).abs();
       // 제자리면 0, 바뀌는 순간이면 ±1.
       final away = span == 0 ? 0.0 : ((at - shown) * 2 / span).clamp(-1.0, 1.0);
