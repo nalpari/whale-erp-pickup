@@ -51,8 +51,14 @@ class HomeLocation extends ChangeNotifier {
 
   /// 현재 위치를 읽을 수 있을 때만 마지막 주소. 읽지 않으면 locate 가 바로 그 주소를 준다.
   Future<Place?> _earlyAddress() async {
-    final saved = await LocationStore.savedAddress();
-    return saved != null && await currentUsable() ? saved : null;
+    try {
+      final saved = await LocationStore.savedAddress();
+      return saved != null && await currentUsable() ? saved : null;
+    } catch (e, st) {
+      // 먼저 보일 주소를 못 찾아도 현재 위치 읽기는 이어 간다.
+      reportLocationError(e, st, 'earlyAddress');
+      return null;
+    }
   }
 
   /// 앱으로 돌아오면 현재 위치를 다시 본다 — 그사이 권한이나 기기 위치를 껐을 수 있다.
