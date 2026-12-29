@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../navigation/app_nav.dart';
@@ -581,12 +583,17 @@ class SnapCards extends StatefulWidget {
     required this.gap,
     required this.count,
     required this.builder,
+    this.far,
   });
 
   final double width;
   final double gap;
   final int count;
   final Widget Function(int index, double width) builder;
+
+  /// 아직 화면 가까이 오지 않은 카드. 크기는 [builder] 와 같고 사진만 받지 않는다.
+  /// 한번 가까이 온 카드는 [builder] 로 바꾼 뒤 되돌리지 않는다.
+  final Widget Function(int index, double width)? far;
 
   @override
   State<SnapCards> createState() => _SnapCardsState();
@@ -595,6 +602,26 @@ class SnapCards extends StatefulWidget {
 class _SnapCardsState extends State<SnapCards> {
   static const _faded = 0.4;
   final _scroll = ScrollController();
+
+  /// 한 칸 너비와 한 번에 보이는 카드 수(build 에서 정한다).
+  var _step = 1.0;
+  var _front = 1;
+
+  /// 가까이 온 마지막 카드. 보이는 카드 뒤 두 장까지 미리 [SnapCards.builder] 로 만든다.
+  var _reach = 0;
+
+  int get _near =>
+      (_scroll.hasClients ? _scroll.offset / _step : 0.0).ceil() + _front + 1;
+
+  void _onScroll() {
+    if (_near > _reach) setState(() => _reach = _near);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
@@ -613,6 +640,9 @@ class _SnapCardsState extends State<SnapCards> {
       final step = width + gap;
       // 한 번에 온전히 들어가는 카드 수.
       final front = ((room + gap) / step).floor().clamp(1, 9);
+      _step = step;
+      _front = front;
+      final reach = math.max(_reach, _near);
       return SingleChildScrollView(
         controller: _scroll,
         scrollDirection: Axis.horizontal,
@@ -640,7 +670,12 @@ class _SnapCardsState extends State<SnapCards> {
                     child: child,
                   );
                 },
-                child: SizedBox(width: width, child: widget.builder(i, width)),
+                child: SizedBox(
+                  width: width,
+                  child: i <= reach || widget.far == null
+                      ? widget.builder(i, width)
+                      : widget.far!(i, width),
+                ),
               ),
           ],
         ),

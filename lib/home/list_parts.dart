@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../favorites/favorite_state.dart';
@@ -55,6 +57,7 @@ class StoreCardTile extends StatelessWidget {
     this.markedName,
     this.markedMenus,
     this.onUnfavorite,
+    this.menuCount = 3,
   });
 
   final StoreSummary store;
@@ -68,13 +71,16 @@ class StoreCardTile extends StatelessWidget {
   /// 있으면 사진 아래에 [★ 찜 삭제]를 보인다(즐겨찾기).
   final VoidCallback? onUnfavorite;
 
+  /// 메뉴 이름 수. 홈은 3개(F-STRLST), 즐겨찾기는 2개(S-FVLIST)다.
+  final int menuCount;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: favorites,
     builder: (_, _) => StoreTile(
       photo: storePhoto(store, card),
       name: store.name,
-      menus: card.menuNames.take(3).join(', '),
+      menus: card.menuNames.take(menuCount).join(', '),
       markedName: markedName,
       markedMenus: markedMenus,
       favorites: favorites.count(store.id, store.favorites),
@@ -112,3 +118,31 @@ List<Widget> storeCardSlivers(List<Widget> rows, {Widget? footer}) => [
       ),
     ),
 ];
+
+/// 줄을 삭제하면 다음 줄이 그 자리로 올라온다. 빠르게 두 번 눌러 다음 줄까지 삭제하지 않도록
+/// 삭제한 뒤 [time] 동안은 다음 삭제를 받지 않는다.
+class DeleteHold {
+  static const time = Duration(milliseconds: 600);
+
+  Timer? _timer;
+
+  /// 받으면 true 다.
+  bool take() {
+    if (_timer?.isActive ?? false) return false;
+    _timer = Timer(time, () {});
+    return true;
+  }
+
+  void dispose() => _timer?.cancel();
+}
+
+/// 목록을 세로로 끌 때만 키보드를 내린다. 검색칸의 긴 글이나 가로 카드를 옆으로 끌 때는 그대로다.
+/// (`ScrollViewKeyboardDismissBehavior.onDrag` 는 안쪽 가로 스크롤에도 내린다.)
+void hideKeyboardOnDrag(ScrollNotification n) {
+  if (n is ScrollUpdateNotification &&
+      n.dragDetails != null &&
+      n.depth == 0 &&
+      n.metrics.axis == Axis.vertical) {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+}

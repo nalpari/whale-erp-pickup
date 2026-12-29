@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 위치 설정 시트 전체가 잠시 뒤에 눌리는 것, 삭제 뒤 잠깐 멈춤 · 세로로 끌 때만 키보드 내리기를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 검색 · 찜이 디자인 가이드 조각(`store_list.dart`)을 쓰고 `list_parts.dart` 가 점포 카드만 갖게 된 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 위치 약관 · 권한 안내 시트 버튼이 잠시 뒤에 눌리는 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 확인창(`confirm` · `alert`)이 레이어 팝업 모양을 쓰게 된 것을 Layout 에 반영했다.

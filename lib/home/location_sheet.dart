@@ -150,7 +150,8 @@ class LocationSheet extends StatefulWidget {
   final bool agreed;
   final bool paused;
 
-  /// 정렬 시트의 [가까운 순]에서 열었다. 그 줄이 아래 버튼과 같은 자리라 버튼을 [answerWait] 뒤에 받는다.
+  /// 정렬 시트의 [가까운 순]에서 열었다. 그 줄 자리에 아래 버튼이나 [다시 켜기] · [일시 중지]가 올 수 있어
+  /// 시트 전체가 [answerWait] 뒤에 누른 것을 받는다.
   final bool late;
 
   /// 앞 시트에서 누른 자리에 뜨는 버튼은, 시트가 올라오고(AppMotion.sheet) 이만큼 지나야 누른 것을 받는다.
@@ -226,13 +227,13 @@ class _LocationSheetState extends State<LocationSheet> {
         current != null &&
         !current.isCurrent &&
         current.address == saved.address;
-    return AbsorbPointer(
-      absorbing: _busy,
-      child: LayerSheet(
-        title: '위치 설정',
-        bottom: _Late(
-          on: widget.late,
-          child: Row(
+    return _Late(
+      on: widget.late,
+      child: AbsorbPointer(
+        absorbing: _busy,
+        child: LayerSheet(
+          title: '위치 설정',
+          bottom: Row(
             spacing: AppSpace.buttons,
             children: [
               Expanded(
@@ -251,53 +252,53 @@ class _LocationSheetState extends State<LocationSheet> {
               ),
             ],
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: saved == null
-                  ? const EdgeInsets.symmetric(vertical: 42 - itemTrim)
-                  : const EdgeInsets.only(top: 24 - itemTrim),
-              child: KeepWordsText(
-                '선택한 위치에서 가까운 매장을 보여 줍니다.',
-                textAlign: saved == null ? TextAlign.center : null,
-                style: AppText.item.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.sub,
-                ),
-              ),
-            ),
-            // 마지막에 정한 주소 하나(F-LOCSET).
-            if (saved != null)
-              PlaceRow(
-                saved.address!,
-                selected: picked,
-                above: PlaceBeside.text,
-                below: PlaceBeside.text,
-                onTap: () => appNav.close(saved),
-              ),
-            // 시안이 없어 제목 옆 [수정]과 같은 작은 버튼으로 보인다.
-            if (widget.agreed)
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(bottom: 34 - 24 + itemTrim),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
-                    SmallButton.line(
-                      widget.paused ? '다시 켜기' : '일시 중지',
-                      onTap: widget.paused ? _current : _pause,
-                    ),
-                    // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 놓는다.
-                    SmallButton.line('위치기반서비스 동의 철회', onTap: _withdraw),
-                  ],
+                padding: saved == null
+                    ? const EdgeInsets.symmetric(vertical: 42 - itemTrim)
+                    : const EdgeInsets.only(top: 24 - itemTrim),
+                child: KeepWordsText(
+                  '선택한 위치에서 가까운 매장을 보여 줍니다.',
+                  textAlign: saved == null ? TextAlign.center : null,
+                  style: AppText.item.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.sub,
+                  ),
                 ),
-              )
-            // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
-            else if (saved != null)
-              const SizedBox(height: 34 - 24 + itemTrim),
-          ],
+              ),
+              // 마지막에 정한 주소 하나(F-LOCSET).
+              if (saved != null)
+                PlaceRow(
+                  saved.address!,
+                  selected: picked,
+                  above: PlaceBeside.text,
+                  below: PlaceBeside.text,
+                  onTap: () => appNav.close(saved),
+                ),
+              // 시안이 없어 제목 옆 [수정]과 같은 작은 버튼으로 보인다.
+              if (widget.agreed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 34 - 24 + itemTrim),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
+                      SmallButton.line(
+                        widget.paused ? '다시 켜기' : '일시 중지',
+                        onTap: widget.paused ? _current : _pause,
+                      ),
+                      // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 놓는다.
+                      SmallButton.line('위치기반서비스 동의 철회', onTap: _withdraw),
+                    ],
+                  ),
+                )
+              // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
+              else if (saved != null)
+                const SizedBox(height: 34 - 24 + itemTrim),
+            ],
+          ),
         ),
       ),
     );

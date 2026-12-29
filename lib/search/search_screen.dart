@@ -132,8 +132,11 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  final _deleteHold = DeleteHold();
+
   @override
   void dispose() {
+    _deleteHold.dispose();
     _life.dispose();
     homeLocation.removeListener(_onLocation);
     _input.dispose();
@@ -147,7 +150,11 @@ class _SearchScreenState extends State<SearchScreen> {
     _fillCards();
   }
 
+  /// 처음부터 다시 보인 횟수. 가로 카드도 이 값이 바뀌면 첫 카드로 돌아간다.
+  var _view = 0;
+
   void _resetView() {
+    _view++;
     _storeShown = SearchScreen.storePage;
     _menuShown = SearchScreen.menuPage;
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -294,19 +301,20 @@ class _SearchScreenState extends State<SearchScreen> {
     background: Colors.white,
     action: const CartButton(),
     child: NotificationListener<ScrollNotification>(
-      // 값싼 조건을 먼저 본다. 메뉴 줄 계산은 바닥 가까이에서만 한다.
-      onNotification: (n) =>
-          n.metrics.axis == Axis.vertical &&
-          n.metrics.extentAfter < 300 &&
-          _q != null &&
-          _result != null &&
-          _more(
-            _menuShown < _menuRows().length,
-            () => _menuShown += SearchScreen.menuPage,
-          ),
+      onNotification: (n) {
+        hideKeyboardOnDrag(n);
+        // 값싼 조건을 먼저 본다. 메뉴 줄 계산은 바닥 가까이에서만 한다.
+        return n.metrics.axis == Axis.vertical &&
+            n.metrics.extentAfter < 300 &&
+            _q != null &&
+            _result != null &&
+            _more(
+              _menuShown < _menuRows().length,
+              () => _menuShown += SearchScreen.menuPage,
+            );
+      },
       child: CustomScrollView(
         controller: _scroll,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverToBoxAdapter(child: _controls()),
           ...(_q == null ? _recentList() : _results()),
@@ -382,6 +390,7 @@ class _SearchScreenState extends State<SearchScreen> {
               last: i == _recent.length - 1,
               onTap: () => _search(r),
               onRemove: () async {
+                if (!_deleteHold.take()) return;
                 final list = await RecentSearches.remove(r);
                 if (mounted) setState(() => _recent = list);
               },
@@ -456,6 +465,18 @@ class _SearchScreenState extends State<SearchScreen> {
         : waiting
         ? const Center(child: CircularProgressIndicator())
         : null;
+    Widget storeTile(int i, double width, {bool photo = true}) {
+      final (r, c) = storeVisible[i];
+      return SearchTile(
+        photo: photo ? storePhoto(r.$1, c) : const SizedBox(),
+        name: highlight(r.$1.name, q, AppText.itemName),
+        address: c.address == null ? null : dongAddress(c.address!),
+        width: width,
+        closed: !r.$1.isOpen,
+        onTap: () => openStore(r.$1),
+      );
+    }
+
     // 한 섹션만 없으면 그 섹션을 표시하지 않는다.
     return [
       if (stores.isNotEmpty)
@@ -478,29 +499,14 @@ class _SearchScreenState extends State<SearchScreen> {
                       () => _storeShown += SearchScreen.storePage,
                     ),
                 child: SnapCards(
-                  // 조건 · 기준 위치가 바뀌면 첫 카드부터 다시 보인다.
-                  key: ValueKey((
-                    q,
-                    _effectiveSort,
-                    _openOnly,
-                    homeLocation.place,
-                  )),
+                  // 검색 · 정렬 · [영업중] · 기준 위치가 바뀌면 첫 카드부터 다시 보인다.
+                  key: ValueKey(_view),
                   width: 110,
                   gap: 29,
                   count: storeVisible.length,
-                  builder: (i, width) {
-                    final (r, c) = storeVisible[i];
-                    return SearchTile(
-                      photo: storePhoto(r.$1, c),
-                      name: highlight(r.$1.name, q, AppText.itemName),
-                      address: c.address == null
-                          ? null
-                          : dongAddress(c.address!),
-                      width: width,
-                      closed: !r.$1.isOpen,
-                      onTap: () => openStore(r.$1),
-                    );
-                  },
+                  builder: storeTile,
+                  // 화면에서 먼 카드는 사진을 받지 않는다.
+                  far: (i, width) => storeTile(i, width, photo: false),
                 ),
               ),
               // 메뉴 섹션이 없으면 [다시 시도] · 기다림은 여기에 보인다.

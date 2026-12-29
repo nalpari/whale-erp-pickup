@@ -79,8 +79,11 @@ class _FavoritesTabState extends State<FavoritesTab> {
     });
   }
 
+  final _deleteHold = DeleteHold();
+
   @override
   void dispose() {
+    _deleteHold.dispose();
     _life.dispose();
     appNav.tab.removeListener(_onTab);
     homeLocation.removeListener(_onLocation);
@@ -251,6 +254,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
   }
 
   bool _onScroll(ScrollNotification n) {
+    hideKeyboardOnDrag(n);
     if (n.metrics.axis == Axis.vertical &&
         n.metrics.extentAfter < 300 &&
         !_cardsLoading &&
@@ -276,7 +280,6 @@ class _FavoritesTabState extends State<FavoritesTab> {
       onNotification: _onScroll,
       child: CustomScrollView(
         primary: true,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverToBoxAdapter(child: _controls()),
           // 탭을 처음 열기 전에는 아무것도 보이지 않는다(숨은 탭에서 로딩 표시가 돌지 않게).
@@ -307,7 +310,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
                               child: Center(child: CircularProgressIndicator()),
                             )
                     else
-                      _empty(),
+                      ..._empty(),
                   ],
                 ),
               )
@@ -330,8 +333,11 @@ class _FavoritesTabState extends State<FavoritesTab> {
                         r.$1,
                         r.$2,
                         c,
+                        menuCount: 2,
                         // 확인창 없이 바로 뺀다(FAV-02).
-                        onUnfavorite: () => favorites.toggle(r.$1.id),
+                        onUnfavorite: () {
+                          if (_deleteHold.take()) favorites.toggle(r.$1.id);
+                        },
                       ),
                     ),
                 ],
@@ -357,16 +363,20 @@ class _FavoritesTabState extends State<FavoritesTab> {
   }
 
   /// 빈 목록 문구 셋(FAV-11 · FAV-13 · FAV-17).
-  Widget _empty() {
+  /// 보일 찜이 없을 때. 찜은 있는데 검색어 · [영업중]으로 가려졌으면 「검색 결과 0곳」도 보인다(가이드).
+  List<Widget> _empty() {
+    const count = [ResultCount(0, '곳'), SizedBox(height: 22)];
     if (_rows(openOnly: false).isNotEmpty) {
-      return const EmptyStores(EmptyStores.closed);
+      return const [...count, EmptyStores(EmptyStores.closed)];
     }
-    if (_q.isNotEmpty) return const EmptyStores(EmptyStores.none);
-    return const EmptyStores(
-      '즐겨찾는 매장이 없습니다',
-      icon: 'empty_favorite',
-      message: '매장 화면의 찜으로 즐겨찾기에 추가합니다',
-    );
+    if (_q.isNotEmpty) return const [...count, EmptyStores(EmptyStores.none)];
+    return const [
+      EmptyStores(
+        '즐겨찾는 매장이 없습니다',
+        icon: 'empty_favorite',
+        message: '매장 화면의 찜으로 즐겨찾기에 추가합니다',
+      ),
+    ];
   }
 
   /// 검색칸과 필터 줄 묶음.
