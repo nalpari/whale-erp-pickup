@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 고객 앱의 개발용 「디자인」 버튼(`design_switch.dart`)과 가이드 본체(`design_app.dart`)를 Layout 에 반영하고, 삭제한 `lib/main_design.dart` 를 제외했다.
+
 ## 2026-12-28
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 결제 실패 · 주문 완료 참고용 화면과 진행 단계 위젯(`order_steps.dart`)을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니의 지도 · 옵션변경 · 요청사항 바텀시트와 금액 버튼을 Layout 에 반영했다.
