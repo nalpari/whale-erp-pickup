@@ -1,5 +1,94 @@
 package kr.co.whaleerp.pickup
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    // 진행 중인 위치 요청을 끝내는 함수들. 화면이 끝나면 모두 부른다.
+    private val pending = mutableSetOf<() -> Unit>()
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kr.co.whaleerp.pickup/location")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "legacy" -> result.success(Build.VERSION.SDK_INT <= Build.VERSION_CODES.R)
+                    "read" -> readOnce((call.argument<Int>("timeoutMs") ?: 10000).toLong(), result)
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    override fun onDestroy() {
+        pending.toList().forEach { it() }
+        super.onDestroy()
+    }
+
+    private fun granted(permission: String) =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Android 11 이하용. GPS 와 NETWORK(와이파이 · 기지국) 가운데 켜져 있고 권한이 되는 것에만 청해
+     * 먼저 온 값 하나를 준다. 저장된 지난 위치(getLastKnownLocation)는 쓰지 않는다.
+     * 값을 받거나 [timeoutMs] 가 지나거나 화면이 끝나면 요청을 모두 해제하고 한 번만 답한다(못 받으면 null).
+     */
+    private fun readOnce(timeoutMs: Long, result: MethodChannel.Result) {
+        val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+        val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = fine || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val providers = listOfNotNull(
+            LocationManager.GPS_PROVIDER.takeIf { fine }, // 대략적인 위치만 허용했으면 NETWORK 만
+            LocationManager.NETWORK_PROVIDER.takeIf { coarse },
+        ).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+
+        val handler = Handler(Looper.getMainLooper())
+        val listeners = mutableListOf<LocationListener>()
+        var done = false
+        val alive = providers.toMutableSet()
+        lateinit var finish: (Location?) -> Unit
+        val timeout = Runnable { finish(null) }
+        val cancel = { finish(null) }
+        finish = { location ->
+            if (!done) {
+                done = true
+                handler.removeCallbacks(timeout)
+                listeners.forEach { runCatching { lm.removeUpdates(it) } }
+                pending.remove(cancel)
+                result.success(location?.let { mapOf("lat" to it.latitude, "lng" to it.longitude) })
+            }
+        }
+        // 한쪽이 꺼지거나 요청이 실패해도 다른 쪽을 기다리고, 둘 다 안 되면 실패로 끝낸다.
+        val giveUp = { p: String -> if (alive.remove(p) && alive.isEmpty()) finish(null) }
+
+        pending.add(cancel)
+        handler.postDelayed(timeout, timeoutMs)
+        if (providers.isEmpty()) return finish(null)
+        for (provider in providers) {
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) = finish(location)
+                override fun onProviderDisabled(p: String) = giveUp(p)
+                override fun onProviderEnabled(p: String) {}
+                // Android 10 이하는 이 메서드가 기본 구현 없이 불린다.
+                @Deprecated("Android 10 이하 호환")
+                override fun onStatusChanged(p: String?, status: Int, extras: Bundle?) {}
+            }
+            try {
+                lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                listeners.add(listener)
+            } catch (e: Exception) { // 권한을 그사이 껐거나 provider 가 없다
+                giveUp(provider)
+            }
+            if (done) return
+        }
+    }
+}
