@@ -16,6 +16,7 @@ class CheckOption extends StatelessWidget {
     required this.onChanged,
     this.required,
     this.strong = false,
+    this.round = false,
     this.onView,
     this.amount,
   });
@@ -29,6 +30,9 @@ class CheckOption extends StatelessWidget {
 
   /// 「전체 동의」처럼 굵은 글자.
   final bool strong;
+
+  /// 둥근 체크와 흐린 글자(회원탈퇴의 유의사항 확인, Figma 46:3375).
+  final bool round;
 
   /// 있으면 줄 오른쪽 끝에 「보기」를 표시한다. 체크와 따로 눌린다.
   final VoidCallback? onView;
@@ -68,6 +72,8 @@ class CheckOption extends StatelessWidget {
     required: required,
     style: strong
         ? AppText.itemName.copyWith(color: AppColors.sub)
+        : round
+        ? AppText.item.copyWith(color: AppColors.hint)
         : AppText.item,
     amount: amount,
     on: value,
@@ -82,7 +88,7 @@ class CheckOption extends StatelessWidget {
       decoration: BoxDecoration(
         color: value ? AppColors.primary : Colors.white,
         border: Border.all(color: value ? AppColors.primary : AppColors.soft),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(round ? _box / 2 : 4),
       ),
       child: FadeMark(
         visible: value,

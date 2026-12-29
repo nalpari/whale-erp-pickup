@@ -31,6 +31,7 @@ class InputBox extends StatefulWidget {
     this.focusNode,
     this.nextFocus,
     this.lines = 1,
+    this.minHeight = 52,
   }) : assert(!clearable || controller != null);
 
   /// 화면 낭독기가 읽는 이름. [showLabel] 이 아니면 화면에는 보이지 않는다.
@@ -76,6 +77,9 @@ class InputBox extends StatefulWidget {
   /// 보이는 줄 수. 넘으면 칸 안에서 스크롤한다.
   final int lines;
 
+  /// 칸의 가장 낮은 높이. 여러 줄이면 글은 위에서 시작한다.
+  final double minHeight;
+
   @override
   State<InputBox> createState() => _InputBoxState();
 }
@@ -119,7 +123,8 @@ class _InputBoxState extends State<InputBox> {
   Widget _box() => AnimatedContainer(
     duration: AppMotion.field,
     curve: AppMotion.curve,
-    constraints: const BoxConstraints(minHeight: 52),
+    constraints: BoxConstraints(minHeight: widget.minHeight),
+    alignment: widget.lines > 1 ? Alignment.topCenter : null,
     decoration: BoxDecoration(
       color: _readOnly || !widget.enabled ? AppColors.readonly : Colors.white,
       border: Border.all(
@@ -149,6 +154,13 @@ class _InputBoxState extends State<InputBox> {
               // 비밀번호는 자판이 기억하지 않게 한다.
               autocorrect: !widget.password,
               enableSuggestions: !widget.password,
+              // 키보드가 올라오면 글자만이 아니라 칸의 아래 끝까지 보이게 한다.
+              scrollPadding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                widget.minHeight - 32,
+              ),
               maxLines: widget.fixed ? null : widget.lines,
               minLines: widget.lines,
               keyboardType: widget.keyboardType,
