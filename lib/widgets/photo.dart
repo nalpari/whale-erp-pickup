@@ -37,7 +37,8 @@ class AppPhoto extends StatelessWidget {
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (_, e, _) {
-        debugPrint('AppPhoto: $e');
+        // 서명된 사진 주소가 오류 문구에 들어 있어 오류 유형만 찍는다.
+        debugPrint('AppPhoto: ${e.runtimeType}');
         return empty;
       },
     );

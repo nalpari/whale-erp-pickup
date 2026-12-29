@@ -114,9 +114,13 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _cardsLoading = false;
   bool _cardsFailed = false;
 
+  late final AppLifecycleListener _life;
+
   @override
   void initState() {
     super.initState();
+    // 앱으로 돌아오면 오래된 카드(만료된 사진 주소)를 다시 받는다.
+    _life = AppLifecycleListener(onResume: _fillCards);
     homeLocation.addListener(_onLocation);
     RecentSearches.load().then((r) {
       if (mounted) setState(() => _recent = r);
@@ -125,6 +129,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _life.dispose();
     homeLocation.removeListener(_onLocation);
     _input.dispose();
     _scroll.dispose();

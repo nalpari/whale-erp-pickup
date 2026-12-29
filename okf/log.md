@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 검색 화면도 앱으로 돌아올 때 오래된 카드를 다시 받는다. 자동 리뷰 지적 9건을 고쳤다(주소검색 · 홈 목록 · 점포 메인 · 메뉴 상세 · 찜 탭 · 사진 로그).
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주소 검색 · 좌표 찾기의 503 서버 문구를 보이게 했다(`ApiClient.post` 의 `show503`).
 
 ## 2026-12-24

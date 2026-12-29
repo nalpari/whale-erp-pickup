@@ -41,21 +41,18 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
   void _onChanged(String text) {
     _timer?.cancel();
     final keyword = text.trim();
-    // 2글자 미만은 부르지 않는다.
-    if (keyword.length < 2) {
-      _req++;
-      setState(() {
-        _keyword = '';
-        _items.clear();
-        _loading = false;
-        _error = null;
-      });
-      return;
-    }
-    _timer = Timer(AddressSearchScreen.debounce, () {
-      _keyword = keyword;
-      _load(fresh: true);
+    // 앞 검색 결과는 곧바로 비운다 — 기다리는 동안 앞 결과를 누르지 못하게.
+    _req++;
+    final short = keyword.length < 2;
+    setState(() {
+      _keyword = short ? '' : keyword;
+      _items.clear();
+      _loading = !short;
+      _error = null;
     });
+    // 2글자 미만은 부르지 않는다.
+    if (short) return;
+    _timer = Timer(AddressSearchScreen.debounce, () => _load(fresh: true));
   }
 
   /// [fresh] 면 첫 쪽부터, 아니면 다음 10건. 늦게 온 앞 요청의 응답은 버린다.
@@ -148,63 +145,62 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
       );
     }
     final more = _items.length < _total;
-    return NotificationListener<ScrollNotification>(
-      // 목록 끝에 오면 다음 10건을 이어 받는다.
-      onNotification: (n) {
-        if (more && _error == null && n.metrics.extentAfter < 200) _load();
-        return false;
-      },
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.side),
-        itemCount: _items.length + 2,
-        separatorBuilder: (_, i) =>
-            i == 0 ? const SizedBox() : const Divider(height: 1),
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text.rich(
-                TextSpan(
-                  text: '검색 결과 ',
-                  children: [
-                    TextSpan(
-                      text: '$_total',
-                      style: const TextStyle(color: AppColors.primary),
-                    ),
-                    const TextSpan(text: '건'),
-                  ],
-                ),
-                style: AppText.body,
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.side),
+      itemCount: _items.length + 2,
+      separatorBuilder: (_, i) =>
+          i == 0 ? const SizedBox() : const Divider(height: 1),
+      itemBuilder: (_, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text.rich(
+              TextSpan(
+                text: '검색 결과 ',
+                children: [
+                  TextSpan(
+                    text: '$_total',
+                    style: const TextStyle(color: AppColors.primary),
+                  ),
+                  const TextSpan(text: '건'),
+                ],
               ),
-            );
-          }
-          if (i == _items.length + 1) {
-            if (_error != null) {
-              return TextButton(onPressed: _load, child: const Text('다시 시도'));
-            }
-            return more
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : const SizedBox(height: 24);
-          }
-          final a = _items[i - 1];
-          final building = a.buildingName.isNotEmpty;
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(vertical: 4),
-            title: Text(
-              building ? a.buildingName : a.roadAddress,
-              style: AppText.strong,
+              style: AppText.body,
             ),
-            subtitle: Text(
-              building ? a.roadAddress : a.jibunAddress,
-              style: AppText.small,
-            ),
-            onTap: () => _pick(a),
           );
-        },
-      ),
+        }
+        if (i == _items.length + 1) {
+          if (_error != null) {
+            return TextButton(onPressed: _load, child: const Text('다시 시도'));
+          }
+          if (more) {
+            // 목록 끝이 보이면(한 화면에 다 들어가도) 다음 10건을 이어 받는다.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _load();
+            });
+          }
+          return more
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : const SizedBox(height: 24);
+        }
+        final a = _items[i - 1];
+        final building = a.buildingName.isNotEmpty;
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+          title: Text(
+            building ? a.buildingName : a.roadAddress,
+            style: AppText.strong,
+          ),
+          subtitle: Text(
+            building ? a.roadAddress : a.jibunAddress,
+            style: AppText.small,
+          ),
+          onTap: () => _pick(a),
+        );
+      },
     );
   }
 }
