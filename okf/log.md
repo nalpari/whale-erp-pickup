@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 고객 앱의 개발용 「디자인」 버튼(`design_switch.dart`)과 가이드 본체(`design_app.dart`)를 Layout 에 반영하고, 삭제한 `lib/main_design.dart` 를 제외했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 컴포넌트 화면의 「뱃지」 묶음과 주문 상태 · 준비중 · 개수 뱃지(`badges.dart`)를 Layout 에 반영했다.
 
 ## 2026-12-28
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 결제 실패 · 주문 완료 참고용 화면과 진행 단계 위젯(`order_steps.dart`)을 Layout 에 반영했다.
