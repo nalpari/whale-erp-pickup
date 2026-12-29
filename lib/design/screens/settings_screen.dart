@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../navigation/app_nav.dart';
 import '../../widgets/app_theme.dart';
-import '../../widgets/buttons.dart';
 import '../../widgets/format.dart';
 import '../../widgets/keep_words.dart';
-import '../../widgets/layer_sheet.dart';
 import '../../widgets/select_options.dart';
 import '../../widgets/top_nav.dart';
 import '../store_parts.dart';
+import '../terms_sheet.dart';
 
 /// 처음 상태. 시안처럼 마케팅 Push 알림만 켜져 있다.
 List<bool> sampleSettings() => [true, false, false];
@@ -32,9 +31,10 @@ class _SettingsSampleScreenState extends State<SettingsSampleScreen> {
 
   Future<void> _change(int i, bool on) async {
     // 위치기반서비스는 약관에 동의해야 켜진다(MBR-46).
-    if (i == _location && on) {
-      final agreed = await appNav.layerSheet<bool>(const _TermsSheet());
-      if (agreed != true || !mounted) return;
+    if (i == _location &&
+        on &&
+        (!await agreeTerms('위치기반서비스 이용약관') || !mounted)) {
+      return;
     }
     setState(() => _values[i] = on);
     // 마케팅은 바꾼 항목과 일시를 함께 알린다(MBR-44).
@@ -79,44 +79,5 @@ class _SettingsSampleScreenState extends State<SettingsSampleScreen> {
         ),
       ),
     ],
-  );
-}
-
-/// 위치기반서비스를 켤 때의 동의. 시안에 없어 기존 시트 모양을 쓴다. [동의]면 true 를 준다.
-/// 본문이 길면 본문만 스크롤하고 버튼은 늘 보인다.
-class _TermsSheet extends StatelessWidget {
-  const _TermsSheet();
-
-  /// 닫히는 동안 다시 눌러도 아래 화면이 닫히지 않게 한다.
-  static void _close(BuildContext context, bool agreed) {
-    if (ModalRoute.isCurrentOf(context) ?? true) appNav.close(agreed);
-  }
-
-  @override
-  Widget build(BuildContext context) => LayerSheet(
-    title: '위치기반서비스 이용약관',
-    bottom: Row(
-      spacing: 6,
-      children: [
-        Expanded(
-          child: AppButton.look(
-            '취소',
-            ButtonLook.line,
-            onTap: () => _close(context, false),
-          ),
-        ),
-        Expanded(
-          child: AppButton.look(
-            '동의',
-            ButtonLook.active,
-            onTap: () => _close(context, true),
-          ),
-        ),
-      ],
-    ),
-    child: const Padding(
-      padding: EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
-      child: KeepWordsText('약관 본문은 준비 중입니다.', style: AppText.item),
-    ),
   );
 }
