@@ -12,6 +12,7 @@ import 'screens/edit_info_screen.dart';
 import 'screens/find_account_screen.dart';
 import 'screens/home_screen.dart' show HomeSheet;
 import 'screens/home_tabs.dart';
+import 'screens/leave_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/menu_detail_screen.dart';
 import 'screens/order_detail_screen.dart';
@@ -270,6 +271,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
       ('내정보 수정', EditInfoSampleScreen()),
       ('현재 비밀번호 확인', EditInfoSampleScreen(sheet: InfoSheet.check)),
       ('비밀번호 재설정', EditInfoSampleScreen(sheet: InfoSheet.reset)),
+      ('회원탈퇴', LeaveSampleScreen()),
+      ('회원탈퇴(진행 중인 주문)', LeaveSampleScreen(blocked: true)),
     ],
   ),
 ];

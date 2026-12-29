@@ -172,8 +172,7 @@ void main() {
         expect((box.controller!.text, box.fixed), (value, fixed));
         expect(box.required, !fixed);
       }
-      // 두 버튼은 누르는 반응만 있다.
-      await _press(tester, _text('회원탈퇴'));
+      // 아직 누르는 반응만 있다.
       await _press(tester, _button('변경하기'));
       expect(find.byType(EditInfoSampleScreen), findsOneWidget);
     });

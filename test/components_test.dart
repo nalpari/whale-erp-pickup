@@ -88,7 +88,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 2400);
+      ..physicalSize = const Size(375, 2520);
     addTearDown(tester.view.reset);
     runApp(const DesignApp());
     await tester.pumpAndSettle();
@@ -132,6 +132,8 @@ void main() {
         '내정보 수정',
         '현재 비밀번호 확인',
         '비밀번호 재설정',
+        '회원탈퇴',
+        '회원탈퇴(진행 중인 주문)',
       ],
     );
     await tester.tap(find.text('컴포넌트'));

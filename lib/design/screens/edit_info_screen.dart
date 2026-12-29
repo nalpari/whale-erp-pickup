@@ -14,6 +14,7 @@ import '../on_entered.dart';
 import '../password_sheets.dart';
 import '../sample_member.dart';
 import '../store_parts.dart';
+import 'leave_screen.dart';
 
 /// 내정보 수정을 열면서 함께 띄울 시트. 가이드 목록에서 쓴다.
 enum InfoSheet { check, reset }
@@ -76,6 +77,15 @@ class _EditInfoSampleScreenState extends State<EditInfoSampleScreen>
     if (await checkPassword() && mounted) await resetPassword();
   }
 
+  /// 저장한 이름으로 회원탈퇴를 연다.
+  void _leave() {
+    _unfocus();
+    appNav.push<void>(
+      AppScreen.search,
+      args: LeaveSampleScreen(member: SampleMember(name: _saved)),
+    );
+  }
+
   void _save() {
     _unfocus();
     setState(() => _saved = _typed);
@@ -102,12 +112,12 @@ class _EditInfoSampleScreenState extends State<EditInfoSampleScreen>
         // 제목 자리가 없어지지 않게 글자가 커지는 정도를 제한한다.
         action: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
-          child: const SmallButton(
+          child: SmallButton(
             '회원탈퇴',
-            onTap: noop,
+            onTap: _leave,
             color: AppColors.primary,
             border: AppColors.primary,
-            padding: EdgeInsets.fromLTRB(8, 5, 8, 4),
+            padding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
           ),
         ),
       ),
