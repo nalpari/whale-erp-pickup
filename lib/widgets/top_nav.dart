@@ -20,6 +20,7 @@ class TopNav extends StatelessWidget {
     this.center = false,
     this.onPhoto = false,
     this.logo,
+    this.namesRoute = false,
   }) : assert(onBack == null || onClose == null),
        assert(!center || onClose != null);
 
@@ -44,6 +45,9 @@ class TopNav extends StatelessWidget {
 
   /// 있으면 제목 글자 대신 가운데에 보인다(홈의 가로 로고).
   final Widget? logo;
+
+  /// 제목을 화면 이름으로 읽게 한다(TalkBack 이 새 화면에서 읽는다). [ScreenFrame] 머리줄만 켠다.
+  final bool namesRoute;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -82,6 +86,7 @@ class TopNav extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
+            namesRoute: namesRoute ? true : null,
             child: logo != null
                 ? Padding(
                     padding: const EdgeInsets.only(right: 8),

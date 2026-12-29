@@ -321,7 +321,7 @@ class AppNav {
     }
     final now = DateTime.now();
     final asked = _exitAskedAt;
-    if (asked != null && now.difference(asked) < const Duration(seconds: 2)) {
+    if (asked != null && now.difference(asked) < AppMotion.toastShown) {
       SystemNavigator.pop();
       return;
     }
@@ -496,7 +496,7 @@ class _MovingToastState extends State<_MovingToast>
   void _rise() {
     _timer?.cancel();
     _shown.forward();
-    _timer = Timer(AppMotion.toast + const Duration(seconds: 2), () {
+    _timer = Timer(AppMotion.toastShown - AppMotion.toastOut, () {
       _shown.reverse();
     });
   }
