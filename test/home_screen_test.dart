@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,11 +10,11 @@ import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/home/address_search_screen.dart';
 import 'package:pickup/home/location.dart';
-import 'package:pickup/main.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
+import 'app.dart';
 
 /// 서울시청 근처. 위도 0.009 ≈ 1km.
 const _lat = 37.5665;
@@ -40,6 +41,9 @@ var _stores = <Map<String, Object?>>[];
 var _cardsFail = false;
 var _hidden = <int>{};
 
+/// 점포 목록 응답을 잡아 두는 문. 부른 순간의 [_stores] 로 답한다.
+Completer<void>? _storesGate;
+
 Future<void> _start(WidgetTester tester, {bool settle = true}) async {
   tester.view
     ..physicalSize = const Size(1170, 2532)
@@ -48,7 +52,6 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
   _calls.clear();
   api = ApiClient(
     'http://t',
-    customerId: null,
     client: MockClient((req) async {
       final path = req.url.path;
       _calls.add(
@@ -61,7 +64,11 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
       Object? body;
       switch (path) {
         case '/pickup/stores':
-          body = {'items': _stores, 'total': _stores.length};
+          final items = _stores;
+          final gate = _storesGate;
+          _storesGate = null;
+          await gate?.future;
+          body = {'items': items, 'total': items.length};
         case '/pickup/stores/cards':
           if (_cardsFail) return http.Response('{}', 500);
           body = {
@@ -75,6 +82,22 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
                     'menuNames': ['아메리카노', '라떼'],
                   },
             ],
+          };
+        case '/pickup/addresses/search' when req.body.contains('많은'):
+          // 15건을 10건씩 나눠 준다.
+          final page = (jsonDecode(req.body) as Map)['page'] as int;
+          body = {
+            'items': [
+              for (var i = (page - 1) * 10 + 1; i <= min(page * 10, 15); i++)
+                {
+                  'zipCode': '0000$i',
+                  'roadAddress': '많은로 $i',
+                  'roadAddressBase': '많은로 $i',
+                  'jibunAddress': '많은동 $i',
+                  'buildingName': '많은건물$i',
+                },
+            ],
+            'total': 15,
           };
         case '/pickup/addresses/search' when req.body.contains('없는'):
           body = {
@@ -114,7 +137,7 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
       return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
     }),
   );
-  await tester.pumpWidget(const PickupApp());
+  await tester.pumpWidget(memberApp());
   settle ? await tester.pumpAndSettle() : await tester.pump();
 }
 
@@ -136,6 +159,7 @@ void main() {
   setUp(() {
     _cardsFail = false;
     _hidden = {};
+    _storesGate = null;
     _stores = [
       _store(1, '가까운점', km: 0.3, orders: 1),
       _store(2, '먼점', km: 6, orders: 99),
@@ -169,7 +193,8 @@ void main() {
     expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
     expect(find.textContaining('1.2km 도보 18분'), findsOneWidget);
     // 현재 위치 좌표는 서버로 보내지 않는다 — 카드는 점포 번호로만 받는다.
-    expect(_calls, ['/pickup/stores', '/pickup/stores/cards?1,3']);
+    // 읽는 동안 기준 위치 없는 목록(5km 거르기 없음)을 먼저 보여 세 곳의 카드를 받는다.
+    expect(_calls, ['/pickup/stores', '/pickup/stores/cards?1,2,3']);
     expect(await LocationStore.records(), hasLength(1));
   });
 
@@ -274,6 +299,26 @@ void main() {
     expect(_device.requests, 0);
   });
 
+  testWidgets('권한 창에서 거부하면(Android 첫 거부) 설정 앱으로 안내한다', (tester) async {
+    await _allowed();
+    _device
+      ..current = LocationPermission.denied
+      ..afterRequest = LocationPermission.denied
+      ..position = null;
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계속'));
+    await tester.pumpAndSettle();
+    expect(_device.requests, 1);
+    expect(find.text('위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.'), findsOneWidget);
+    await tester.tap(find.text('설정 열기'));
+    await tester.pumpAndSettle();
+    expect(_device.settingsOpened, 1);
+  });
+
   testWidgets('동의를 철회하면 확인자료를 파기하고 현재 위치를 쓰지 않는다', (tester) async {
     await _allowed();
     await _start(tester);
@@ -331,6 +376,46 @@ void main() {
     );
   });
 
+  Future<void> openAddressSearch(WidgetTester tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('주소 검색'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('주소검색: 글자를 바꾸면 기다리는 동안 앞 검색 결과를 보이지 않는다', (tester) async {
+    await openAddressSearch(tester);
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시청'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '없는로');
+    await tester.pump();
+    expect(find.text('서울특별시청'), findsNothing);
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('없는건물'), findsOneWidget);
+  });
+
+  testWidgets('주소검색: 결과가 한 화면에 다 들어가도 다음 쪽을 받는다', (tester) async {
+    await openAddressSearch(tester);
+    // 큰 화면이라 첫 10건이 스크롤 없이 다 보인다.
+    tester.view.physicalSize = const Size(1170, 9000);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '많은로');
+    await tester.pump(AddressSearchScreen.debounce);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(_calls.where((c) => c.contains('search')), [
+      '/pickup/addresses/search {"keyword":"많은로","page":1}',
+      '/pickup/addresses/search {"keyword":"많은로","page":2}',
+    ]);
+    expect(find.text('많은건물15'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('20곳씩 보이고 목록 끝에서 다음 20곳을 받는다', (tester) async {
     _stores = [
       for (var i = 1; i <= 25; i++) _store(i, '점포$i', orders: 100 - i),
@@ -342,6 +427,25 @@ void main() {
     );
     await tester.scrollUntilVisible(find.text('점포25'), 300);
     expect(_calls.last, '/pickup/stores/cards?21,22,23,24,25');
+  });
+
+  testWidgets('겹쳐 부른 점포 목록은 늦게 온 앞 응답이 새 목록을 덮지 않는다', (tester) async {
+    await _start(tester);
+    // 앱 복귀로 다시 받는 사이 [초기화]로 또 받는다. 앞 응답이 나중에 온다.
+    _stores = [_store(1, '옛점', km: 0.3)];
+    final gate = _storesGate = Completer<void>();
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    _stores = [_store(2, '새점', km: 0.3)];
+    await tester.tap(find.text('초기화'));
+    await tester.pumpAndSettle();
+    expect(find.text('새점'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('새점'), findsOneWidget);
+    expect(find.text('옛점'), findsNothing);
   });
 
   testWidgets('카드를 받지 못하면 [다시 시도]', (tester) async {
@@ -438,6 +542,118 @@ void main() {
     expect(await LocationStore.records(), hasLength(1));
   });
 
+  /// 동의 · 권한이 있고 마지막 주소는 없다. 현재 위치 읽기는 끝나지 않게 붙잡는다.
+  Future<void> startReadingNoAddress(WidgetTester tester) async {
+    await _allowed();
+    _device.hold = Completer<void>();
+    await _start(tester, settle: false);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('마지막 주소가 없으면 읽는 동안 기준 위치 없는 목록을 먼저 보이고, 읽으면 현재 위치로 바꾼다', (
+    tester,
+  ) async {
+    await startReadingNoAddress(tester);
+    expect(find.text('위치를 확인하는 중'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('주문많은 순'), findsOneWidget);
+    expect(find.textContaining('도보'), findsNothing);
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
+  });
+
+  testWidgets('마지막 주소가 없고 읽지 못하면 먼저 보인 목록을 유지한다', (tester) async {
+    await startReadingNoAddress(tester);
+    _device.position = null;
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
+    expect(find.text('주문많은 순'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('읽는 동안 고객이 바꾼 정렬은 위치를 읽은 뒤에도 그대로다', (tester) async {
+    await startReadingNoAddress(tester);
+    await tester.tap(find.text('주문많은 순'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('찜 많은 순').last);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('찜 많은 순'), findsOneWidget);
+  });
+
+  /// 동의 · 권한이 있고 마지막 주소가 있다. 현재 위치 읽기는 끝나지 않게 붙잡는다.
+  Future<void> startReading(WidgetTester tester) async {
+    await _allowed();
+    SharedPreferences.setMockInitialValues({
+      'location.agreed': true,
+      'location.version': LocationStore.termsVersion,
+      'place.address': '서울 중구 무교로 16',
+      'place.lat': _lat + 0.02,
+      'place.lng': _lng,
+    });
+    _device.hold = Completer<void>();
+    await _start(tester, settle: false);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('현재 위치를 읽는 동안 마지막 주소로 목록을 먼저 보이고, 읽으면 현재 위치로 바꾼다', (
+    tester,
+  ) async {
+    await startReading(tester);
+    expect(find.text('서울 중구 무교로 16'), findsOneWidget);
+    expect(find.text('현재위치 사용 중'), findsNothing);
+    expect(find.text('위치를 확인하는 중'), findsNothing);
+    expect(find.text('가까운점'), findsOneWidget);
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
+  });
+
+  testWidgets('현재 위치를 읽지 못하면 먼저 보인 주소 기준 목록을 유지한다', (tester) async {
+    await startReading(tester);
+    _device.position = null;
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('서울 중구 무교로 16'), findsOneWidget);
+    expect(find.text('현재위치 사용 중'), findsNothing);
+    expect(find.text('가까운점'), findsOneWidget);
+  });
+
+  testWidgets('먼저 보인 주소로 읽는 사이 동의를 철회하면 늦게 끝난 읽기가 덮지 않는다', (tester) async {
+    await startReading(tester);
+    await tester.tap(find.text('서울 중구 무교로 16'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('위치기반서비스 동의 철회'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('철회'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('서울 중구 무교로 16'), findsOneWidget);
+    expect(find.text('현재위치 사용 중'), findsNothing);
+  });
+
   testWidgets('위치를 읽는 사이 고객이 정한 주소는 늦게 끝난 읽기가 덮지 않는다', (tester) async {
     await _allowed();
     SharedPreferences.setMockInitialValues({
@@ -457,7 +673,8 @@ void main() {
       }
     }
 
-    await tester.tap(find.text('위치를 확인하는 중'));
+    // 읽는 동안 버튼에는 먼저 보인 마지막 주소가 있다.
+    await tester.tap(find.text('서울 중구 무교로 16'));
     await settle();
     await tester.tap(find.text('서울 중구 무교로 16').last);
     await settle();

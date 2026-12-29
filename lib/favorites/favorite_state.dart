@@ -3,9 +3,10 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import '../home/home_models.dart';
 import '../navigation/app_nav.dart';
+import '../navigation/screens.dart';
 
-/// 비회원이 회원 기능을 눌렀을 때(FAV-01 · F-STRLST). 로그인 화면이 생기면 그 화면으로 보낸다.
-void askLogin() => appNav.toast('로그인 화면은 준비 중입니다.');
+/// 비회원이 회원 기능을 눌렀을 때(FAV-01 · F-STRLST).
+void askLogin() => appNav.push<bool>(AppScreen.login);
 
 /// 찜 여부와 찜 수(PL-FAVSTR). 점포 메인 · 즐겨찾기 · 홈 · 검색이 이 값을 함께 보여 준다.
 class FavoriteState extends ChangeNotifier {
@@ -23,6 +24,23 @@ class FavoriteState extends ChangeNotifier {
   /// 전송이 끝날 때마다 올린다. 열려 있는 즐겨찾기 목록이 다시 받는 신호다.
   int settled = 0;
 
+  /// 회원이 바뀔 때마다 올린다. 앞 회원이 보낸 요청의 결과는 쓰지 않는다.
+  int _member = 0;
+  int _clearedAt = 0;
+
+  /// 로그인 · 로그아웃 · 탈퇴로 회원이 바뀌었다. 앞 회원의 찜 여부를 버린다(찜 수는 모두의 값이라 유지한다).
+  void clear() {
+    _member++;
+    _clearedAt = ++version;
+    _fav.clear();
+    _sending.clear();
+    _done.updateAll((_, d) => (false, d.$2));
+    for (final MapEntry(:key, :value) in _done.entries) {
+      _count[key] = value.$2;
+    }
+    notifyListeners();
+  }
+
   /// 모르면 null(비회원이거나 아직 받지 않음).
   bool? isFav(int id) => _fav[id];
   int count(int id, int server) => _count[id] ?? server;
@@ -36,7 +54,7 @@ class FavoriteState extends ChangeNotifier {
     for (final i in items) {
       if (_sending.contains(i.id) || (_changedAt[i.id] ?? 0) > since) continue;
       _count[i.id] = i.count;
-      if (i.fav != null) _fav[i.id] = i.fav!;
+      if (i.fav != null && since >= _clearedAt) _fav[i.id] = i.fav!;
       _done[i.id] = (_fav[i.id] ?? false, i.count);
     }
     notifyListeners();
@@ -54,13 +72,16 @@ class FavoriteState extends ChangeNotifier {
 
   /// 보내는 중에 또 누르면 끝난 뒤 마지막 모양으로 한 번 더 보낸다.
   Future<void> _send(int id) async {
+    final member = _member;
     try {
       while (_fav[id] != _done[id]!.$1) {
         final want = _fav[id]!;
         await (want ? FavoriteApi.add(id) : FavoriteApi.remove(id));
+        if (member != _member) return;
         _done[id] = (want, _done[id]!.$2 + (want ? 1 : -1));
       }
     } on ApiException catch (e) {
+      if (member != _member) return;
       // 100개 초과(409) · 없는 점포(404) · 연결 실패 모두 서버 문구를 보인다.
       final (fav, count) = _done[id]!;
       _fav[id] = fav;
@@ -68,11 +89,13 @@ class FavoriteState extends ChangeNotifier {
       notifyListeners();
       appNav.toast(e.message);
     } finally {
-      _sending.remove(id);
-      // 보내는 중에 출발한 조회의 응답도 쓰지 않는다.
-      _changedAt[id] = ++version;
-      settled++;
-      notifyListeners();
+      if (member == _member) {
+        _sending.remove(id);
+        // 보내는 중에 출발한 조회의 응답도 쓰지 않는다.
+        _changedAt[id] = ++version;
+        settled++;
+        notifyListeners();
+      }
     }
   }
 }

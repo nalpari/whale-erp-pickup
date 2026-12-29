@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,15 +58,23 @@ class DeviceLocation {
       ) ==
       LocationAccuracyStatus.reduced;
 
+  static const channelName = 'kr.co.whaleerp.pickup/location';
+  static const _channel = MethodChannel(channelName);
+  static const _limit = Duration(seconds: 10);
+
   /// 읽지 못하면 null(실내 · 지하 등). 대략적인 위치도 받은 그대로 쓴다.
   Future<({double lat, double lng})?> read() async {
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        await _guard(_channel.invokeMethod<bool>('legacy'), false, 'legacy') ==
+            true) {
+      return _legacyRead();
+    }
     try {
-      const limit = Duration(seconds: 10);
       final p = await Geolocator.getCurrentPosition(
         // Android 는 Google 위치 정확도 켜기 창을 띄우지 않게 기기 위치 API 를 바로 쓴다.
         locationSettings: defaultTargetPlatform == TargetPlatform.android
-            ? AndroidSettings(forceLocationManager: true, timeLimit: limit)
-            : const LocationSettings(timeLimit: limit),
+            ? AndroidSettings(forceLocationManager: true, timeLimit: _limit)
+            : const LocationSettings(timeLimit: _limit),
       );
       return (lat: p.latitude, lng: p.longitude);
     } on TimeoutException {
@@ -76,6 +85,20 @@ class DeviceLocation {
       return null; // 확인과 읽기 사이에 권한을 껐다
     } catch (e, st) {
       reportLocationError(e, st, 'DeviceLocation.read');
+      return null;
+    }
+  }
+
+  /// Android 11 이하: geolocator 는 GPS 가 켜져 있으면 GPS 만 써서 실내에서 자주 못 읽는다.
+  /// 앱 코드(MainActivity)가 GPS 와 NETWORK 에 함께 청해 먼저 온 값을 준다. 저장된 지난 위치는 쓰지 않는다.
+  Future<({double lat, double lng})?> _legacyRead() async {
+    try {
+      final r = await _channel.invokeMapMethod<String, double>('read', {
+        'timeoutMs': _limit.inMilliseconds,
+      });
+      return r == null ? null : (lat: r['lat']!, lng: r['lng']!);
+    } catch (e, st) {
+      reportLocationError(e, st, 'DeviceLocation.legacyRead');
       return null;
     }
   }
@@ -151,6 +174,9 @@ abstract final class LocationStore {
   static Future<void> setPaused(bool value) async =>
       (await _prefs).setBool(_paused, value);
 
+  /// 이 기기의 동의를 철회할 때마다 올린다. 홈이 읽어 둔 현재 위치를 버린다.
+  static final withdrawals = ValueNotifier<int>(0);
+
   /// 동의 기록(철회 시각)은 지우지 않고 확인자료만 파기한다(MBR-46).
   static Future<void> withdraw() async {
     final p = await _prefs;
@@ -159,6 +185,27 @@ abstract final class LocationStore {
     await p.remove(_records);
     await p.remove(_paused);
     await _log(p, '철회');
+    withdrawals.value++;
+  }
+
+  /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기하고(MBR-37) 마지막 주소도 지운다(F-WTHDRW).
+  static Future<void> purge() async {
+    final p = await _prefs;
+    for (final key in [
+      _agreed,
+      _version,
+      _agreedAt,
+      _withdrawnAt,
+      _paused,
+      _records,
+      _history,
+      _address,
+      _lat,
+      _lng,
+    ]) {
+      await p.remove(key);
+    }
+    withdrawals.value++;
   }
 
   /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.

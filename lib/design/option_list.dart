@@ -36,7 +36,7 @@ class OptionList extends StatelessWidget {
           child: Row(
             spacing: 8,
             children: [
-              Expanded(child: KeepWordsText(set.name, style: AppText.label)),
+              Expanded(child: KeepWordsText(set.name, style: AppText.subTitle)),
               if (set.required)
                 Text(
                   '필수선택',

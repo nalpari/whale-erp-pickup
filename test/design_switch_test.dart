@@ -9,6 +9,8 @@ import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screen_frame.dart';
 import 'package:pickup/navigation/screens.dart';
 
+import 'app.dart';
+
 final _toDesign = find.bySemanticsLabel('디자인 가이드 열기');
 final _toApp = find.bySemanticsLabel('고객 앱으로 돌아가기');
 final _list = find.text('화면 목록');
@@ -52,7 +54,7 @@ Future<void> _start(WidgetTester tester, {bool page = false}) async {
     ..padding = const FakeViewPadding(top: 59, bottom: 34)
     ..viewPadding = const FakeViewPadding(top: 59, bottom: 34);
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const DesignSwitch(app: app.PickupApp()));
+  await tester.pumpWidget(DesignSwitch(app: memberApp()));
   await tester.pumpAndSettle();
   if (!page) return;
   final build = appNav.builder;
@@ -459,7 +461,7 @@ void main() {
   });
 
   testWidgets('고객 앱만 켜거나 가이드만 켜면 버튼이 없다', (tester) async {
-    for (final only in const [app.PickupApp(), DesignApp()]) {
+    for (final only in [memberApp(), const DesignApp()]) {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(only);
       await tester.pumpAndSettle();

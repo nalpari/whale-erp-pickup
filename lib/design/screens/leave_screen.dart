@@ -106,7 +106,7 @@ class _LeaveSampleScreenState extends State<LeaveSampleScreen> {
       const SizedBox(height: 26),
       Semantics(
         header: true,
-        child: KeepWordsText('중복 선택 가능', style: AppText.label),
+        child: KeepWordsText('중복 선택 가능', style: AppText.subTitle),
       ),
       const SizedBox(height: 9),
       for (final reason in _reasons)

@@ -47,6 +47,20 @@ class AppButton extends StatelessWidget {
       _border = null,
       _look = null;
 
+  const AppButton.dark(this.text, {super.key, this.onTap, this.icon})
+    : asset = null,
+      _back = AppColors.ink,
+      _fore = Colors.white,
+      _border = null,
+      _look = null;
+
+  const AppButton.soft(this.text, {super.key, this.onTap, this.icon})
+    : asset = null,
+      _back = AppColors.soft,
+      _fore = AppColors.ink,
+      _border = null,
+      _look = null;
+
   const AppButton.outline(this.text, {super.key, this.onTap, this.icon})
     : asset = null,
       _back = Colors.white,

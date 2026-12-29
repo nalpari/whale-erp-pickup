@@ -171,7 +171,7 @@ class _GuideScreenState extends State<GuideScreen> {
         'nameLarge',
         '점포와 메뉴의 큰 이름, 총금액',
       ),
-      _Specimen('음료 사이즈', AppText.label, 'label', '묶음 안의 작은 제목'),
+      _Specimen('음료 사이즈', AppText.subTitle, 'subTitle', '묶음 안의 작은 제목'),
       _Specimen('제조완료', AppText.row, 'row', '주문 단계. 메뉴 줄은 굵기 500'),
       _Specimen('힘이나는커피생활 무교점', AppText.itemName, 'itemName', '목록의 점포와 메뉴 이름'),
       _Specimen('선택한 위치에서 가까운 매장', AppText.item, 'item', '본문'),

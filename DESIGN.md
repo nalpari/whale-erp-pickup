@@ -23,7 +23,7 @@ typography:
   headline: { fontFamily: Pretendard, fontSize: 20px, fontWeight: 700, lineHeight: 1.5, letterSpacing: -0.5px }
   popupTitle: { fontFamily: Pretendard, fontSize: 18px, fontWeight: 700, lineHeight: 1.5, letterSpacing: -0.45px }
   nameLarge: { fontFamily: Pretendard, fontSize: 18px, fontWeight: 700, lineHeight: 1.5, letterSpacing: -0.45px }
-  label: { fontFamily: Pretendard, fontSize: 16px, fontWeight: 600, lineHeight: 1.5, letterSpacing: -0.4px }
+  subTitle: { fontFamily: Pretendard, fontSize: 16px, fontWeight: 600, lineHeight: 1.5, letterSpacing: -0.4px }
   row: { fontFamily: Pretendard, fontSize: 16px, fontWeight: 400, lineHeight: 1.5, letterSpacing: -0.4px }
   itemName: { fontFamily: Pretendard, fontSize: 15px, fontWeight: 600, lineHeight: 1.5, letterSpacing: -0.375px }
   item: { fontFamily: Pretendard, fontSize: 15px, fontWeight: 400, lineHeight: 1.5, letterSpacing: -0.375px }
@@ -104,6 +104,7 @@ components:
   - 머리줄: `ScreenFrame` 은 높이 60, 글자 19, Material 아이콘이다. `TopNav` 는 높이 54, 글자 20 이다.
   - 입력 중에 나갈 때 묻는 창: `ScreenFrame(dirty: true)` 는 옛 확인창을 띄운다.
   - 토스트: 실제 앱에서는 움직임 없이 나타난다.
+- 이미 있는 회원 화면(`lib/member/`)은 `lib/widgets/form_parts.dart` 의 옛 위젯(`FormCard` · `AppField` · `CheckRow` · `SheetBody` 등)을 쓴다. 새 화면에는 이 문서의 위젯을 쓴다. 두 위젯을 하나로 합치는 일은 아직 하지 않았다.
 
 ## Colors
 
@@ -136,7 +137,7 @@ components:
 | `headline` | 20 / 700 | 묶음과 바텀시트의 제목 |
 | `popupTitle` | 18 / 700 | 팝업의 제목 |
 | `nameLarge` | 18 / 700 | 점포와 메뉴의 큰 이름, 총금액 |
-| `label` | 16 / 600 | 묶음 안의 작은 제목 |
+| `subTitle` | 16 / 600 | 묶음 안의 작은 제목 |
 | `row` | 16 / 400 | 주문 단계. 메뉴 줄은 굵기 500 |
 | `itemName` | 15 / 600 | 목록의 점포와 메뉴 이름 |
 | `item` | 15 / 400 | 본문 |
@@ -147,7 +148,7 @@ components:
 - 색이나 굵기만 다르면 `AppText.item.copyWith(...)` 로 바꾼다. 크기를 새로 만들지 않는다.
 - 두 줄이 될 수 있는 글은 `Text` 대신 `KeepWordsText` 로 쓴다. 줄이 단어 중간에서 끊기지 않는다. 고객이 입력한 글만 `Text` 로 쓴다.
 - 뱃지 12 와 하단 메뉴 10 은 컴포넌트 안에만 있는 크기다. 화면에 따로 쓰지 않는다.
-- `title` · `tab` · `name` · `section` · `strong` · `small` · `badge` · `body` 는 시안 전에 만든 글자다. 새 화면에 쓰지 않는다.
+- `title` · `tab` · `name` · `section` · `strong` · `small` · `badge` · `body` · `label` · `note` 는 시안 전에 만든 글자다. 새 화면에 쓰지 않는다.
 
 ## Layout
 
@@ -292,7 +293,7 @@ ScreenFrame(
 
 - 두 개를 나란히 놓으면 왼쪽이 취소, 오른쪽이 진행이다.
 - 아직 누를 수 없으면 `onTap` 을 비운다. 버튼을 숨기지 않는다.
-- `AppButton()` · `AppButton.outline()` 은 시안 전에 만든 모양이다. 새 화면에 쓰지 않는다.
+- `AppButton()` · `AppButton.outline()` · `.dark()` · `.soft()` 은 시안 전에 만든 모양이다. 새 화면에 쓰지 않는다.
 
 ### 입력과 선택
 

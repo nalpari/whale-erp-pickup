@@ -38,14 +38,20 @@ class _HomeTabState extends State<HomeTab> {
   bool _cardsFailed = false;
   late final AppLifecycleListener _life;
 
+  late final _onWithdrawn = homeLocation.onWithdrawn;
+
   Located? get _loc => homeLocation.value;
   Place? get _place => homeLocation.place;
+
+  /// 목록을 보일 수 있다 — 기준 위치를 정했거나, 처음 읽는 동안 기준 위치 없이 먼저 보인다.
+  bool get _located => _loc != null || homeLocation.reading;
 
   @override
   void initState() {
     super.initState();
     _life = AppLifecycleListener(onResume: _onResume);
     homeLocation.addListener(_onLocation);
+    LocationStore.withdrawals.addListener(_onWithdrawn);
     homeLocation.relocate();
     _load();
   }
@@ -54,6 +60,7 @@ class _HomeTabState extends State<HomeTab> {
   void dispose() {
     _life.dispose();
     homeLocation.removeListener(_onLocation);
+    LocationStore.withdrawals.removeListener(_onWithdrawn);
     super.dispose();
   }
 
@@ -73,7 +80,11 @@ class _HomeTabState extends State<HomeTab> {
     _fillCards();
   }
 
+  /// 마지막으로 부른 목록 요청. 늦게 온 앞 요청의 응답은 버린다.
+  int _req = 0;
+
   Future<void> _load({bool keepView = false}) async {
+    final req = ++_req;
     if (!keepView) {
       setState(() {
         _error = null;
@@ -83,6 +94,7 @@ class _HomeTabState extends State<HomeTab> {
     final v = favorites.version;
     try {
       final s = await HomeApi.stores();
+      if (req != _req) return;
       favorites.seen([
         for (final x in s) (id: x.id, count: x.favorites, fav: null),
       ], since: v);
@@ -91,7 +103,7 @@ class _HomeTabState extends State<HomeTab> {
       _fillCards();
     } on ApiException catch (e) {
       // 다시 받다 실패하면 보던 목록을 유지한다.
-      if (mounted && !keepView) setState(() => _error = e);
+      if (mounted && !keepView && req == _req) setState(() => _error = e);
     }
   }
 
@@ -113,7 +125,7 @@ class _HomeTabState extends State<HomeTab> {
 
   /// 보일 점포 가운데 카드가 없거나 오래된 것을 20곳씩 받는다.
   Future<void> _fillCards() async {
-    if (_cardsLoading || _loc == null || _stores == null) return;
+    if (_cardsLoading || !_located || _stores == null) return;
     final ids = [for (final r in _rows().take(_shown)) r.$1.id];
     if (!storeCards.needs(ids)) {
       // [초기화] · 정렬 변경으로 보일 카드가 모두 있으면 앞의 실패 표시를 거둔다.
@@ -190,7 +202,7 @@ class _HomeTabState extends State<HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final ready = _loc != null && _stores != null;
+    final ready = _located && _stores != null;
     final rows = ready ? _rows() : const <(StoreSummary, double?)>[];
     // 카드를 받은 데까지만 보인다. 받지 못한 다음 줄부터는 [다시 시도] 아래로 미룬다.
     final visible = <(StoreSummary, double?, StoreCard)>[];
