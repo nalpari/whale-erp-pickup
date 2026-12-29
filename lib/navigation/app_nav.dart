@@ -16,6 +16,20 @@ import 'screens.dart';
 /// 값은 개발용 디자인 가이드(lib/design/design_switch.dart)만 바꾼다. 그 파일을 지우면 final 로 되돌린다.
 AppNav appNav = AppNav();
 
+/// 지금의 [appNav] 로 움직이는 앱의 틀. [first] 에서 시작한다.
+Widget navApp({
+  required String title,
+  required ThemeData theme,
+  required AppScreen first,
+}) => MaterialApp(
+  title: title,
+  debugShowCheckedModeBanner: false,
+  theme: theme,
+  navigatorKey: appNav.navigatorKey,
+  onGenerateRoute: (_) => null,
+  onGenerateInitialRoutes: (_) => appNav.initialRoutes(first),
+);
+
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
   // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).

@@ -307,14 +307,8 @@ class _DesignAppState extends State<DesignApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: '디자인 가이드',
-    debugShowCheckedModeBanner: false,
-    theme: buildAppTheme(),
-    navigatorKey: appNav.navigatorKey,
-    onGenerateRoute: (_) => null,
-    onGenerateInitialRoutes: (_) => appNav.initialRoutes(AppScreen.home),
-  );
+  Widget build(BuildContext context) =>
+      navApp(title: '디자인 가이드', theme: buildAppTheme(), first: AppScreen.home);
 }
 
 class _DesignList extends StatelessWidget {
