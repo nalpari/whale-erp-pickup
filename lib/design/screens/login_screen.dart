@@ -23,7 +23,7 @@ class LoginSampleScreen extends StatefulWidget {
 }
 
 class _LoginSampleScreenState extends State<LoginSampleScreen> {
-  final _email = TextEditingController(text: 'haeun.lee@gmail.com');
+  final _email = TextEditingController(text: 'hong@example.com');
   final _password = TextEditingController();
   bool _keep = false;
 
@@ -124,14 +124,14 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _link('아이디 찿기', FindTab.id),
+                _link('아이디 찾기', FindTab.id),
                 Container(
                   width: 1,
                   height: 11,
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   color: AppColors.soft,
                 ),
-                _link('비밀번호 찿기', FindTab.password),
+                _link('비밀번호 찾기', FindTab.password),
               ],
             ),
           ],

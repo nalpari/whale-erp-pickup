@@ -178,7 +178,7 @@ void main() {
     await _enter(tester, '이메일', 'whale');
     expect(_on(tester, '중복확인'), isFalse);
 
-    await _checkEmail(tester, 'Haeun.lee@gmail.com');
+    await _checkEmail(tester, 'Hong@example.com');
     expect(find.text(_used), findsOneWidget);
     expect(tester.widget<InputBox>(_box('이메일')).error, _used);
     expect(_open(tester), isFalse);
@@ -367,7 +367,7 @@ void main() {
     }
     expect(find.bySemanticsLabel(RegExp('^필수  서비스 이용약관')), findsOneWidget);
     expect(find.bySemanticsLabel('서비스 이용약관 보기'), findsOneWidget);
-    await _checkEmail(tester, 'haeun.lee@gmail.com');
+    await _checkEmail(tester, 'hong@example.com');
     expect(find.bySemanticsLabel('이메일, 필수, 오류, $_used'), findsOneWidget);
     handle.dispose();
   });

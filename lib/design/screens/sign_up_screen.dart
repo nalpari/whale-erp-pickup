@@ -25,7 +25,7 @@ const _terms = [
 ];
 
 /// 이미 가입한 이메일의 예시. 서버가 없어 화면 안에서만 비교한다.
-const _usedEmail = 'haeun.lee@gmail.com';
+const _usedEmail = 'hong@example.com';
 
 enum _EmailCheck { none, usable, used }
 

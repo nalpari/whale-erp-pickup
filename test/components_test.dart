@@ -321,7 +321,7 @@ void main() {
 
   testWidgets('글자색이 바뀌는 글자도 Pretendard 다', (tester) async {
     await _show(tester, const ComponentsPage());
-    for (final text in ['비밀번호 찿기', '주문내역', '프랜차이즈']) {
+    for (final text in ['비밀번호 찾기', '주문내역', '프랜차이즈']) {
       final p = tester.renderObject<RenderParagraph>(
         find
             .descendant(of: find.text(text), matching: find.byType(RichText))
@@ -759,7 +759,7 @@ void main() {
       matching: find.byType(DecoratedBox),
     );
     final start = tester.getTopLeft(tab).dx;
-    await tester.tap(find.text('비밀번호 찿기'));
+    await tester.tap(find.text('비밀번호 찾기'));
     await tester.tap(find.bySemanticsLabel('수량 더하기').first);
     await tester.tap(find.bySemanticsLabel(RegExp('^장바구니, ')).first);
     await tester.pump();

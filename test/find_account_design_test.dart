@@ -101,7 +101,7 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, '로그인'));
     await tester.pumpAndSettle();
     for (final (link, index) in [('아이디', 0), ('비밀번호', 1)]) {
-      await tester.tap(find.text('$link 찿기'));
+      await tester.tap(find.text('$link 찾기'));
       await tester.pumpAndSettle();
       expect(tester.widget<SegmentTab>(find.byType(SegmentTab)).index, index);
       await tester.binding.handlePopRoute();

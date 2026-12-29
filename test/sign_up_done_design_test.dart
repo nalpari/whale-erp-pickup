@@ -90,7 +90,7 @@ void main() {
       tester.getRect(find.byType(AppButton)),
       const Rect.fromLTWH(22, 475, 331, 52),
     );
-    for (final value in ['kj12345@naver.com', '홍길동', '0102345789']) {
+    for (final value in ['hong@example.com', '홍길동', '010 0000 0000']) {
       expect(tester.getTopLeft(find.text(value)).dx, 132, reason: value);
     }
     // 머리줄은 제목만 있다.
@@ -114,7 +114,7 @@ void main() {
       expect(value.right, lessThanOrEqualTo(card.right - 18));
       expect(value.height, greaterThan(23 * text));
       expect(tester.getTopLeft(find.text('홍길동')).dx, value.left);
-      expect(tester.getTopLeft(find.text('0102345789')).dx, value.left);
+      expect(tester.getTopLeft(find.text('010 0000 0000')).dx, value.left);
       await tester.ensureVisible(find.byType(AppButton));
       await tester.pumpAndSettle();
       expect(find.text('홈 화면으로 이동').hitTestable(), findsOneWidget);
@@ -124,7 +124,7 @@ void main() {
   testWidgets('낭독기는 이름과 값을 함께 읽고 누르는 칸은 44 이상이다', (tester) async {
     final handle = tester.ensureSemantics();
     await _show(tester);
-    expect(find.bySemanticsLabel('이메일\nkj12345@naver.com'), findsOneWidget);
+    expect(find.bySemanticsLabel('이메일\nhong@example.com'), findsOneWidget);
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
@@ -132,7 +132,7 @@ void main() {
 
   testWidgets('목록에서 열면 예시 값이고 [홈 화면으로 이동] 은 목록으로 간다', (tester) async {
     await _open(tester, '회원가입 완료');
-    expect(find.text('kj12345@naver.com'), findsOneWidget);
+    expect(find.text('hong@example.com'), findsOneWidget);
     await tester.tap(find.text('홈 화면으로 이동'));
     await tester.pumpAndSettle();
     expect(find.byType(SignUpDoneSampleScreen), findsNothing);

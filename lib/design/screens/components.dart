@@ -249,7 +249,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
     (
       '탭',
       SegmentTab(
-        labels: const ['아이디 찿기', '비밀번호 찿기'],
+        labels: const ['아이디 찾기', '비밀번호 찾기'],
         index: _tab,
         onChanged: (i) => setState(() => _tab = i),
       ),

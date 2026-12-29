@@ -14,9 +14,9 @@ import '../../widgets/white_card.dart';
 class SignUpDoneSampleScreen extends StatelessWidget {
   const SignUpDoneSampleScreen({
     super.key,
-    this.email = 'kj12345@naver.com',
+    this.email = 'hong@example.com',
     this.name = '홍길동',
-    this.phone = '0102345789',
+    this.phone = '010 0000 0000',
   });
 
   final String email;

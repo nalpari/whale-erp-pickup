@@ -80,7 +80,7 @@ void main() {
   testWidgets('입력 · 다음 · 완료 · 비밀번호 보기 · 자동 로그인', (tester) async {
     await _show(tester);
     final email = _editable(tester, _email);
-    expect(email.controller.text, 'haeun.lee@gmail.com');
+    expect(email.controller.text, 'hong@example.com');
     expect(email.keyboardType, TextInputType.emailAddress);
     expect(email.autofillHints, contains(AutofillHints.email));
     expect(
