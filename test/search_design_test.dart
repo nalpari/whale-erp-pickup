@@ -8,6 +8,7 @@ import 'package:pickup/design/screens/address_screen.dart';
 import 'package:pickup/design/screens/favorites_screen.dart';
 import 'package:pickup/design/screens/home_screen.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
+import 'package:pickup/design/screens/my_page_screen.dart';
 import 'package:pickup/design/screens/orders_screen.dart';
 import 'package:pickup/design/screens/search_screen.dart';
 import 'package:pickup/design/store_parts.dart';
@@ -469,7 +470,7 @@ void main() {
     await _tap(tester, '매장명, 메뉴검색');
     expect(find.byType(SearchSampleScreen), findsOneWidget);
     expect(menu(), 0);
-    await _tap(tester, '찜'); // 검색하기의 하단 메뉴는 주문내역만 이동한다.
+    await _tap(tester, '찜'); // 검색하기의 하단 메뉴는 주문내역과 마이페이지만 이동한다.
     expect(find.byType(SearchSampleScreen), findsOneWidget);
     await _close(tester, '뒤로가기');
     expect(find.byType(HomeSampleScreen), findsOneWidget);
@@ -479,7 +480,9 @@ void main() {
     expect(find.byType(HomeSampleScreen), findsNothing);
     expect(menu(), 1);
     await _tap(tester, '마이페이지');
-    expect(find.byType(FavoritesSampleScreen), findsOneWidget);
+    expect(find.byType(MyPageSampleScreen), findsOneWidget);
+    expect(find.byType(FavoritesSampleScreen), findsNothing);
+    expect(menu(), 3);
     await _tap(tester, '주문내역');
     expect(find.byType(OrdersSampleScreen), findsOneWidget);
     expect(find.byType(FavoritesSampleScreen), findsNothing);

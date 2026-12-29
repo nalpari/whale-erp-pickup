@@ -110,11 +110,12 @@ class _SearchSampleScreenState extends State<SearchSampleScreen>
       if (_query.isNotEmpty) ..._results(),
     ],
     // 하위 화면에서 하단 메뉴를 보일지는 아직 정하지 않았다(PL-NAVBCK 미정 질문).
-    // 주문내역만 이동한다.
+    // 주문내역과 마이페이지만 이동한다.
     nav: SampleNav(
       index: 0,
       onTab: (tab) {
         if (tab == SampleTab.orders.index) openOrders();
+        if (tab == SampleTab.myPage.index) openMyPage();
       },
     ),
   );

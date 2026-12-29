@@ -9,17 +9,21 @@ import '../sample_stores.dart';
 import '../store_parts.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
+import 'my_page_screen.dart';
 import 'orders_screen.dart';
 
-/// 하단 메뉴의 자리와 순서가 같다. 마이페이지는 화면이 아직 없다.
-enum SampleTab { home, favorites, orders }
+/// 하단 메뉴의 자리와 순서가 같다.
+enum SampleTab { home, favorites, orders, myPage }
 
-/// 이동 기록을 비우고 홈을 연다(NAV-08 · NAV-09).
+/// 이동 기록을 비우고 홈을 연다(NAV-08 · NAV-09 · NAV-10).
 void openHome() => _openTab(SampleTab.home);
 
 /// 이동 기록을 비우고 주문내역을 연다. [placed] 는 방금 결제한 주문이다.
 void openOrders([SampleOrder? placed]) =>
     _openTab(SampleTab.orders, [?placed, ...sampleOrders]);
+
+/// 이동 기록을 비우고 마이페이지를 연다.
+void openMyPage() => _openTab(SampleTab.myPage);
 
 void _openTab(SampleTab tab, [List<SampleOrder>? orders]) => appNav.reset(
   AppScreen.search,
@@ -34,7 +38,7 @@ void _openTab(SampleTab tab, [List<SampleOrder>? orders]) => appNav.reset(
   ),
 );
 
-/// 홈과 즐겨찾기와 주문내역을 하단 메뉴로 오간다. 다녀와도 검색어 · 정렬 · 스크롤 위치가 유지된다.
+/// 홈 · 즐겨찾기 · 주문내역 · 마이페이지를 하단 메뉴로 오간다. 다녀와도 검색어 · 정렬 · 스크롤 위치가 유지된다.
 /// 가이드라서 뒤로가기는 어느 탭에서든 목록으로 간다. 실제 앱에서는 찜에서 홈으로 간다(NAV-14).
 class HomeSampleTabs extends StatefulWidget {
   const HomeSampleTabs({
@@ -81,7 +85,7 @@ class _HomeSampleTabsState extends State<HomeSampleTabs> {
   }
 
   void _open(int tab) {
-    if (tab >= SampleTab.values.length || tab == _tab) return;
+    if (tab == _tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _from = _tab;
@@ -135,6 +139,7 @@ class _HomeSampleTabsState extends State<HomeSampleTabs> {
               ),
               FavoritesSampleScreen(book: _book, query: widget.query),
               OrdersSampleScreen(orders: widget.orders),
+              const MyPageSampleScreen(),
             ],
           ),
         ),

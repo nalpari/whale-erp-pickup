@@ -251,6 +251,22 @@ const _designs = <(String?, List<(String, Widget)>)>[
       ),
     ],
   ),
+  (
+    '마이페이지',
+    [
+      (
+        '마이페이지',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleTabs(
+            tab: SampleTab.myPage,
+            place: _firstPlace,
+            places: samplePlaces,
+          ),
+        ),
+      ),
+    ],
+  ),
 ];
 
 /// 디자인 가이드의 본체. 시안 화면을 참고용으로 모아 본다. 화면 이동은 만들어질 때의 [appNav] 를 쓴다.

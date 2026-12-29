@@ -88,7 +88,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 2000);
+      ..physicalSize = const Size(375, 2200);
     addTearDown(tester.view.reset);
     runApp(const DesignApp());
     await tester.pumpAndSettle();
@@ -128,6 +128,7 @@ void main() {
         '주문내역(비었을 때)',
         '주문상세',
         '전자영수증',
+        '마이페이지',
       ],
     );
     await tester.tap(find.text('컴포넌트'));
