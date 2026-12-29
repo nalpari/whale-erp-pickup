@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/order_tabs.dart';
 import 'package:pickup/design/sample_order.dart';
 import 'package:pickup/design/screens/components.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
@@ -13,6 +14,7 @@ import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/badges.dart';
 import 'package:pickup/widgets/bottom_nav.dart';
 import 'package:pickup/widgets/buttons.dart';
+import 'package:pickup/widgets/empty_view.dart';
 import 'package:pickup/widgets/order_steps.dart';
 import 'package:pickup/widgets/product_tiles.dart';
 import 'package:pickup/widgets/refresh_button.dart';
@@ -251,7 +253,48 @@ void main() {
         await _choose(tester, tab);
         expect(find.byType(HistoryTile), findsNothing);
         expect(_text('주문 내역이 없습니다.'), findsOneWidget);
-        expect(_text('매장에서 메뉴를 선택해 픽업 주문할 수 있습니다'), findsOneWidget);
+        expect(_text('매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.'), findsOneWidget);
+      }
+    });
+
+    testWidgets('비었을 때의 안내는 남는 자리의 세로 가운데에 있다', (tester) async {
+      for (final size in [const Size(375, 812), const Size(402, 874)]) {
+        await _open(
+          tester,
+          const HomeSampleTabs(tab: SampleTab.orders, orders: []),
+          size: size,
+        );
+        for (final tab in ['주문·제조', '픽업완료', '주문취소']) {
+          await _choose(tester, tab);
+          final group = tester.getRect(find.byType(EmptyView));
+          // 회색 띠(10)와 그 아래 선(1)부터 하단 메뉴 위까지다.
+          final top =
+              tester.getRect(find.byType(OrderTabBar)).bottom + 23 + 1 + 10 + 1;
+          final bottom = tester.getRect(find.byType(BottomNav)).top;
+          // 묶음의 아래 5 는 마지막 줄의 글자 아래 여백이다.
+          expect(group.top - top, closeTo(bottom - (group.bottom - 5), 0.6));
+          expect(group.center.dx, size.width / 2);
+        }
+      }
+    });
+
+    testWidgets('작은 화면과 큰 글자에서는 빈 안내까지 스크롤된다', (tester) async {
+      for (final text in [1.0, 2.0, 3.0]) {
+        await _open(
+          tester,
+          const HomeSampleTabs(tab: SampleTab.orders, orders: []),
+          size: const Size(320, 400),
+          text: text,
+        );
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -9000),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final last = _rect(tester, '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.');
+        final nav = tester.getRect(find.byType(BottomNav));
+        expect(last.bottom, closeTo(nav.top - 24, 0.6));
       }
     });
 

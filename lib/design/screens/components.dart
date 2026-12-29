@@ -548,7 +548,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
       EmptyView(
         icon: 'empty_orders',
         title: '주문 내역이 없습니다.',
-        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다',
+        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.',
       ),
     ),
     (

@@ -44,7 +44,17 @@ class _OrdersSampleScreenState extends State<OrdersSampleScreen> {
   @override
   Widget build(BuildContext context) => SampleFrame(
     header: const TopNav(title: '주문내역'),
-    sections: [
+    body: CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _top()),
+        _list(),
+      ],
+    ),
+  );
+
+  Widget _top() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
       Container(
         padding: const EdgeInsets.fromLTRB(22, 12, 22, 23),
         decoration: const BoxDecoration(
@@ -75,43 +85,55 @@ class _OrdersSampleScreenState extends State<OrdersSampleScreen> {
           ],
         ),
       ),
-      _list(),
+      const ColoredBox(color: AppColors.page, child: SizedBox(height: 10)),
     ],
   );
 
   /// 칸을 바꾸면 새 목록이 나타난다.
   Widget _list() {
     final orders = _orders.where((o) => OrderTab.of(o) == _tab).toList();
-    return TweenAnimationBuilder<double>(
-      key: ValueKey(_tab),
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.check,
-      curve: AppMotion.curve,
-      builder: (_, t, child) => Opacity(opacity: t, child: child),
-      child: orders.isEmpty
-          ? const StoreSection(
-              border: false,
-              bottom: 0,
-              children: [
-                EmptyStores(
-                  '주문 내역이 없습니다.',
-                  icon: 'empty_orders',
-                  message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다',
-                ),
-              ],
-            )
-          : SampleSections([
-              for (final o in orders)
-                HistoryTile(
-                  photo: SampleDrink(o.photo, height: 73),
-                  date: dateClock(o.paidAt),
-                  summary: '${o.menu} ${o.count}개',
-                  store: o.store,
-                  step: o.step,
-                  canceled: o.cancel != null,
-                  onTap: () => _open(o),
-                ),
-            ], safeBottom: false),
-    );
+    return orders.isEmpty
+        ? SliverFillRemaining(hasScrollBody: false, child: _fade(_empty()))
+        : SliverToBoxAdapter(
+            child: _fade(
+              SampleSections([
+                for (final o in orders)
+                  HistoryTile(
+                    photo: SampleDrink(o.photo, height: 73),
+                    date: dateClock(o.paidAt),
+                    summary: '${o.menu} ${o.count}개',
+                    store: o.store,
+                    step: o.step,
+                    canceled: o.cancel != null,
+                    onTap: () => _open(o),
+                  ),
+              ], safeBottom: false),
+            ),
+          );
   }
+
+  Widget _fade(Widget child) => TweenAnimationBuilder<double>(
+    key: ValueKey(_tab),
+    tween: Tween(begin: 0, end: 1),
+    duration: AppMotion.check,
+    curve: AppMotion.curve,
+    builder: (_, t, child) => Opacity(opacity: t, child: child),
+    child: child,
+  );
+
+  /// 회색 띠 아래부터 하단 메뉴 위까지의 가운데에 놓는다. 자리가 좁으면 함께 스크롤된다.
+  Widget _empty() => const DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: AppColors.tabLine)),
+    ),
+    child: Center(
+      child: EmptyStores(
+        '주문 내역이 없습니다.',
+        icon: 'empty_orders',
+        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.',
+        // 위 선(1)과 마지막 줄의 글자 아래 여백(5)을 더해, 보이는 위아래 여백이 같다.
+        padding: EdgeInsets.fromLTRB(22, 30, 22, 24),
+      ),
+    ),
+  );
 }
