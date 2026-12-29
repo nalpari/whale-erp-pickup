@@ -75,13 +75,15 @@ List<MenuItem> _menus(Object? list) => [
 /// 1단계 분류(탭) 하나 — 바로 배정한 메뉴와 2단계 분류 묶음.
 class MenuSection {
   MenuSection.fromJson(Json j)
-    : name = j['name'] as String,
+    : id = j['categoryId'] as int,
+      name = j['name'] as String,
       menus = _menus(j['menus']),
       groups = [
         for (final g in j['groups'] as List)
           (name: (g as Json)['name'] as String, menus: _menus(g['menus'])),
       ];
 
+  final int id;
   final String name;
   final List<MenuItem> menus;
   final List<MenuGroup> groups;

@@ -13,6 +13,7 @@ import 'package:pickup/home/home_models.dart';
 import 'package:pickup/home/list_parts.dart';
 import 'package:pickup/home/location.dart';
 import 'package:pickup/member/demo_member_api.dart';
+import 'package:pickup/member/member_api.dart';
 import 'package:pickup/member/member_scope.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
@@ -68,6 +69,9 @@ Completer<void>? _hold;
 Completer<void>? _holdList;
 var _favStatus = 204;
 
+/// 점포 머리 응답을 실패로 답한다.
+var _failHead = false;
+
 http.Response _json(Object? body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
@@ -98,6 +102,7 @@ Future<http.Response> _serve(http.Request req) async {
   }
   final head = RegExp(r'^/pickup/stores/(\d+)$').firstMatch(path);
   if (head != null) {
+    if (_failHead) return _json({'message': '오류'}, 500);
     final id = int.parse(head[1]!);
     return _json({
       'storeId': id,
@@ -206,6 +211,7 @@ void main() {
     _hold = null;
     _holdList = null;
     _favStatus = 204;
+    _failHead = false;
     _names = {1: '무교점', 2: '시청점', 3: '을지로점'};
     _count = {1: 28, 2: 5, 3: 0};
     _mine = {};
@@ -474,6 +480,24 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('회원이 바뀐 뒤 점포 메인을 다시 읽지 못해도 앞 회원의 찜을 보이지 않는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      await _openStore(tester, 1);
+      expect(_starOn, findsOneWidget);
+      _failHead = true;
+      MemberScope.read(tester.element(find.text('무교점').first))
+          .value = const Member(
+        email: 'other@t',
+        name: '다른',
+        phone: '01000000000',
+      );
+      await tester.pumpAndSettle();
+      expect(_starOn, findsNothing);
+      expect(_starOff, findsOneWidget);
+      await _toastGone(tester);
+    });
+
     test('회원이 바뀌면 앞 회원의 찜과 보내는 중인 요청을 버린다', () async {
       final gate = Completer<void>();
       final sent = <String>[];
@@ -626,6 +650,25 @@ void main() {
       expect(find.text('검색 결과 1곳'), findsOneWidget);
     });
 
+    testWidgets('찜 탭의 첫 목록을 받는 중에 찜 전송이 끝나도 그 점포가 보인다', (tester) async {
+      await _start(tester);
+      await _openStore(tester, 1);
+      _hold = Completer();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      appNav.reset(AppScreen.home);
+      await tester.pumpAndSettle();
+      // 찜 전송이 끝나기 전에 나간 첫 목록 요청이 늦게 온다.
+      final list = _holdList = Completer();
+      await tester.tap(find.text('찜'));
+      await tester.pump();
+      _hold!.complete();
+      await tester.pump();
+      list.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
     testWidgets('[검색]을 누르지 않은 입력값으로는 다시 받지 않는다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
       await _start(tester);
@@ -682,6 +725,29 @@ void main() {
     });
   });
 
+  testWidgets('검색 화면에서 앱으로 돌아와도 4분이 지난 카드를 다시 받는다', (tester) async {
+    var now = DateTime(2026, 12, 24, 12);
+    storeCards.now = () => now;
+    // 주소를 쓰는 중이라 돌아와도 위치를 다시 읽지 않는다. 홈 목록에 없는 점포라 홈이 대신 받지 않는다.
+    SharedPreferences.setMockInitialValues({
+      'place.address': '서울 중구 무교로 16',
+      'place.lat': _lat,
+      'place.lng': _lng,
+    });
+    _searchStores = [_store(2, '시청점')];
+    await _start(tester);
+    await _openSearch(tester);
+    await _search(tester, '시청');
+    bool fetched2(String c) => c.startsWith('/pickup/stores/cards?2');
+    expect(_calls.where(fetched2), hasLength(1));
+    now = now.add(const Duration(minutes: 5));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(_calls.where(fetched2), hasLength(2));
+  });
+
   testWidgets('앱으로 돌아오면 4분이 지난 카드만 다시 받는다', (tester) async {
     var now = DateTime(2026, 12, 24, 12);
     storeCards.now = () => now;
@@ -718,6 +784,23 @@ void main() {
     expect(find.byType(AppPhoto), findsNothing);
     await show(const StorePhoto(true, 'http://t/a.jpg', size: 84));
     expect(find.text('준비중'), findsNothing);
+  });
+
+  testWidgets('사진을 읽지 못해도 로그에 사진 주소를 기록하지 않는다', (tester) async {
+    final logs = <String>[];
+    final print = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logs.add('$m');
+    const url = 'http://t/a.jpg?X-Amz-Signature=secret';
+    try {
+      await tester.pumpWidget(const MaterialApp(home: AppPhoto(url)));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    } finally {
+      // 테스트가 끝나기 전에 되돌려야 한다(디버그 변수 검사).
+      debugPrint = print;
+    }
+    expect(logs, isNotEmpty);
+    expect(logs.where((l) => l.contains('secret')), isEmpty);
   });
 
   test('숨김으로 받은 점포도 4분이 지나면 다시 받는다', () async {

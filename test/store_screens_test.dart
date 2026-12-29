@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -309,6 +310,24 @@ void main() {
     );
   });
 
+  testWidgets('메뉴 상세: 옵션 이름이 길면 줄이 늘어나 잘리지 않는다', (tester) async {
+    const long = '아주 진한 에스프레소 샷을 두 번 더 넣고 우유 거품을 많이 올린 옵션';
+    final detail =
+        _routes['/pickup/stores/1/menus/10']! as Map<String, Object?>;
+    final sets = detail['optionSets']! as List;
+    (sets.first as Map)['options'] = [
+      _option(1, long, 0),
+      _option(2, 'ICE', 300),
+    ];
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    final p = tester.renderObject<RenderParagraph>(find.text(long));
+    // 글자가 차지하는 높이만큼 칸이 커야 한다(잘리면 칸이 48 에 머문다).
+    expect(
+      p.size.height,
+      greaterThanOrEqualTo(p.getMaxIntrinsicHeight(p.size.width)),
+    );
+  });
+
   testWidgets('메뉴 상세: 준비중 점포는 담기 대신 「준비중」', (tester) async {
     _routes = _base(open: false);
     await _open(tester, AppScreen.menuDetail, productId: 10);
@@ -427,6 +446,34 @@ void main() {
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(pos.pixels, target);
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+  });
+
+  testWidgets('점포 메인: [전체 카테고리]를 연 사이 분류가 바뀌어도 선택한 분류로 간다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    await tester.tap(find.byTooltip('전체 카테고리'));
+    await tester.pumpAndSettle();
+    // 시트가 열린 사이 앱 복귀로 다시 읽어 맨 앞에 분류가 하나 생긴다.
+    final menus = _routes['/pickup/stores/1/menus']! as Map<String, Object?>;
+    _routes['/pickup/stores/1/menus'] = {
+      ...menus,
+      'sections': [
+        {
+          'categoryId': 9,
+          'name': '신메뉴',
+          'menus': [_menu(30, '말차쿠키')],
+          'groups': <Object>[],
+        },
+        ...menus['sections']! as List,
+      ],
+    };
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '디저트'));
+    await tester.pumpAndSettle();
+    final chip = find.widgetWithText(ChoiceChip, '디저트');
     expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
   });
 
