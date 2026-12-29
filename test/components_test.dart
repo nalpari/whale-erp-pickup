@@ -163,7 +163,7 @@ void main() {
       (ToggleOption, 2),
       (RadioOption<int>, 2),
       (SegmentTab, 1),
-      (TopNav, 4),
+      (TopNav, 5), // 화면의 머리줄이 하나 더 있다.
       (BottomNav, 1),
       (CountStepper, 2), // 주문 카드 안에 하나 더 있다.
       (AppFooter, 1),

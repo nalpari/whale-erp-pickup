@@ -231,7 +231,8 @@ class _StoreMainScreenState extends State<StoreMainScreen>
 
   @override
   Widget build(BuildContext context) {
-    _topBar = MediaQuery.paddingOf(context).top + ScreenFrame.headerHeight;
+    _topBar =
+        MediaQuery.paddingOf(context).top + ScreenFrame.headerHeightOf(context);
     _photoHeight = max(MediaQuery.sizeOf(context).width * 0.8, _topBar + 1);
     return ValueListenableBuilder(
       valueListenable: _filled,
@@ -244,7 +245,7 @@ class _StoreMainScreenState extends State<StoreMainScreen>
             ? HeaderLook.overPhotoFilled
             : HeaderLook.overPhoto,
         background: Colors.white,
-        action: const CartButton(),
+        action: CartButton(round: _data != null && !filled),
         child: child!,
       ),
       child: Loading<_Data>(

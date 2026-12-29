@@ -438,7 +438,11 @@ class _TopDelegate extends SliverPersistentHeaderDelegate {
             when: !folded,
             child: Stack(
               children: [
-                const Positioned(left: 18, top: 8, child: _RoundBack()),
+                Positioned(
+                  left: 18,
+                  top: 8,
+                  child: RoundBack(onTap: appNav.back),
+                ),
                 Positioned(
                   right: 21,
                   top: 11,
@@ -485,35 +489,6 @@ class _Shown extends StatelessWidget {
         duration: AppMotion.check,
         curve: AppMotion.curve,
         child: child,
-      ),
-    ),
-  );
-}
-
-/// 사진 위의 둥근 ←. 원은 36 이고 누르는 칸은 44 다.
-class _RoundBack extends StatelessWidget {
-  const _RoundBack();
-
-  @override
-  Widget build(BuildContext context) => Tappable(
-    onTap: appNav.back,
-    label: '뒤로가기',
-    scale: 0.9,
-    child: const SizedBox.square(
-      dimension: 44,
-      child: Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-          ),
-          child: SizedBox.square(
-            dimension: 36,
-            child: Center(
-              child: AppIcon('back', size: 19, color: AppColors.ink),
-            ),
-          ),
-        ),
       ),
     ),
   );

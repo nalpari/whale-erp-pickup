@@ -109,6 +109,7 @@ InputNote? _note(WidgetTester tester, String text) => tester
 Future<void> _toast(WidgetTester tester, String text) async {
   expect(find.text(text), findsOneWidget);
   await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
   expect(find.text(text), findsNothing);
 }
 

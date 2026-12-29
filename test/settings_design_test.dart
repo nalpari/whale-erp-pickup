@@ -89,9 +89,6 @@ double _opacity(WidgetTester tester) => tester
     .value;
 
 void main() {
-  setUp(() => appNav.toastMotion = true);
-  tearDown(() => appNav.toastMotion = false);
-
   testWidgets('시안과 자리가 같다', (tester) async {
     await _open(tester, _screen, size: const Size(375, 758));
     // 시안의 자리에서 가짜 상태바 54 를 뺀다.

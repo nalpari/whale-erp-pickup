@@ -58,10 +58,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(name).first);
       await tester.pumpAndSettle();
-      // 머리줄(60)과 묶음 이름 줄(49) 아래 32 에 제목이 온다.
+      // 머리줄(54)과 묶음 이름 줄(49) 아래 32 에 제목이 온다.
       expect(
         tester.getRect(find.text(title).last).top,
-        closeTo(60 + 49 + 32, 2),
+        closeTo(54 + 49 + 32, 2),
         reason: name,
       );
     }

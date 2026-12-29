@@ -16,6 +16,7 @@ import 'package:pickup/member/member_scope.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/search/search_screen.dart';
+import 'package:pickup/widgets/top_nav.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
@@ -228,7 +229,7 @@ Future<void> systemBack(WidgetTester t) async {
 String title(WidgetTester t) => t
     .widget<Text>(
       find
-          .descendant(of: find.byType(AppBar).last, matching: find.byType(Text))
+          .descendant(of: find.byType(TopNav).last, matching: find.byType(Text))
           .first,
     )
     .data!;
@@ -244,11 +245,11 @@ void main() {
     testWidgets('비회원은 로그인 화면으로 시작하고 ← 를 누르면 홈을 둘러본다', (t) async {
       await start(t);
       expect(title(t), '로그인');
-      await tap(t, find.byTooltip('뒤로'));
+      await tap(t, find.bySemanticsLabel('뒤로가기'));
       expect(title(t), '홈');
       await tap(t, find.text('찜'));
       expect(title(t), '로그인');
-      await tap(t, find.byTooltip('뒤로'));
+      await tap(t, find.bySemanticsLabel('뒤로가기'));
       expect(title(t), '홈');
     });
 
@@ -261,7 +262,7 @@ void main() {
         await systemBack(t);
       }
       expect(title(t), '홈');
-      expect(find.byTooltip('뒤로'), findsNothing);
+      expect(find.bySemanticsLabel('뒤로가기'), findsNothing);
     }, variant: TargetPlatformVariant.mobile());
 
     testWidgets('비회원은 회원가입 화면에서 약관을 본다', (t) async {
@@ -312,7 +313,7 @@ void main() {
 
     testWidgets('회원 탭을 연달아 눌러도 로그인 화면은 하나만 열린다', (t) async {
       await start(t);
-      await tap(t, find.byTooltip('뒤로'));
+      await tap(t, find.bySemanticsLabel('뒤로가기'));
       await t.tap(find.text('찜'));
       await t.tap(find.text('찜'));
       await t.pumpAndSettle();
@@ -322,7 +323,7 @@ void main() {
 
     testWidgets('비회원이 누른 탭으로 로그인한 뒤 돌아간다', (t) async {
       await start(t);
-      await tap(t, find.byTooltip('뒤로'));
+      await tap(t, find.bySemanticsLabel('뒤로가기'));
       await tap(t, find.text('마이페이지'));
       expect(title(t), '로그인');
       await systemBack(t);
@@ -355,7 +356,7 @@ void main() {
       testWidgets('$from 로그인 화면에서 가입하면 회원으로 홈에 간다', (t) async {
         await start(t);
         if (fromHome) {
-          await tap(t, find.byTooltip('뒤로'));
+          await tap(t, find.bySemanticsLabel('뒤로가기'));
           await tap(t, find.text('찜'));
         }
         await fill(t);
@@ -559,7 +560,7 @@ void main() {
       expect(find.text(_leaveAsk), findsOneWidget);
       await tap(t, button('계속 입력'));
       expect(title(t), '회원가입');
-      await tap(t, find.byTooltip('뒤로'));
+      await tap(t, find.bySemanticsLabel('뒤로가기'));
       await tap(t, button('나가기'));
       expect(title(t), '로그인');
     });
@@ -616,7 +617,7 @@ void main() {
         ),
       );
       await start(t, member: member);
-      if (!member) await tap(t, find.byTooltip('뒤로'));
+      if (!member) await tap(t, find.bySemanticsLabel('뒤로가기'));
       await systemBack(t);
       await tap(t, find.text('찜'));
       await systemBack(t);
@@ -663,7 +664,7 @@ void main() {
       expect(find.text(_leaveAsk), findsOneWidget);
       await tap(t, button('계속 입력'));
       expect(field('새 비밀번호'), findsOneWidget);
-      await tap(t, find.byTooltip('뒤로'));
+      await tap(t, find.bySemanticsLabel('뒤로가기'));
       await tap(t, button('나가기'));
       expect(title(t), '로그인');
     });

@@ -302,8 +302,6 @@ class _DesignAppState extends State<DesignApp> {
     // 목록은 탭 첫 화면(home), 시안은 하위 화면(search)이나 풀팝업(addressSearch) 자리에 연다.
     appNav.builder = (screen, args) =>
         screen == AppScreen.home ? const _DesignList() : args! as Widget;
-    // 고객 앱의 안내는 바꾸지 않고 가이드에서만 움직인다.
-    appNav.toastMotion = true;
   }
 
   @override
