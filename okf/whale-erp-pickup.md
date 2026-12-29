@@ -10,7 +10,7 @@ sources:
   - { id: store-dir, resource: ../lib/store, title: Store screens }
   - { id: home-dir, resource: ../lib/home, title: Home and location }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.5, at: 2026-12-29T08:14:22Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-29T08:29:37Z }
 ---
 
 # Stack
@@ -35,7 +35,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-29T08:14:22Z }
 * `lib/home/` - 홈 점포 목록 · 위치 설정 바텀시트 · 주소검색 풀팝업(F-STRLST · F-LOCSET). `home_models.dart` 거리 · 도보 시간 · 동 단위 주소 · 5km 거르기 · 정렬과 서버 호출, `location.dart` 기기 위치(Android 11 이하는 `MainActivity` 위치 채널로 GPS · NETWORK 동시 요청)와 기기 저장값(동의 · 약관 버전 · 확인자료 · 일시 중지 · 마지막 주소), `location_sheet.dart` 동의 → 권한 안내 → OS 권한 흐름, `home_location.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 기준 위치(처음 읽는 동안 마지막 주소로, 없으면 기준 위치 없는 목록으로 먼저 보임), `list_parts.dart` 검색 · 즐겨찾기가 함께 쓰는 점포 줄 · 정렬 · [영업중] · 검색어 강조(홈은 디자인 가이드 조각 `lib/widgets/store_list.dart` 를 쓴다). 카드(사진 · 주소)는 `storeCards` 가 함께 받고 4분이 지나면 다시 받는다(홈 · 검색 · 즐겨찾기 모두 앱으로 돌아올 때 확인).
 * `lib/search/` - 점포 · 메뉴 검색(F-STRSCH). 최근 검색어는 기기에만 저장한다.
 * `lib/favorites/` - 즐겨찾기 목록(찜 탭, S-FVLIST)과 찜 여부 · 찜 수(`favorite_state.dart`, PL-FAVSTR). 점포 메인 · 즐겨찾기 · 홈 · 검색이 같은 값을 보인다.
-* `lib/navigation/` - 화면 이동 · 뒤로가기 공통 코드(명세 보관소 PL-NAVBCK). `screens.dart` 화면 목록(NAV-15, 화면 종류는 탭 첫 화면 · 하위 화면 · 풀팝업 · 흐름 끝), `app_nav.dart` 이동(push · replace · reset) · 뒤로가기 · 확인창 · 레이어 팝업(`popup`) · 바텀시트 · 토스트, `screen_frame.dart` 공통 머리줄(`TopNav` 를 쓴다. 데이터 화면명 · 사진 위 머리줄 · 아래 버튼 안전 영역). 화면 코드는 이것만 쓰고 `Navigator` · `PopScope` · `Scaffold` 를 직접 쓰지 않는다(`.github/scripts/back-navigation-check.mjs` 가 PR 에서 확인).
+* `lib/navigation/` - 화면 이동 · 뒤로가기 공통 코드(명세 보관소 PL-NAVBCK). `screens.dart` 화면 목록(NAV-15, 화면 종류는 탭 첫 화면 · 하위 화면 · 풀팝업 · 흐름 끝), `app_nav.dart` 이동(push · replace · reset) · 뒤로가기 · 레이어 팝업(`popup`, 확인창 `confirm` · `alert` 도 이 모양) · 바텀시트 · 토스트, `screen_frame.dart` 공통 머리줄(`TopNav` 를 쓴다. 데이터 화면명 · 사진 위 머리줄 · 아래 버튼 안전 영역). 화면 코드는 이것만 쓰고 `Navigator` · `PopScope` · `Scaffold` 를 직접 쓰지 않는다(`.github/scripts/back-navigation-check.mjs` 가 PR 에서 확인).
 * `lib/home_shell.dart` - 아래 탭 넷(홈 · 찜 · 주문내역 · 마이페이지). 비회원은 홈만 열리고 다른 탭을 누르면 로그인 화면이 열린다.
 * `lib/member/` - 회원 화면(로그인 · 가입 · 찾기 · 마이페이지 · 탈퇴 등). 서버 호출은 `HttpMemberApi`(whale-erp-api `/pickup/auth` · `/pickup/me` · `/pickup/terms`)이고 주소는 `--dart-define=PICKUP_API_URL=…` 로 준다. 주소가 없으면 로컬 확인용 `DemoMemberApi` 로 실행한다.
 * `lib/api/api_client.dart` - whale-erp-api `/pickup/*` 호출부. 서버 주소 `PICKUP_API_URL`, 로그인했으면 모든 요청에 액세스 토큰을 싣고(`HttpMemberApi.accessToken`), 401 이면 한 번 갱신해 다시 부른다. 5xx 문구는 고객에게 보이지 않고, 주소 검색 · 좌표 찾기만 서버가 503 에 실어 보낸 문구를 보인다(`show503`).

@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 확인창(`confirm` · `alert`)이 레이어 팝업 모양을 쓰게 된 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 주소검색이 디자인 가이드 조각(`store_list.dart`)을 쓰게 된 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 실제 화면의 공통 머리줄이 `TopNav` 를 쓰게 된 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 디자인 가이드 브랜치에 main(회원 화면 · 위치 읽기)을 합쳤다.

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
-import '../widgets/buttons.dart';
 import '../widgets/layer_popup.dart';
 import '../widgets/motion.dart';
 import '../widgets/photo.dart';
@@ -153,48 +152,12 @@ class AppNav {
       popup(title: '입력한 내용이 저장되지 않습니다. 나가시겠습니까?', cancel: '계속 입력', ok: '나가기');
 
   /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
+  /// 모양은 [popup] 과 같다. 뒤로가기 · 어둠을 누르면 false 다.
   Future<bool> confirm(
     String message, {
     String ok = '확인',
     String? cancel = '취소',
-  }) async {
-    final result = await showDialog<bool>(
-      context: navigatorKey.currentContext!,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: AppText.body.copyWith(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  if (cancel != null) ...[
-                    Expanded(
-                      child: AppButton.outline(
-                        cancel,
-                        onTap: () => close(false),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(child: AppButton(ok, onTap: () => close(true))),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return result ?? false;
-  }
+  }) => popup(title: message, ok: ok, cancel: cancel);
 
   Future<void> alert(String message, {String ok = '확인'}) =>
       confirm(message, ok: ok, cancel: null);
