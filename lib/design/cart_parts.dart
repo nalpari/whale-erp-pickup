@@ -103,8 +103,10 @@ class CartLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) =>
-      Semantics(header: true, child: KeepWordsText(text, style: AppText.subTitle));
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: KeepWordsText(text, style: AppText.subTitle),
+  );
 }
 
 /// [text] 를 한 줄로 그린 너비.

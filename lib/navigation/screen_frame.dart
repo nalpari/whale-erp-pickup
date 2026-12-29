@@ -26,6 +26,7 @@ class ScreenFrame extends StatelessWidget {
     required this.screen,
     required this.child,
     this.title,
+    this.logo,
     this.header = HeaderLook.plain,
     this.dirty = false,
     this.busy = false,
@@ -50,6 +51,9 @@ class ScreenFrame extends StatelessWidget {
 
   /// 데이터로 정해지는 화면 이름(메뉴 이름 등). 비면 화면 목록의 이름이다.
   final String? title;
+
+  /// 있으면 제목 대신 가운데에 보인다(홈의 가로 로고). 낭독기는 로고의 이름을 읽는다.
+  final Widget? logo;
   final HeaderLook header;
   final bool dirty;
   final bool busy;
@@ -102,6 +106,7 @@ class ScreenFrame extends StatelessWidget {
                 bottom: false,
                 child: TopNav(
                   title: title ?? screen.title,
+                  logo: logo,
                   onPhoto: clear,
                   onBack: sub ? appNav.back : null,
                   // 풀팝업은 오른쪽 위 X 로 닫는다(NAV-01). ← 와 함께 두지 않는다(NAV-02).
@@ -133,7 +138,12 @@ class ScreenFrame extends StatelessWidget {
                         ? 0
                         : MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  child: SafeArea(top: false, child: bottom!),
+                  // 하단 메뉴(`BottomNav`)는 아래 안전 영역을 스스로 비운다.
+                  child: SafeArea(
+                    top: false,
+                    bottom: screen.kind != ScreenKind.tabRoot,
+                    child: bottom!,
+                  ),
                 ),
               ),
       ),

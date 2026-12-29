@@ -6,7 +6,10 @@ import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
-import '../widgets/sheet_frame.dart';
+import '../widgets/keep_words.dart';
+import '../widgets/layer_sheet.dart';
+import '../widgets/small_button.dart';
+import '../widgets/store_list.dart';
 import 'location.dart';
 
 /// 위치 버튼 문구(F-LOCSET 화면 표시).
@@ -81,17 +84,22 @@ Future<Located> useCurrentLocation({required bool Function() alive}) async {
 Future<Located> _useCurrentLocation(bool Function() alive) async {
   const stop = (place: null, failed: false);
   if (!await LocationStore.agreed()) {
-    if (await appNav.sheet<bool>(const _TermsSheet()) != true) return stop;
+    if (await appNav.layerSheet<bool>(const _TermsSheet()) != true) return stop;
     await LocationStore.agree();
   }
   var p = await deviceLocation.permission();
   if (p == LocationPermission.denied) {
-    if (await appNav.sheet<bool>(const _PermissionGuide()) != true) return stop;
+    if (await appNav.layerSheet<bool>(const _PermissionGuide()) != true) {
+      return stop;
+    }
     p = await deviceLocation.request();
   }
   // 권한 창에서 거부하면 설정으로 안내한다. Android 는 첫 거부가 denied, iOS 는 deniedForever 로 온다.
   if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
-    if (await appNav.confirm('위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.', ok: '설정 열기')) {
+    if (await appNav.popup(
+      title: '위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.',
+      ok: '설정 열기',
+    )) {
       await deviceLocation.openAppSettings();
     }
     return stop;
@@ -101,7 +109,7 @@ Future<Located> _useCurrentLocation(bool Function() alive) async {
     return stop;
   }
   if (!await deviceLocation.serviceOn()) {
-    if (await appNav.confirm('기기의 위치 서비스가 꺼져 있습니다.', ok: '설정 열기')) {
+    if (await appNav.popup(title: '기기의 위치 서비스가 꺼져 있습니다.', ok: '설정 열기')) {
       await deviceLocation.openLocationSettings();
     }
     return stop;
@@ -127,11 +135,15 @@ class LocationSheet extends StatefulWidget {
   const LocationSheet({
     super.key,
     required this.saved,
+    required this.current,
     required this.agreed,
     required this.paused,
   });
 
   final Place? saved;
+
+  /// 지금 기준 위치. 마지막 주소이면 그 줄을 강조한다.
+  final Place? current;
   final bool agreed;
   final bool paused;
 
@@ -169,8 +181,8 @@ class _LocationSheetState extends State<LocationSheet> {
   }
 
   Future<void> _withdraw() async {
-    if (!await appNav.confirm(
-      '위치기반서비스 이용 동의를 철회하면 현재 위치를 읽지 않습니다.',
+    if (!await appNav.popup(
+      title: '위치기반서비스 이용 동의를 철회하면 현재 위치를 읽지 않습니다.',
       ok: '철회',
     )) {
       return;
@@ -198,88 +210,111 @@ class _LocationSheetState extends State<LocationSheet> {
   @override
   Widget build(BuildContext context) {
     final saved = widget.saved;
+    final current = widget.current;
+    final picked =
+        saved != null &&
+        current != null &&
+        !current.isCurrent &&
+        current.address == saved.address;
     return AbsorbPointer(
       absorbing: _busy,
-      child: SheetFrame(
+      child: LayerSheet(
         title: '위치 설정',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.side,
-            0,
-            AppSpace.side,
-            16,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('선택한 위치에서 가까운 매장을 보여 줍니다.', style: AppText.small),
-              const SizedBox(height: 16),
-              AppButton(
+        bottom: Row(
+          spacing: AppSpace.buttons,
+          children: [
+            Expanded(
+              child: AppButton.look(
                 _busy ? '현재 위치를 읽는 중' : '현재 위치 사용',
-                icon: Icons.my_location,
+                ButtonLook.dark,
                 onTap: _current,
               ),
-              const SizedBox(height: 8),
-              AppButton.outline(
+            ),
+            Expanded(
+              child: AppButton.look(
                 '주소 검색',
-                icon: Icons.search,
+                ButtonLook.active,
                 onTap: () => appNav.close(LocationAction.search),
               ),
-              if (saved != null) ...[
-                const SizedBox(height: 16),
-                const Text('마지막에 정한 주소', style: AppText.small),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(saved.address!, style: AppText.body),
-                  onTap: () => appNav.close(saved),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: saved == null
+                  ? const EdgeInsets.symmetric(vertical: 42 - itemTrim)
+                  : const EdgeInsets.only(top: 24 - itemTrim),
+              child: KeepWordsText(
+                '선택한 위치에서 가까운 매장을 보여 줍니다.',
+                textAlign: saved == null ? TextAlign.center : null,
+                style: AppText.item.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.sub,
                 ),
-              ],
-              if (widget.agreed)
-                Row(
+              ),
+            ),
+            // 마지막에 정한 주소 하나(F-LOCSET).
+            if (saved != null)
+              PlaceRow(
+                saved.address!,
+                selected: picked,
+                above: PlaceBeside.text,
+                below: PlaceBeside.text,
+                onTap: () => appNav.close(saved),
+              ),
+            // 시안이 없어 제목 옆 [수정]과 같은 작은 버튼으로 보인다.
+            if (widget.agreed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 34 - 24 + itemTrim),
+                child: Wrap(
+                  spacing: 8,
                   children: [
                     // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
-                    TextButton(
-                      onPressed: widget.paused ? _current : _pause,
-                      child: Text(widget.paused ? '다시 켜기' : '일시 중지'),
+                    SmallButton.line(
+                      widget.paused ? '다시 켜기' : '일시 중지',
+                      onTap: widget.paused ? _current : _pause,
                     ),
-                    // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 둔다.
-                    TextButton(
-                      onPressed: _withdraw,
-                      child: const Text('위치기반서비스 동의 철회'),
-                    ),
+                    // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 놓는다.
+                    SmallButton.line('위치기반서비스 동의 철회', onTap: _withdraw),
                   ],
                 ),
-            ],
-          ),
+              )
+            // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
+            else if (saved != null)
+              const SizedBox(height: 34 - 24 + itemTrim),
+          ],
         ),
       ),
     );
   }
 }
 
+/// 시안이 없어 약관 시트(환경설정)와 같은 모양이다. 본문이 길면 본문만 스크롤한다.
 class _TermsSheet extends StatelessWidget {
   const _TermsSheet();
 
   @override
-  Widget build(BuildContext context) => SheetFrame(
+  Widget build(BuildContext context) => LayerSheet(
     title: '위치기반서비스 이용약관',
+    bottom: AppButton.look(
+      '동의',
+      ButtonLook.active,
+      onTap: () => appNav.close(true),
+    ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 0, AppSpace.side, 16),
+      padding: const EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ponytail: 임시 본문, 출시 전에 바꾼다. 본문을 바꾸면 LocationStore.termsVersion 도 바꾼다.
-          const Text('약관 본문은 준비 중입니다.', style: AppText.body),
+          const KeepWordsText('약관 본문은 준비 중입니다.', style: AppText.item),
           const SizedBox(height: 8),
-          const Text(
+          KeepWordsText(
             '동의하지 않아도 주소 검색으로 매장을 찾습니다. 동의는 위치 설정에서 언제든 철회합니다.',
-            style: AppText.small,
+            style: AppText.itemSub.copyWith(color: AppColors.sub),
           ),
-          const SizedBox(height: 20),
-          AppButton('동의', onTap: () => appNav.close(true)),
         ],
       ),
     ),
@@ -290,19 +325,16 @@ class _PermissionGuide extends StatelessWidget {
   const _PermissionGuide();
 
   @override
-  Widget build(BuildContext context) => SheetFrame(
+  Widget build(BuildContext context) => LayerSheet(
     title: '위치 권한 안내',
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 0, AppSpace.side, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.', style: AppText.body),
-          const SizedBox(height: 20),
-          AppButton('계속', onTap: () => appNav.close(true)),
-        ],
-      ),
+    bottom: AppButton.look(
+      '계속',
+      ButtonLook.active,
+      onTap: () => appNav.close(true),
+    ),
+    child: const Padding(
+      padding: EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
+      child: KeepWordsText('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.', style: AppText.item),
     ),
   );
 }

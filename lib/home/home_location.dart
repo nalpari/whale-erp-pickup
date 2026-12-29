@@ -91,9 +91,13 @@ class HomeLocation extends ChangeNotifier {
     final saved = await LocationStore.savedAddress();
     final agreed = await LocationStore.agreed();
     final paused = await LocationStore.paused();
-    final r = await appNav.sheet<Object>(
-      LocationSheet(saved: saved, agreed: agreed, paused: paused),
-      drag: true,
+    final r = await appNav.layerSheet<Object>(
+      LocationSheet(
+        saved: saved,
+        current: place,
+        agreed: agreed,
+        paused: paused,
+      ),
     );
     switch (r) {
       case Place p:

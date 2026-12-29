@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../navigation/app_nav.dart';
-import '../../widgets/app_theme.dart';
-import '../../widgets/keep_words.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/top_nav.dart';
 import '../sample_stores.dart';
-import '../store_filter.dart';
 import '../store_parts.dart';
 
 /// 주소검색 풀팝업(Figma 14:2282). 동작과 문구는 명세(F-LOCSET)를 따른다.
@@ -82,7 +79,11 @@ class _AddressSampleScreenState extends State<AddressSampleScreen> {
     Semantics(header: true, child: const LinedTitle(TextSpan(text: '검색 예시'))),
     for (final (i, (title, example)) in _examples.indexed)
       MergeSemantics(
-        child: _Row(title, '예: $example', last: i == _examples.length - 1),
+        child: AddressRow(
+          title,
+          '예: $example',
+          last: i == _examples.length - 1,
+        ),
       ),
   ];
 
@@ -97,34 +98,8 @@ class _AddressSampleScreenState extends State<AddressSampleScreen> {
       for (final (i, a) in found.indexed)
         Tappable(
           onTap: () => appNav.close(a.address),
-          child: _Row(a.name, a.address, last: i == found.length - 1),
+          child: AddressRow(a.name, a.address, last: i == found.length - 1),
         ),
     ];
   }
-}
-
-/// 굵은 줄과 회색 줄. 마지막 줄에는 아래 선이 없다.
-class _Row extends StatelessWidget {
-  const _Row(this.title, this.text, {required this.last});
-
-  final String title;
-  final String text;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(0, 16, 24, 16),
-    decoration: BoxDecoration(
-      border: last
-          ? null
-          : const Border(bottom: BorderSide(color: AppColors.rowLine)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KeepWordsText(title, style: AppText.itemName),
-        KeepWordsText(text, style: AppText.itemSub),
-      ],
-    ),
-  );
 }

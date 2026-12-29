@@ -8,50 +8,7 @@ import '../widgets/photo.dart';
 import '../widgets/sheet_frame.dart';
 import 'home_models.dart';
 
-/// 홈 · 검색 · 즐겨찾기의 점포 목록이 함께 쓰는 조각.
-
-/// 누르는 칸(홈 검색창 · 위치 버튼).
-class ListField extends StatelessWidget {
-  const ListField({
-    super.key,
-    required this.child,
-    required this.onTap,
-    this.color,
-    this.label,
-  });
-
-  final Widget child;
-  final VoidCallback onTap;
-  final Color? color;
-
-  /// 화면 낭독기가 칸 내용 앞에 읽는 이름.
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: color ?? Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpace.radius),
-          side: color == null
-              ? const BorderSide(color: AppColors.fieldLine)
-              : BorderSide.none,
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppSpace.radius),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: child,
-          ),
-        ),
-      ),
-    ),
-  );
-}
+/// 검색 · 즐겨찾기의 점포 목록이 함께 쓰는 조각. 홈은 `lib/widgets/store_list.dart` 를 쓴다.
 
 /// 검색어 입력칸. [onSubmit] 은 키보드 [검색] · 돋보기를 누를 때다.
 class SearchInput extends StatelessWidget {

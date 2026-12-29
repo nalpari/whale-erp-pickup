@@ -226,13 +226,11 @@ Future<void> systemBack(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
-String title(WidgetTester t) => t
-    .widget<Text>(
-      find
-          .descendant(of: find.byType(TopNav).last, matching: find.byType(Text))
-          .first,
-    )
-    .data!;
+/// 맨 위 머리줄의 제목. 홈은 로고만 보이고 제목은 「홈」이다. 사진 위에서는 숨긴다.
+String title(WidgetTester t) {
+  final nav = t.widget<TopNav>(find.byType(TopNav).last);
+  return nav.onPhoto ? '' : nav.title;
+}
 
 Future<void> login(WidgetTester t, {String? password}) async {
   await type(t, '이메일', DemoMemberApi.demoEmail);
@@ -940,8 +938,13 @@ void main() {
       flaky.fail = fail;
       await LocationStore.agree();
       unawaited(
-        appNav.sheet<Object>(
-          const LocationSheet(saved: null, agreed: true, paused: false),
+        appNav.layerSheet<Object>(
+          const LocationSheet(
+            saved: null,
+            current: null,
+            agreed: true,
+            paused: false,
+          ),
         ),
       );
       await t.pumpAndSettle();

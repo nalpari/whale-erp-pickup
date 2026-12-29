@@ -7,6 +7,10 @@ import '../navigation/app_nav.dart';
 import '../navigation/screen_frame.dart';
 import '../navigation/screens.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/keep_words.dart';
+import '../widgets/motion.dart';
+import '../widgets/small_button.dart';
+import '../widgets/store_list.dart';
 import 'home_models.dart';
 import 'location.dart';
 
@@ -31,11 +35,20 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
   String? _error;
   bool _picking = false;
   int _req = 0;
+  final _input = TextEditingController();
 
   @override
   void dispose() {
     _timer?.cancel();
+    _input.dispose();
     super.dispose();
+  }
+
+  /// 키보드의 [검색] · 돋보기는 기다리지 않고 바로 찾는다.
+  void _searchNow() {
+    if (_keyword.isEmpty) return;
+    _timer?.cancel();
+    _load(fresh: true);
   }
 
   void _onChanged(String text) {
@@ -106,21 +119,22 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(AppSpace.side),
-          child: TextField(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            22,
+            AppSpace.edge,
+            28,
+          ),
+          child: SearchInput(
+            controller: _input,
+            label: '주소 검색어',
+            hint: '도로명, 지번, 건물명으로 찾습니다.',
+            outlined: true,
             autofocus: true,
+            onSearch: _searchNow,
             onChanged: _onChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: '도로명, 지번, 건물명',
-              suffixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppSpace.radius),
-              ),
-            ),
           ),
         ),
-        const Divider(height: 8, thickness: 8, color: AppColors.page),
         Expanded(child: _body()),
       ],
     ),
@@ -129,49 +143,35 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
   Widget _body() {
     if (_keyword.isEmpty) return const _Examples();
     if (_items.isEmpty) {
-      if (_loading) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error ?? '검색결과가 없습니다.', style: AppText.body),
-            if (_error != null)
-              TextButton(
-                onPressed: () => _load(fresh: true),
-                child: const Text('다시 시도'),
-              ),
+      return ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
+        children: [
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error case final error?)
+            _Retry(error, onTap: () => _load(fresh: true))
+          else ...[
+            ResultCount(0, '건'),
+            const SizedBox(height: 22),
+            const EmptyStores(EmptyStores.none),
           ],
-        ),
+        ],
       );
     }
     final more = _items.length < _total;
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.side),
+    return ListView.builder(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
       itemCount: _items.length + 2,
-      separatorBuilder: (_, i) =>
-          i == 0 ? const SizedBox() : const Divider(height: 1),
       itemBuilder: (_, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text.rich(
-              TextSpan(
-                text: '검색 결과 ',
-                children: [
-                  TextSpan(
-                    text: '$_total',
-                    style: const TextStyle(color: AppColors.primary),
-                  ),
-                  const TextSpan(text: '건'),
-                ],
-              ),
-              style: AppText.body,
-            ),
-          );
-        }
+        if (i == 0) return ResultCount(_total, '건');
         if (i == _items.length + 1) {
-          if (_error != null) {
-            return TextButton(onPressed: _load, child: const Text('다시 시도'));
+          if (_error case final error?) {
+            return _Retry(error, onTap: _load);
           }
           if (more) {
             // 목록 끝이 보이면(한 화면에 다 들어가도) 다음 10건을 이어 받는다.
@@ -184,43 +184,71 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
                   padding: EdgeInsets.all(16),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              : const SizedBox(height: 24);
+              : const SizedBox(height: 32);
         }
         final a = _items[i - 1];
         final building = a.buildingName.isNotEmpty;
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(vertical: 4),
-          title: Text(
-            building ? a.buildingName : a.roadAddress,
-            style: AppText.strong,
-          ),
-          subtitle: Text(
-            building ? a.roadAddress : a.jibunAddress,
-            style: AppText.small,
-          ),
+        return Tappable(
           onTap: () => _pick(a),
+          child: AddressRow(
+            building ? a.buildingName : a.roadAddress,
+            building ? a.roadAddress : a.jibunAddress,
+            last: i == _items.length && !more,
+          ),
         );
       },
     );
   }
 }
 
+/// 불러오지 못했을 때의 안내와 [다시 시도].
+class _Retry extends StatelessWidget {
+  const _Retry(this.message, {required this.onTap});
+
+  final String message;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: Column(
+      spacing: 8,
+      children: [
+        KeepWordsText(
+          message,
+          textAlign: TextAlign.center,
+          style: AppText.item,
+        ),
+        SmallButton.line('다시 시도', onTap: onTap),
+      ],
+    ),
+  );
+}
+
 /// 검색 예시(F-LOCSET 화면 표시).
 class _Examples extends StatelessWidget {
   const _Examples();
 
+  static const _examples = [
+    ('도로명 + 건물번호', '판교역로146번길 20'),
+    ('지역명 + 번지', '백현동 541'),
+    ('지역명 + 건물명', '판교 현대백화점'),
+  ];
+
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(AppSpace.side),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('이렇게 검색합니다', style: AppText.strong),
-        SizedBox(height: 12),
-        Text('도로명 + 건물번호 (예: 판교역로 166)', style: AppText.small),
-        Text('지역명 + 번지 (예: 삼평동 681)', style: AppText.small),
-        Text('지역명 + 건물명 (예: 분당 주공)', style: AppText.small),
-      ],
-    ),
+  Widget build(BuildContext context) => ListView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 32),
+    children: [
+      Semantics(header: true, child: const LinedTitle(TextSpan(text: '검색 예시'))),
+      for (final (i, (title, example)) in _examples.indexed)
+        MergeSemantics(
+          child: AddressRow(
+            title,
+            '예: $example',
+            last: i == _examples.length - 1,
+          ),
+        ),
+    ],
   );
 }

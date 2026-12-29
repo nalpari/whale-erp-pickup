@@ -19,6 +19,7 @@ class TopNav extends StatelessWidget {
     this.onClose,
     this.center = false,
     this.onPhoto = false,
+    this.logo,
   }) : assert(onBack == null || onClose == null),
        assert(!center || onClose != null);
 
@@ -40,6 +41,9 @@ class TopNav extends StatelessWidget {
   /// 제목을 가운데에 놓는다. X 가 있을 때만 쓴다.
   final bool center;
   final bool onPhoto;
+
+  /// 있으면 제목 글자 대신 가운데에 보인다(홈의 가로 로고).
+  final Widget? logo;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -78,13 +82,18 @@ class TopNav extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(
-              onPhoto ? '' : title,
-              textAlign: center ? TextAlign.center : null,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.headline,
-            ),
+            child: logo != null
+                ? Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Center(child: logo),
+                  )
+                : Text(
+                    onPhoto ? '' : title,
+                    textAlign: center ? TextAlign.center : null,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.headline,
+                  ),
           ),
         ),
         ?action,

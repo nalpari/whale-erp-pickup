@@ -98,7 +98,7 @@ components:
 
 ### 실제 화면과 참고용 화면
 
-- **실제 화면**은 `docs/화면-추가.md` 의 순서대로 `ScreenFrame` 으로 감싸고 `appNav` 로 이동한다. `lib/design/` 은 import 하지 않는다. 거기에만 있는 조각(`StoreSection` · `SectionTitle` · `SearchInput` · `FilterBar` 등)이 필요하면 `lib/widgets/` 로 옮기고 참고용 화면도 옮긴 것을 쓰게 한다.
+- **실제 화면**은 `docs/화면-추가.md` 의 순서대로 `ScreenFrame` 으로 감싸고 `appNav` 로 이동한다. `lib/design/` 은 import 하지 않는다. 거기에만 있는 조각(`StoreSection` · `SectionTitle` · `SearchInput` · `FilterBar` 등)이 필요하면 `lib/widgets/` 로 옮기고 참고용 화면도 옮긴 것을 쓰게 한다. 목록 화면의 묶음 · 검색칸 · 필터 줄 · 정렬 시트 · 결과 없음 · 주소 줄은 `lib/widgets/store_list.dart` 로 옮겼다.
 - **참고용 화면**은 `lib/design/screens/` 에 만들고 `lib/design/design_app.dart` 의 `_designs` 에 한 줄을 넣는다. 틀은 `SampleFrame` + `TopNav` 다.
 - 실제 화면의 머리줄 · 입력 중에 나갈 때 묻는 창 · 토스트는 `lib/navigation/` 의 공통 코드가 만들고 참고용 화면과 모양이 같다. `ScreenFrame` 의 머리줄은 `TopNav` 이고, `dirty: true` 는 레이어 팝업으로 묻는다. 바꿀 때는 공통 코드에서 한 번에 바꾼다.
 - `appNav.confirm` · `alert` 는 시안 전에 만든 확인창이다. 새 화면에는 `appNav.popup` 을 쓴다.

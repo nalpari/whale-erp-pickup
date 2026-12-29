@@ -79,7 +79,7 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
                     'storeId': int.parse(id),
                     'address': '서울 중구 무교로 $id (무교동)',
                     'imageUrl': null,
-                    'menuNames': ['아메리카노', '라떼'],
+                    'menuNames': ['아메리카노', '라떼', '쿠키', '요거트'],
                   },
             ],
           };
@@ -276,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닫기').last);
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(_device.requests, 0);
     expect(await LocationStore.agreed(), isFalse);
@@ -333,6 +333,27 @@ void main() {
     expect(await LocationStore.agreed(), isFalse);
   });
 
+  testWidgets('점포 카드는 메뉴 이름을 3개까지 보인다', (tester) async {
+    _stores = [_store(1, '가까운점', km: 1)];
+    await _start(tester);
+    expect(find.text('아메리카노, 라떼, 쿠키'), findsOneWidget);
+  });
+
+  testWidgets('너비 320 에서 글자를 2배로 키워도 넘치지 않는다', (tester) async {
+    _stores = [_store(1, '가까운점', km: 1)];
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _start(tester);
+    tester.view
+      ..physicalSize = const Size(960, 1920)
+      ..devicePixelRatio = 3;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('위치 없이 가까운순을 선택하면 위치 설정 바텀시트를 연다', (tester) async {
     await _start(tester);
     await tester.tap(find.text('주문많은 순'));
@@ -340,7 +361,7 @@ void main() {
     await tester.tap(find.text('가까운순'));
     await tester.pumpAndSettle();
     expect(find.text('위치 설정'), findsOneWidget);
-    await tester.tap(find.byTooltip('닫기'));
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     // 정하지 않고 닫으면 정렬은 그대로다.
     expect(find.text('주문많은 순'), findsOneWidget);
@@ -852,7 +873,7 @@ void main() {
     expect(find.text('기기의 위치 서비스가 꺼져 있습니다.'), findsOneWidget);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닫기'));
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsNothing);
     expect(find.text('현재 위치를 확인할 수 없습니다'), findsOneWidget);
@@ -864,7 +885,7 @@ void main() {
     _device.current = LocationPermission.deniedForever;
     await tester.tap(find.text('현재위치 사용 중'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닫기'));
+    await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsNothing);
   });
@@ -889,3 +910,7 @@ void main() {
     FlutterError.onError = original;
   });
 }
+
+/// 바텀시트 위의 어둠을 눌러 맨 위 시트를 닫는다.
+Future<void> _closeSheet(WidgetTester tester) =>
+    tester.tapAt(const Offset(5, 5));
