@@ -69,6 +69,18 @@ void main() {
             ).get('/x').then<Object>((_) => 'ok', onError: (Object e) => e)
             as ApiException;
     expect((crash.status, crash.message), (500, ApiClient.failMessage));
+    Future<ApiException> busy({required bool show503}) =>
+        _client(
+              (_) async => http.Response.bytes(
+                utf8.encode(jsonEncode({'message': '지금은 주소를 검색할 수 없습니다.'})),
+                503,
+              ),
+            )
+            .post('/x', const {}, show503: show503)
+            .then<Object>((_) => 'ok', onError: (Object e) => e)
+            .then((e) => e as ApiException);
+    expect((await busy(show503: true)).message, '지금은 주소를 검색할 수 없습니다.');
+    expect((await busy(show503: false)).message, ApiClient.failMessage);
     final other = await fail({'statusCode': 400}) as ApiException;
     expect(other.message, '요청을 처리하지 못했습니다.');
   });

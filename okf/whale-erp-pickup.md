@@ -39,7 +39,7 @@ generated: { by: claude-code/opus-5.6, at: 2026-12-24T17:00:00Z }
 * `lib/home_shell.dart` - 아래 탭 넷(홈 · 찜 · 주문내역 · 마이페이지). 비회원은 홈만 열리고 다른 탭을 누르면 로그인 화면이 열린다.
 * `lib/member/` - 회원 화면(로그인 · 가입 · 찾기 · 마이페이지 · 탈퇴 등). 서버 호출은 `HttpMemberApi`(whale-erp-api `/pickup/auth` · `/pickup/me` · `/pickup/terms`)이고 주소는 `--dart-define=PICKUP_API_URL=…` 로 준다. 주소가 없으면 로컬 확인용 `DemoMemberApi` 로 실행한다.
 * `lib/home_shell.dart` - 아래 탭 넷(홈 · 찜 · 주문내역 · 마이페이지). 비회원은 홈만 열리고 다른 탭을 누르면 로그인 화면이 열린다.
-* `lib/api/api_client.dart` - whale-erp-api `/pickup/*` 호출부. 서버 주소 `PICKUP_API_URL`, 개발 빌드의 가상 고객 번호 `PICKUP_DEV_CUSTOMER`(헤더 `x-pickup-dev-customer`). 찜은 서버가 로그인 토큰을 받기 전까지 이 번호가 있어야 동작한다.
+* `lib/api/api_client.dart` - whale-erp-api `/pickup/*` 호출부. 서버 주소 `PICKUP_API_URL`, 개발 빌드의 가상 고객 번호 `PICKUP_DEV_CUSTOMER`(헤더 `x-pickup-dev-customer`). 찜은 서버가 로그인 토큰을 받기 전까지 이 번호가 있어야 동작한다. 5xx 문구는 고객에게 보이지 않고, 주소 검색 · 좌표 찾기만 서버가 503 에 실어 보낸 문구를 보인다(`show503`).
 * `lib/widgets/` - 색 · 글자 · 간격 테마(`app_theme.dart`), 버튼, 사진(`photo.dart`), 배지, 수량 버튼, 금액 · 전화번호 표기(`format.dart`).
 * `docs/화면-추가.md` - 화면을 얹는 방법.
 * `android/` · `ios/` - 플랫폼 설정. 번들 ID `kr.co.whaleerp.pickup` · 앱 이름 「웨일ERP 픽업」은 임시값이다.
