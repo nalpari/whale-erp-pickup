@@ -151,12 +151,11 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+    padding: const EdgeInsets.symmetric(vertical: 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 값과의 간격이 시안(글자 사이 10)과 같게 줄 높이를 19 로 줄인다.
-        Text(name, style: AppText.itemName.copyWith(height: 19 / 15)),
+        Text(name, style: AppText.itemName),
         KeepWordsText(
           values.join('\n'),
           style: link

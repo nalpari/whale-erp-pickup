@@ -104,7 +104,7 @@ void main() {
       expect(toggle, Rect.fromLTWH(305, top + 22, 48, 28));
     }
     final note = rect(_text('가까운 매장을 찾으려면 기기 설정에서 위치정보 권한을 허용해 주세요.'));
-    expect((note.left, note.top, note.height), (22, 361, 48));
+    expect((note.left, note.top, note.height), (22, 361, 46));
     expect(_values(tester), [true, false, false]);
     expect(find.byType(BottomNav), findsNothing);
   });

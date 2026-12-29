@@ -46,7 +46,8 @@ class CartSection extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(
               AppSpace.edge,
-              24,
+              // 위의 선(1)을 더해 묶음의 위 여백 22 가 된다.
+              21,
               AppSpace.edge,
               9,
             ),

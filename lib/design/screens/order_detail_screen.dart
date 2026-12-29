@@ -124,7 +124,7 @@ class OrderDetailSampleScreen extends StatelessWidget {
 
   static Widget _titled(String title, Widget child) => _box(
     Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 23, AppSpace.edge, 17),
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 21, AppSpace.edge, 17),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,

@@ -185,6 +185,7 @@ class _Badge extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 10,
                     height: 1.5,
+                    letterSpacing: -0.25,
                     leadingDistribution: TextLeadingDistribution.even,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,

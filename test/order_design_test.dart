@@ -158,7 +158,7 @@ void main() {
       await _open(tester, const PayFailedSampleScreen());
       await _tap(tester, _text('다른 수단으로 결제'));
       final below = tester.getRect(find.byType(TopNav)).bottom;
-      expect(_rect(tester, '결제 수단').top, closeTo(below + 26, 2));
+      expect(_rect(tester, '결제 수단').top, closeTo(below + 23, 2));
       expect(
         tester
             .widgetList<ChoiceBox>(find.byType(ChoiceBox))

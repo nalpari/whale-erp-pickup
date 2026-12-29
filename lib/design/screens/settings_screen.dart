@@ -73,7 +73,7 @@ class _SettingsSampleScreenState extends State<SettingsSampleScreen> {
             // 실제 앱은 기기의 위치 권한이 꺼져 있을 때만 보인다(F-APPSET).
             KeepWordsText(
               '가까운 매장을 찾으려면 기기 설정에서 위치정보 권한을 허용해 주세요.',
-              style: AppText.row,
+              style: AppText.item,
             ),
           ],
         ),

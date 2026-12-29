@@ -172,7 +172,7 @@ class _GuideScreenState extends State<GuideScreen> {
         '점포와 메뉴의 큰 이름, 총금액',
       ),
       _Specimen('음료 사이즈', AppText.label, 'label', '묶음 안의 작은 제목'),
-      _Specimen('환경설정', AppText.row, 'row', '메뉴 줄, 주문 단계'),
+      _Specimen('제조완료', AppText.row, 'row', '주문 단계. 메뉴 줄은 굵기 500'),
       _Specimen('힘이나는커피생활 무교점', AppText.itemName, 'itemName', '목록의 점포와 메뉴 이름'),
       _Specimen('선택한 위치에서 가까운 매장', AppText.item, 'item', '본문'),
       _Specimen(
@@ -203,7 +203,7 @@ class _GuideScreenState extends State<GuideScreen> {
         (AppSpace.buttons, '나란한 버튼 사이, 입력칸 이름과 입력칸 사이'),
         (10.0, '묶음과 묶음 사이의 회색 띠'),
         (16.0, '입력칸과 다음 입력칸 사이'),
-        (AppSpace.edge, '화면의 좌우. AppSpace.edge'),
+        (AppSpace.edge, '화면의 좌우, 묶음의 위. AppSpace.edge'),
         (AppSpace.layer, '팝업과 바텀시트 안의 좌우, 머리줄의 좌우. AppSpace.layer'),
       ])
         _Measure(
@@ -235,7 +235,9 @@ class _GuideScreenState extends State<GuideScreen> {
         (8.0, '필터, 결제수단처럼 나란한 칸'),
         (12.0, '넓은 버튼, 입력칸'),
         (18.0, '흰 묶음 카드'),
+        (28.0, '목록의 상품 사진'),
         (32.0, '팝업, 바텀시트의 위쪽'),
+        (38.0, '회원 카드처럼 크게 강조하는 카드'),
         (100.0, '뱃지, 개수'),
       ])
         _Measure(radius, use, _Corner(radius)),

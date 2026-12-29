@@ -116,19 +116,20 @@ void main() {
     await _show(tester, const CartSampleScreen(), size: const Size(375, 3400));
     await _tap(tester, _text('신용/체크카드'));
     // 시안의 자리에서 가짜 상태바 54 와 글자 위 여백을 뺀다.
+    // 묶음의 위 여백이 가이드 값(22)이라 제목마다 시안보다 3 씩 올라간다.
     for (final (text, y, trim) in [
       ('힘이나는커피생활 신촌점', 149.0, 7.0),
       ('지도보기', 223.0, 5.5),
-      ('주문 상품정보', 316.0, 8.0),
-      ('예상 픽업시간 *', 1267.0, 8.0),
-      ('※30분이 넘는 경우, 요청사항에 입력해주세요.', 1436.0, 5.5),
-      ('요청 사항', 1469.0, 6.5),
-      ('포인트 할인', 1624.0, 8.0),
-      ('할인 금액', 1940.0, 7.0),
-      ('결제 수단', 2028.0, 8.0),
-      ('적립혜택', 2521.0, 8.0),
-      ('점포가 접수하면 앱에서 취소할 수 없습니다.', 2701.0, 0.0),
-      ('완성된 메뉴는 1시간 동안 보관한 뒤 폐기해요.', 2722.0, 0.0),
+      ('주문 상품정보', 316.0 - 3, 8.0),
+      ('예상 픽업시간 *', 1267.0 - 6, 8.0),
+      ('※30분이 넘는 경우, 요청사항에 입력해주세요.', 1436.0 - 6, 5.5),
+      ('요청 사항', 1469.0 - 6, 6.5),
+      ('포인트 할인', 1624.0 - 9, 8.0),
+      ('할인 금액', 1940.0 - 9, 7.0),
+      ('결제 수단', 2028.0 - 12, 8.0),
+      ('적립혜택', 2521.0 - 15, 8.0),
+      ('점포가 접수하면 앱에서 취소할 수 없습니다.', 2701.0 - 15, 0.0),
+      ('완성된 메뉴는 1시간 동안 보관한 뒤 폐기해요.', 2722.0 - 15, 0.0),
     ]) {
       // 셋째 줄은 필수인 사이즈를 넣어 시안보다 옵션이 한 줄(29) 많다.
       final more = y > 1000 ? 29 : 0;
@@ -147,7 +148,7 @@ void main() {
     // 내용이 화면보다 짧으면 처음부터 제자리에 있다.
     expect(tester.getSize(_button), const Size(331, 68));
     expect(tester.getRect(_button), _slot(tester));
-    expect(_slot(tester).top, closeTo(2773 - 54 + 29, 2));
+    expect(_slot(tester).top, closeTo(2773 - 54 + 29 - 15, 2));
     expect(tester.getSize(find.byType(ChoiceBox).first), const Size(105, 47));
   });
 
@@ -438,7 +439,7 @@ void main() {
     expect(_text('취소'), findsNothing);
     await _tap(tester, _text('확인'));
     expect(find.byType(LayerPopup), findsNothing);
-    expect(_top(tester, '예상 픽업시간 *'), closeTo(below + 26, 2));
+    expect(_top(tester, '예상 픽업시간 *'), closeTo(below + 23, 2));
 
     await _tap(tester, _text('10분'));
     await pay();
@@ -446,7 +447,7 @@ void main() {
     // 뒤로가기로 닫아도 옮긴다.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(_top(tester, '결제 수단'), closeTo(below + 26, 2));
+    expect(_top(tester, '결제 수단'), closeTo(below + 23, 2));
 
     await _tap(tester, _text('카카오페이'));
     await pay();

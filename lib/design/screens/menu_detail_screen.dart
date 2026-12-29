@@ -126,7 +126,7 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
       Container(
         padding: const EdgeInsets.fromLTRB(
           AppSpace.edge,
-          23,
+          21,
           AppSpace.edge,
           15,
         ),
