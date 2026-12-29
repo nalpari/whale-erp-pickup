@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../home/home_location.dart';
 import '../home/home_models.dart';
 import '../home/list_parts.dart';
+import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
 import '../store/store_widgets.dart' show Loading;
@@ -65,6 +66,15 @@ class _FavoritesTabState extends State<FavoritesTab> {
     appNav.tab.addListener(_onTab);
     homeLocation.addListener(_onLocation);
     favorites.addListener(_onFavorites);
+    // 찜 탭을 연 채 로그인하면 이 화면이 새로 만들어져 _onTab 이 불리지 않는다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _active &&
+          _seq == 0 &&
+          MemberScope.read(context).value != null) {
+        _load();
+      }
+    });
   }
 
   @override

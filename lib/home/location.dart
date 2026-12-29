@@ -151,6 +151,9 @@ abstract final class LocationStore {
   static Future<void> setPaused(bool value) async =>
       (await _prefs).setBool(_paused, value);
 
+  /// 이 기기의 동의를 철회할 때마다 올린다. 홈이 읽어 둔 현재 위치를 버린다.
+  static final withdrawals = ValueNotifier<int>(0);
+
   /// 동의 기록(철회 시각)은 지우지 않고 확인자료만 파기한다(MBR-46).
   static Future<void> withdraw() async {
     final p = await _prefs;
@@ -159,6 +162,27 @@ abstract final class LocationStore {
     await p.remove(_records);
     await p.remove(_paused);
     await _log(p, '철회');
+    withdrawals.value++;
+  }
+
+  /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기하고(MBR-37) 마지막 주소도 지운다(F-WTHDRW).
+  static Future<void> purge() async {
+    final p = await _prefs;
+    for (final key in [
+      _agreed,
+      _version,
+      _agreedAt,
+      _withdrawnAt,
+      _paused,
+      _records,
+      _history,
+      _address,
+      _lat,
+      _lng,
+    ]) {
+      await p.remove(key);
+    }
+    withdrawals.value++;
   }
 
   /// 위치를 읽을 때마다 남기는 확인자료. 좌표는 넣지 않는다.

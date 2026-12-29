@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
-import '../api/api_client.dart' show isMember;
+import '../member/member_api.dart';
+import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
@@ -174,9 +175,20 @@ class _LocationSheetState extends State<LocationSheet> {
     )) {
       return;
     }
+    if (!mounted) return;
+    final session = MemberScope.read(context);
     try {
       await LocationStore.withdraw();
       appNav.close(LocationAction.withdrawn);
+      // 회원은 서버에 저장한 동의도 함께 철회한다(F-LOCSET).
+      if (session.value != null) {
+        await session.api.saveConsent(Consent.location, false);
+      }
+    } on MemberError catch (e) {
+      // 접속이 끝난 것은 MemberSession 이 알린다.
+      if (e != MemberError.signedOut) {
+        appNav.toast('이 기기에서는 철회했지만 회원 정보에 저장하지 못했습니다.\n환경설정에서 다시 꺼 주세요.');
+      }
     } catch (e, st) {
       reportLocationError(e, st, 'withdraw');
       appNav.toast('동의를 철회하지 못했습니다.');
@@ -232,12 +244,11 @@ class _LocationSheetState extends State<LocationSheet> {
                       onPressed: widget.paused ? _current : _pause,
                       child: Text(widget.paused ? '다시 켜기' : '일시 중지'),
                     ),
-                    // 회원은 환경설정에서 철회한다(F-APPSET).
-                    if (!isMember)
-                      TextButton(
-                        onPressed: _withdraw,
-                        child: const Text('위치기반서비스 동의 철회'),
-                      ),
+                    // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 둔다.
+                    TextButton(
+                      onPressed: _withdraw,
+                      child: const Text('위치기반서비스 동의 철회'),
+                    ),
                   ],
                 ),
             ],

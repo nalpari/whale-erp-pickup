@@ -12,7 +12,8 @@ import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
 import 'package:pickup/home/list_parts.dart';
 import 'package:pickup/home/location.dart';
-import 'package:pickup/main.dart';
+import 'package:pickup/member/demo_member_api.dart';
+import 'package:pickup/member/member_scope.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/search/search_screen.dart';
@@ -20,6 +21,7 @@ import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/photo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app.dart';
 import 'fake_location.dart';
 
 /// 서울시청 근처. 위도 0.009 ≈ 1km.
@@ -159,7 +161,7 @@ Future<void> _start(WidgetTester tester, {bool member = true}) async {
     customerId: member ? 7 : null,
     client: MockClient(_serve),
   );
-  await tester.pumpWidget(const PickupApp());
+  await tester.pumpWidget(member ? memberApp() : guestApp());
   await tester.pumpAndSettle();
 }
 
@@ -408,15 +410,91 @@ void main() {
       await _toastGone(tester);
     });
 
-    testWidgets('비회원은 [찜]을 누르면 로그인 안내이고 서버에 보내지 않는다', (tester) async {
+    testWidgets('비회원은 [찜]을 누르면 로그인 화면이고, 로그인하면 그 점포로 돌아와 다시 읽는다', (
+      tester,
+    ) async {
       await _start(tester, member: false);
       await _openStore(tester, 1);
       await tester.tap(find.text('찜'));
-      await tester.pump();
-      expect(find.text('로그인 화면은 준비 중입니다.'), findsOneWidget);
-      expect(_starOff, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('회원가입'), findsWidgets);
       expect(_calls.where((c) => c.contains('/pickup/me/')), isEmpty);
-      await _toastGone(tester);
+      _calls.clear();
+      final session = MemberScope.read(tester.element(find.text('회원가입').last));
+      session.value = await session.api.login(
+        DemoMemberApi.demoEmail,
+        DemoMemberApi.demoPassword,
+        keep: true,
+      );
+      appNav.close(true);
+      await tester.pumpAndSettle();
+      expect(_starOff, findsOneWidget);
+      expect(_calls, isNotEmpty);
+    });
+
+    testWidgets('비회원이 [찜] 탭을 눌러 로그인하면 찜 목록을 받는다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester, member: false);
+      appNav.goTab(AppScreen.home);
+      await tester.pumpAndSettle();
+      // 서버의 찜 API 는 아직 가상 고객 번호로 회원을 가린다.
+      api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        DemoMemberApi.demoEmail,
+      );
+      await tester.enterText(
+        find.byType(TextField).last,
+        DemoMemberApi.demoPassword,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '로그인'));
+      await tester.pumpAndSettle();
+      expect(find.text('즐겨찾기'), findsOneWidget);
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+    });
+
+    testWidgets('첫 로그아웃에서도 앞 회원의 찜을 버린다', (tester) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(favorites.isFav(1), true);
+      MemberScope.read(tester.element(find.text('즐겨찾기'))).value = null;
+      expect(favorites.isFav(1), isNull);
+      appNav.goTab(AppScreen.home);
+      await tester.pumpAndSettle();
+    });
+
+    test('회원이 바뀌면 앞 회원의 찜과 보내는 중인 요청을 버린다', () async {
+      final gate = Completer<void>();
+      final sent = <String>[];
+      api = ApiClient(
+        'http://t',
+        client: MockClient((r) async {
+          sent.add(r.method);
+          await gate.future;
+          return http.Response('', 204);
+        }),
+      );
+      final f = FavoriteState();
+      f.seen([(id: 1, count: 5, fav: false)], since: f.version);
+      final before = f.version;
+      f.toggle(1);
+      expect((f.isFav(1), f.count(1, 0)), (true, 6));
+      f.clear();
+      expect((f.isFav(1), f.count(1, 0)), (null, 5));
+      gate.complete();
+      await pumpEventQueue();
+      f.seen([(id: 2, count: 3, fav: true)], since: before);
+      expect(f.isFav(2), isNull);
+      expect(f.isFav(1), isNull);
+      expect(sent, ['PUT']);
+      f.toggle(1);
+      await pumpEventQueue();
+      expect((f.isFav(1), f.count(1, 0)), (true, 6));
     });
 
     testWidgets('점포 메인 · 즐겨찾기 · 홈의 찜 표시와 수가 같다', (tester) async {
