@@ -141,23 +141,30 @@ void main() {
       }
     });
 
-    testWidgets('선택된 아이콘만 한 번 커졌다 돌아온다', (tester) async {
+    testWidgets('누르거나 선택해도 아이콘과 글자는 움직이지 않고 색만 바뀐다', (tester) async {
       await _show(tester, _home);
-      Finder bump(int i) => find
-          .descendant(of: find.byType(BottomNav), matching: find.byType(Bump))
-          .at(i);
-      await tester.tap(_menu('찜'));
-      await tester.pump();
-      var top = 1.0;
-      for (var ms = 0; ms < 200; ms += 10) {
-        await tester.pump(const Duration(milliseconds: 10));
-        final now = _scale(tester, bump(1));
-        if (now > top) top = now;
-        expect(_scale(tester, bump(0)), 1);
+      final nav = find.byType(BottomNav);
+      final icons = find.descendant(of: nav, matching: find.byType(AppIcon));
+      final names = find.descendant(of: nav, matching: find.byType(Text));
+      // 누르는 효과의 배율까지 더한 화면의 자리다.
+      List<Rect> rects() => [
+        for (final of in [icons, names])
+          for (var i = 0; i < 4; i++) tester.getRect(of.at(i)),
+      ];
+      final before = rects();
+      final press = await tester.startGesture(tester.getCenter(_menu('찜')));
+      for (var ms = 0; ms < 200; ms += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(rects(), before);
       }
-      expect(top, greaterThan(1.1));
-      await tester.pumpAndSettle();
-      expect(_scale(tester, bump(1)), 1);
+      await press.up();
+      for (var ms = 0; ms < 300; ms += 10) {
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(rects(), before);
+      }
+      expect(tester.widget<AppIcon>(icons.at(0)).color, AppColors.tabOff);
+      expect(tester.widget<AppIcon>(icons.at(1)).color, AppColors.dark);
+      expect(find.byType(FavoritesSampleScreen), findsOneWidget);
     });
 
     testWidgets('빠르게 번갈아 눌러도 마지막에 누른 탭에서 멈춘다', (tester) async {
@@ -205,18 +212,6 @@ void main() {
       await tester.pump();
       expect(look(tester), (1, 0));
       expect(find.byType(FavoritesSampleScreen), findsOneWidget);
-      expect(
-        _scale(
-          tester,
-          find
-              .descendant(
-                of: find.byType(BottomNav),
-                matching: find.byType(Bump),
-              )
-              .at(1),
-        ),
-        1,
-      );
     });
   });
 

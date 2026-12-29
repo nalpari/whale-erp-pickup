@@ -45,7 +45,8 @@ class BottomNav extends StatelessWidget {
                   child: Tappable(
                     onTap: () => onChanged(i),
                     selected: i == index,
-                    scale: 0.96,
+                    // 누르거나 선택해도 색만 바뀐다(2026-12-29 오너 요청).
+                    scale: 1,
                     child: _Item(item, on: i == index),
                   ),
                 ),
@@ -73,12 +74,7 @@ class _Item extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 새로 선택된 아이콘만 한 번 커진다.
-          Bump(
-            value: on,
-            enabled: on,
-            child: AppIcon(item.icon, size: 24, color: color),
-          ),
+          AppIcon(item.icon, size: 24, color: color),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: AnimatedDefaultTextStyle(
