@@ -294,15 +294,16 @@ class _SearchScreenState extends State<SearchScreen> {
     background: Colors.white,
     action: const CartButton(),
     child: NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        final menus = _q == null || _result == null ? 0 : _menuRows().length;
-        return n.metrics.axis == Axis.vertical &&
-            n.metrics.extentAfter < 300 &&
-            _more(
-              _menuShown < menus,
-              () => _menuShown += SearchScreen.menuPage,
-            );
-      },
+      // 값싼 조건을 먼저 본다. 메뉴 줄 계산은 바닥 가까이에서만 한다.
+      onNotification: (n) =>
+          n.metrics.axis == Axis.vertical &&
+          n.metrics.extentAfter < 300 &&
+          _q != null &&
+          _result != null &&
+          _more(
+            _menuShown < _menuRows().length,
+            () => _menuShown += SearchScreen.menuPage,
+          ),
       child: CustomScrollView(
         controller: _scroll,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -473,8 +474,13 @@ class _SearchScreenState extends State<SearchScreen> {
                     () => _storeShown += SearchScreen.storePage,
                   ),
               child: SnapCards(
-                // 조건이 바뀌면 첫 카드부터 다시 보인다.
-                key: ValueKey((q, _effectiveSort, _openOnly)),
+                // 조건 · 기준 위치가 바뀌면 첫 카드부터 다시 보인다.
+                key: ValueKey((
+                  q,
+                  _effectiveSort,
+                  _openOnly,
+                  homeLocation.place,
+                )),
                 width: 110,
                 gap: 29,
                 count: storeVisible.length,
@@ -483,7 +489,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   return SearchTile(
                     photo: storePhoto(r.$1, c),
                     name: highlight(r.$1.name, q, AppText.itemName),
-                    address: c.address == null ? '' : dongAddress(c.address!),
+                    address: c.address == null ? null : dongAddress(c.address!),
                     width: width,
                     closed: !r.$1.isOpen,
                     onTap: () => openStore(r.$1),
@@ -539,7 +545,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
-/// 최근 검색어 한 줄. 누르면 그 검색어로 찾고, 오른쪽 X 는 그 줄만 지운다.
+/// 최근 검색어 한 줄. 누르면 그 검색어로 찾고, 오른쪽 X 는 그 줄만 삭제한다.
 class _RecentRow extends StatelessWidget {
   const _RecentRow(
     this.text, {

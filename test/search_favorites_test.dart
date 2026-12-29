@@ -12,6 +12,7 @@ import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
 import 'package:pickup/home/list_parts.dart';
 import 'package:pickup/home/location.dart';
+import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
 import 'package:pickup/member/member_scope.dart';
@@ -750,6 +751,28 @@ void main() {
       expect(find.text('매장 화면의 찜으로 즐겨찾기에 추가합니다'), findsOneWidget);
     });
 
+    testWidgets('정렬 시트의 가까운 순을 빠르게 두 번 눌러도 [현재 위치 사용]이 눌리지 않는다', (
+      tester,
+    ) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('최근 찜한 순'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('가까운 순'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.text('현재 위치 사용'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('위치기반서비스 이용약관'), findsNothing);
+      await tester.pump(LocationSheet.answerWait);
+      await tester.tap(find.text('현재 위치 사용'));
+      await tester.pumpAndSettle();
+      expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    });
+
     testWidgets('[영업중]을 켜서 보일 찜이 없으면 따로 알린다', (tester) async {
       _mine = {2: '2026-12-20T00:00:00Z'};
       _closed = {2};
@@ -863,6 +886,50 @@ void main() {
     );
     expect(find.text('99+'), findsOneWidget);
     expect(find.text('120'), findsOneWidget);
+  });
+
+  testWidgets('준비중 점포는 사진 위에 「준비중」, 사진이 없으면 글자만', (tester) async {
+    Future<void> show({required bool open, String? image}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoreCardTile(
+            StoreSummary(
+              id: 1,
+              name: '무교점',
+              isOpen: open,
+              orders: 0,
+              favorites: 0,
+            ),
+            null,
+            StoreCard.fromJson({
+              'storeId': 1,
+              'imageUrl': image,
+              'menuNames': <String>[],
+            }),
+          ),
+        ),
+      ),
+    );
+    await show(open: false, image: 'http://t/a.jpg');
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.byType(AppPhoto), findsOneWidget);
+    await show(open: false);
+    expect(find.text('준비중'), findsOneWidget);
+    expect(find.byType(AppPhoto), findsNothing);
+    await show(open: true, image: 'http://t/a.jpg');
+    expect(find.text('준비중'), findsNothing);
+    expect(find.byType(AppPhoto), findsOneWidget);
+  });
+
+  testWidgets('검색어는 50자까지 들어간다', (tester) async {
+    await _start(tester);
+    await _openSearch(tester);
+    await _search(tester, '가' * 60);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '가' * 50,
+    );
+    expect(await RecentSearches.load(), ['가' * 50]);
   });
 
   testWidgets('사진을 읽지 못해도 로그에 사진 주소를 기록하지 않는다', (tester) async {
