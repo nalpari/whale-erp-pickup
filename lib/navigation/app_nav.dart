@@ -29,6 +29,10 @@ class AppNav {
   OverlayEntry? _toast;
   Timer? _toastTimer;
 
+  /// 안내가 아래에서 올라왔다가 아래로 사라진다. 지금은 디자인 가이드만 켠다.
+  bool toastMotion = false;
+  var _moving = GlobalKey<_MovingToastState>();
+
   NavigatorState get _navigator => navigatorKey.currentState!;
 
   Route<T> route<T>(AppScreen screen, {Object? args}) {
@@ -104,6 +108,7 @@ class AppNav {
 
   /// 2초 안내. 화면 맨 위 층에 띄워 바텀시트 · 확인창에 가려지지 않는다.
   void toast(String message) {
+    if (toastMotion) return _moveToast(message);
     _toast?.remove();
     _toastTimer?.cancel();
     final entry = OverlayEntry(builder: (_) => _Toast(message));
@@ -113,6 +118,26 @@ class AppNav {
       entry.remove();
       if (_toast == entry) _toast = null;
     });
+  }
+
+  /// 보이는 동안 또 부르면 다시 올라오지 않고 글만 바뀐다.
+  void _moveToast(String message) {
+    if (_moving.currentState case final shown?) return shown.show(message);
+    _toast?.remove();
+    _moving = GlobalKey();
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _MovingToast(
+        message,
+        key: _moving,
+        onGone: () {
+          entry.remove();
+          if (_toast == entry) _toast = null;
+        },
+      ),
+    );
+    _navigator.overlay!.insert(entry);
+    _toast = entry;
   }
 
   /// 확인창. [cancel] 이 없으면 버튼 하나짜리 안내창이다.
@@ -410,10 +435,92 @@ class _StillRoute<T> extends MaterialPageRoute<T> {
   Duration get reverseTransitionDuration => Duration.zero;
 }
 
-class _Toast extends StatelessWidget {
-  const _Toast(this.message);
+/// 아래에서 올라와 2초 보이고 아래로 사라지는 안내. 「동작 줄이기」면 움직이지 않고 흐려지기만 한다.
+class _MovingToast extends StatefulWidget {
+  const _MovingToast(this.message, {super.key, required this.onGone});
 
   final String message;
+
+  /// 다 사라진 뒤에 부른다.
+  final VoidCallback onGone;
+
+  @override
+  State<_MovingToast> createState() => _MovingToastState();
+}
+
+class _MovingToastState extends State<_MovingToast>
+    with SingleTickerProviderStateMixin {
+  late var _message = widget.message;
+  late final _shown = AnimationController(
+    vsync: this,
+    duration: AppMotion.toast,
+    reverseDuration: AppMotion.toastOut,
+  );
+  late final _curve = CurvedAnimation(
+    parent: _shown,
+    curve: AppMotion.curve,
+    reverseCurve: AppMotion.curve.flipped,
+  );
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed) widget.onGone();
+    });
+    _rise();
+  }
+
+  /// 사라지는 중이면 그 자리에서 다시 올라온다.
+  void show(String message) {
+    setState(() => _message = message);
+    _rise();
+  }
+
+  void _rise() {
+    _timer?.cancel();
+    _shown.forward();
+    _timer = Timer(AppMotion.toast + const Duration(seconds: 2), () {
+      _shown.reverse();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _curve.dispose();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Toast(_message, animation: _curve);
+}
+
+class _Toast extends StatelessWidget {
+  const _Toast(this.message, {this.animation});
+
+  final String message;
+  final Animation<double>? animation;
+
+  /// 흐린 채로 [AppMotion.toastShift] 아래에서 제자리로 온다.
+  Widget _move(BuildContext context, Widget child) {
+    final animation = this.animation;
+    if (animation == null) return child;
+    final shift = AppMotion.still(context) ? 0.0 : AppMotion.toastShift;
+    return FadeTransition(
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (_, child) => Transform.translate(
+          offset: Offset(0, shift * (1 - animation.value)),
+          child: child,
+        ),
+        child: child,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -424,17 +531,20 @@ class _Toast extends StatelessWidget {
         MediaQuery.viewInsetsOf(context).bottom +
         96,
     child: IgnorePointer(
-      child: Semantics(
-        liveRegion: true,
-        child: Material(
-          color: AppColors.ink.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppText.body.copyWith(color: Colors.white),
+      child: _move(
+        context,
+        Semantics(
+          liveRegion: true,
+          child: Material(
+            color: AppColors.ink.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppText.body.copyWith(color: Colors.white),
+              ),
             ),
           ),
         ),

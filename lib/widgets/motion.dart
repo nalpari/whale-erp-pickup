@@ -14,6 +14,11 @@ abstract final class AppMotion {
   static const popup = Duration(milliseconds: 200);
   static const sheet = Duration(milliseconds: 250);
 
+  /// 안내(토스트)가 올라오는 시간과 내려가는 시간, 그때 움직이는 거리.
+  static const toast = Duration(milliseconds: 250);
+  static const toastOut = Duration(milliseconds: 200);
+  static const toastShift = 24.0;
+
   /// 칸이 펼쳐지거나 줄이 접혀 사라지는 시간.
   static const reveal = Duration(milliseconds: 200);
 
