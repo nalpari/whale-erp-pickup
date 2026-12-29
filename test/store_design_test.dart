@@ -548,7 +548,7 @@ void main() {
       ),
       (
         const HomeSampleTabs(
-          favorites: true,
+          tab: SampleTab.favorites,
           place: _place,
           places: samplePlaces,
           query: '아메리카노',

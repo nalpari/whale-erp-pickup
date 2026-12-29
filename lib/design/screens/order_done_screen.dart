@@ -13,13 +13,15 @@ import '../drink.dart';
 import '../sample_order.dart';
 import '../store_parts.dart';
 import 'home_tabs.dart';
+import 'order_detail_screen.dart';
 
 /// 주문 완료(Figma 22:1534). 모양과 문구는 시안, 동작과 픽업번호 표기는 명세(S-OCDONE · ORD-16 · NAV-08)를 따른다.
 /// 목록에서 바로 열면 시안의 예시 값을 보인다.
 class OrderDoneSampleScreen extends StatelessWidget {
-  const OrderDoneSampleScreen({super.key, this.order = sampleOrder});
+  const OrderDoneSampleScreen({super.key, this._order});
 
-  final SampleOrder order;
+  final SampleOrder? _order;
+  SampleOrder get order => _order ?? sampleOrder;
 
   static const _line = BorderSide(color: AppColors.tabLine);
 
@@ -189,9 +191,12 @@ class OrderDoneSampleScreen extends StatelessWidget {
         Expanded(
           child: AppButton.look('홈으로', ButtonLook.line, onTap: openHome),
         ),
-        // 주문 상세 화면이 아직 없다.
         Expanded(
-          child: AppButton.look('주문 상세 보기', ButtonLook.active, onTap: noop),
+          child: AppButton.look(
+            '주문 상세 보기',
+            ButtonLook.active,
+            onTap: () => openPlacedOrder(order),
+          ),
         ),
       ],
     ),

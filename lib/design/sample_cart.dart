@@ -59,6 +59,14 @@ SampleCartLine withOptions(SampleCartLine line, List<SamplePicked> options) => (
   count: line.count,
 );
 
+SampleCartLine withCount(SampleCartLine line, int count) => (
+  name: line.name,
+  price: line.price,
+  original: line.original,
+  options: line.options,
+  count: count,
+);
+
 /// 메뉴와 옵션이 모두 같은지. 같으면 한 줄로 합친다(S-MDCART).
 bool sameLine(SampleCartLine a, SampleCartLine b) =>
     a.name == b.name && listEquals(a.options, b.options);

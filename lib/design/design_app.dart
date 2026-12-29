@@ -13,6 +13,7 @@ import 'screens/home_screen.dart' show HomeSheet;
 import 'screens/home_tabs.dart';
 import 'screens/login_screen.dart';
 import 'screens/menu_detail_screen.dart';
+import 'screens/order_detail_screen.dart';
 import 'screens/order_done_screen.dart';
 import 'screens/pay_failed_screen.dart';
 import 'screens/search_screen.dart';
@@ -121,7 +122,7 @@ const _designs = <(String?, List<(String, Widget)>)>[
         BackScope(
           screen: AppScreen.search,
           child: HomeSampleTabs(
-            favorites: true,
+            tab: SampleTab.favorites,
             place: _firstPlace,
             places: samplePlaces,
             query: '아메리카노',
@@ -208,6 +209,38 @@ const _designs = <(String?, List<(String, Widget)>)>[
       ('결제 실패', PayFailedSampleScreen()),
       ('결제 실패(주문 취소만)', PayFailedSampleScreen(blocked: true)),
       ('주문 완료', OrderDoneSampleScreen()),
+    ],
+  ),
+  (
+    '주문내역',
+    [
+      (
+        '주문내역',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleTabs(
+            tab: SampleTab.orders,
+            place: _firstPlace,
+            places: samplePlaces,
+          ),
+        ),
+      ),
+      (
+        '주문내역(비었을 때)',
+        BackScope(
+          screen: AppScreen.search,
+          child: HomeSampleTabs(
+            tab: SampleTab.orders,
+            place: _firstPlace,
+            places: samplePlaces,
+            orders: [],
+          ),
+        ),
+      ),
+      (
+        '주문상세',
+        BackScope(screen: AppScreen.search, child: OrderDetailSampleScreen()),
+      ),
     ],
   ),
 ];

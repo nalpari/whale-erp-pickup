@@ -176,18 +176,20 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
     );
     if (!agreed || !mounted) return;
     // 결제창과 결제 확인 중 화면은 가이드에 없다. 이동 기록을 비워 돌아오지 않게 한다(NAV-08).
-    final rows = _rows.where((r) => !r.gone);
     appNav.reset(
       AppScreen.search,
       args: OrderDoneSampleScreen(
-        order: (
+        order: SampleOrder(
           number: sampleOrderNumber,
           store: sampleCartStore.name,
-          menu: rows.first.line.name,
-          count: rows.fold(0, (sum, r) => sum + r.count),
-          amount: _total,
-          minutes: _minutes!,
           photo: 'fruit_tea',
+          lines: [
+            for (final r in _rows)
+              if (!r.gone) withCount(r.line, r.count),
+          ],
+          times: [DateTime.now()],
+          minutes: _minutes!,
+          note: _note ?? '',
         ),
       ),
     );

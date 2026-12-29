@@ -12,6 +12,7 @@ import '../sample_stores.dart';
 import '../store_filter.dart';
 import '../store_parts.dart';
 import 'store_screen.dart';
+import 'home_tabs.dart';
 
 enum SearchSort {
   near('가까운 순'),
@@ -109,7 +110,13 @@ class _SearchSampleScreenState extends State<SearchSampleScreen>
       if (_query.isNotEmpty) ..._results(),
     ],
     // 하위 화면에서 하단 메뉴를 보일지는 아직 정하지 않았다(PL-NAVBCK 미정 질문).
-    nav: const SampleNav(index: 0),
+    // 주문내역만 이동한다.
+    nav: SampleNav(
+      index: 0,
+      onTab: (tab) {
+        if (tab == SampleTab.orders.index) openOrders();
+      },
+    ),
   );
 
   List<Widget> _results() {

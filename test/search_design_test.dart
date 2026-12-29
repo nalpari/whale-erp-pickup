@@ -8,6 +8,7 @@ import 'package:pickup/design/screens/address_screen.dart';
 import 'package:pickup/design/screens/favorites_screen.dart';
 import 'package:pickup/design/screens/home_screen.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
+import 'package:pickup/design/screens/orders_screen.dart';
 import 'package:pickup/design/screens/search_screen.dart';
 import 'package:pickup/design/store_parts.dart';
 import 'package:pickup/navigation/app_nav.dart';
@@ -21,7 +22,7 @@ import 'package:pickup/widgets/product_tiles.dart';
 const _place = '서울 서대문구 연세로5다길 22';
 const _search = SearchSampleScreen(place: _place, query: '아메리카노');
 const _favorites = HomeSampleTabs(
-  favorites: true,
+  tab: SampleTab.favorites,
   place: _place,
   places: samplePlaces,
   query: '아메리카노',
@@ -449,7 +450,7 @@ void main() {
     });
 
     testWidgets('위치가 없으면 최근 찜한 순이고 가까운 순은 위치부터 묻는다', (tester) async {
-      await _show(tester, const HomeSampleTabs(favorites: true));
+      await _show(tester, const HomeSampleTabs(tab: SampleTab.favorites));
       expect(find.text('최근 찜한 순'), findsOneWidget);
       expect(find.text('중구 무교동'), findsOneWidget);
       await _tap(tester, '최근 찜한 순');
@@ -468,7 +469,7 @@ void main() {
     await _tap(tester, '매장명, 메뉴검색');
     expect(find.byType(SearchSampleScreen), findsOneWidget);
     expect(menu(), 0);
-    await _tap(tester, '찜'); // 하위 화면의 하단 메뉴는 이동하지 않는다.
+    await _tap(tester, '찜'); // 검색하기의 하단 메뉴는 주문내역만 이동한다.
     expect(find.byType(SearchSampleScreen), findsOneWidget);
     await _close(tester, '뒤로가기');
     expect(find.byType(HomeSampleScreen), findsOneWidget);
@@ -477,12 +478,21 @@ void main() {
     expect(find.byType(FavoritesSampleScreen), findsOneWidget);
     expect(find.byType(HomeSampleScreen), findsNothing);
     expect(menu(), 1);
-    await _tap(tester, '주문내역');
     await _tap(tester, '마이페이지');
     expect(find.byType(FavoritesSampleScreen), findsOneWidget);
+    await _tap(tester, '주문내역');
+    expect(find.byType(OrdersSampleScreen), findsOneWidget);
+    expect(find.byType(FavoritesSampleScreen), findsNothing);
+    expect(menu(), 2);
     await _tap(tester, '홈');
     expect(find.byType(HomeSampleScreen), findsOneWidget);
     expect(menu(), 0);
+
+    // 검색하기의 하단 메뉴에서도 주문내역으로 간다.
+    await _tap(tester, '매장명, 메뉴검색');
+    await _tap(tester, '주문내역');
+    expect(find.byType(SearchSampleScreen), findsNothing);
+    expect(find.byType(OrdersSampleScreen), findsOneWidget);
   });
 
   testWidgets('가이드 목록의 세 줄은 결과가 있는 상태로 열리고 뒤로가기로 닫힌다', (tester) async {

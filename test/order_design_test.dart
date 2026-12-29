@@ -5,6 +5,7 @@ import 'package:pickup/design/sample_cart.dart';
 import 'package:pickup/design/sample_order.dart';
 import 'package:pickup/design/screens/cart_screen.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
+import 'package:pickup/design/screens/order_detail_screen.dart';
 import 'package:pickup/design/screens/order_done_screen.dart';
 import 'package:pickup/design/screens/pay_failed_screen.dart';
 import 'package:pickup/navigation/app_nav.dart';
@@ -14,6 +15,7 @@ import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/choice_box.dart';
 import 'package:pickup/widgets/order_steps.dart';
 import 'package:pickup/widgets/pay_box.dart';
+import 'package:pickup/widgets/product_tiles.dart';
 import 'package:pickup/widgets/top_nav.dart';
 
 const _list = Text('목록');
@@ -93,19 +95,13 @@ List<String> _buttons(WidgetTester tester) => [
   for (final b in tester.widgetList<AppButton>(find.byType(AppButton))) b.text,
 ];
 
-SampleOrder _order({
-  int number = 928,
-  String menu = '아메리카노',
-  int count = 3,
-  int minutes = 5,
-}) => (
+SampleOrder _order({required int number}) => SampleOrder(
   number: number,
   store: sampleOrder.store,
-  menu: menu,
-  count: count,
-  amount: sampleOrder.amount,
-  minutes: minutes,
   photo: sampleOrder.photo,
+  lines: sampleOrder.lines,
+  times: sampleOrder.times,
+  minutes: sampleOrder.minutes,
 );
 
 void main() {
@@ -284,11 +280,28 @@ void main() {
       expect(find.byType(OrderDoneSampleScreen), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-    testWidgets('[주문 상세 보기]는 아직 이동하지 않는다', (tester) async {
-      await _open(tester, const OrderDoneSampleScreen());
-      await _tap(tester, _text('주문 상세 보기'));
-      expect(find.byType(OrderDoneSampleScreen), findsOneWidget);
-    });
+    testWidgets('[주문 상세 보기]는 그 주문 상세를 열고 ← 는 그 주문이 맨 위에 있는 주문내역이다', (
+      tester,
+    ) async {
+      for (final leave in [_back, _swipe]) {
+        await _open(tester, const OrderDoneSampleScreen());
+        await _tap(tester, _text('주문 상세 보기'));
+        expect(find.byType(OrderDoneSampleScreen), findsNothing);
+        expect(_text('힘이나는커피생활 무교점'), findsOneWidget);
+        // 메뉴 줄은 옵션을 뺀 금액이고, 주문금액과 결제 금액은 옵션을 더한 값이다.
+        expect(_text('10,500원'), findsOneWidget);
+        expect(_text('16,800원'), findsNWidgets(2));
+        await leave(tester);
+        expect(find.byType(OrderDetailSampleScreen), findsNothing);
+        final first = tester.widget<HistoryTile>(
+          find.byType(HistoryTile).first,
+        );
+        expect(first.store, '힘이나는커피생활 무교점');
+        expect(first.summary, '아메리카노 3개');
+        await _back(tester);
+        expect(find.byWidget(_list), findsOneWidget);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   testWidgets('장바구니의 [동의하고 결제]가 값을 넘기고 뒤로가기로 돌아오지 않는다', (tester) async {
