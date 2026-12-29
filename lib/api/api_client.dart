@@ -51,8 +51,9 @@ class ApiClient {
 
   Future<Object?> put(String path) => _send('PUT', path);
 
-  Future<Object?> post(String path, Object body) =>
-      _send('POST', path, json: body);
+  /// [show503] 면 서버가 503 에 실어 보낸 문구를 그대로 보인다(주소 검색처럼 서버가 일부러 보내는 문구만).
+  Future<Object?> post(String path, Object body, {bool show503 = false}) =>
+      _send('POST', path, json: body, show503: show503);
 
   Future<Object?> delete(String path) => _send('DELETE', path);
 
@@ -61,6 +62,7 @@ class ApiClient {
     String path, {
     Map<String, String>? query,
     Object? json,
+    bool show503 = false,
   }) async {
     final request =
         http.Request(
@@ -101,9 +103,8 @@ class ApiClient {
     final raw = body is Map ? body['message'] : null;
     final first = raw is List && raw.isNotEmpty ? raw.first : raw;
     // 5xx 문구(Internal server error 등)는 고객에게 보이지 않는다.
-    final message = first is String && res.statusCode < 500
-        ? first
-        : failMessage;
+    final shown = res.statusCode < 500 || (show503 && res.statusCode == 503);
+    final message = first is String && shown ? first : failMessage;
     throw ApiException(res.statusCode, message);
   }
 

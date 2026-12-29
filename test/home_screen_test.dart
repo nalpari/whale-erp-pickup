@@ -274,6 +274,26 @@ void main() {
     expect(_device.requests, 0);
   });
 
+  testWidgets('권한 창에서 거부하면(Android 첫 거부) 설정 앱으로 안내한다', (tester) async {
+    await _allowed();
+    _device
+      ..current = LocationPermission.denied
+      ..afterRequest = LocationPermission.denied
+      ..position = null;
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계속'));
+    await tester.pumpAndSettle();
+    expect(_device.requests, 1);
+    expect(find.text('위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.'), findsOneWidget);
+    await tester.tap(find.text('설정 열기'));
+    await tester.pumpAndSettle();
+    expect(_device.settingsOpened, 1);
+  });
+
   testWidgets('동의를 철회하면 확인자료를 파기하고 현재 위치를 쓰지 않는다', (tester) async {
     await _allowed();
     await _start(tester);

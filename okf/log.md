@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 주소 검색 · 좌표 찾기의 503 서버 문구를 보이게 했다(`ApiClient.post` 의 `show503`).
+
 ## 2026-12-24
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 회원 화면 브랜치에 홈 · 점포 화면을 합쳤다. 위치 권한은 `lib/home/location.dart` 하나로 확인한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — iOS 에서 앱을 다시 설치하면 첫 실행에서 앞 로그인을 삭제한다.
