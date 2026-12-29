@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickup/design/design_app.dart';
@@ -135,6 +137,25 @@ void main() {
     await _tap(tester, all.first);
     expect(tester.widget<CheckOption>(all.first).value, isTrue);
     expect(tester.widget<CheckOption>(all.last).value, isFalse);
+  });
+
+  test('화면의 좌우 여백은 숫자로 넣지 않고 AppSpace 를 쓴다', () {
+    // 화면 여백이 아닌 곳: 스플래시의 가운데 글, 홈의 머리줄, 회원탈퇴의 회색 카드 안.
+    const inside = [
+      'splash_screen.dart',
+      'home_screen.dart',
+      'leave_screen.dart',
+    ];
+    final raw = RegExp(r'fromLTRB\(\s*2[246],|horizontal: 2[246]\b');
+    final files = Directory('lib/design')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .where((f) => !inside.any(f.path.endsWith));
+    expect(files.length, greaterThan(30));
+    for (final f in files) {
+      expect(raw.allMatches(f.readAsStringSync()), isEmpty, reason: f.path);
+    }
   });
 
   testWidgets('좁은 폰에서 글자를 2배로 키워도 넘치지 않는다', (tester) async {

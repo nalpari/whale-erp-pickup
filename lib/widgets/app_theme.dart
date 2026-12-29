@@ -82,6 +82,20 @@ abstract final class AppSpace {
   static const side = 20.0;
   static const gap = 12.0;
   static const radius = 12.0;
+
+  /// 디자인 가이드의 간격. 위의 값은 지금 앱 화면이 쓰고, 새 화면은 아래 값을 쓴다.
+  /// 시안과 다르면 여기 값을 따른다.
+  /// 화면의 좌우.
+  static const edge = 22.0;
+
+  /// 팝업과 바텀시트 안의 좌우.
+  static const layer = 24.0;
+
+  /// 나란한 버튼 사이.
+  static const buttons = 8.0;
+
+  /// 입력칸 이름과 입력칸 사이.
+  static const label = 8.0;
 }
 
 abstract final class AppText {
@@ -116,6 +130,38 @@ abstract final class AppText {
     color: AppColors.sub,
   );
 
+  /// 점포와 메뉴의 큰 이름, 총금액.
+  static const nameLarge = TextStyle(
+    fontFamily: family,
+    fontSize: 18,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.45,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+  );
+
+  /// 묶음 안의 작은 제목.
+  static const label = TextStyle(
+    fontFamily: family,
+    fontSize: 16,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.4,
+    fontWeight: FontWeight.w600,
+    color: AppColors.ink,
+  );
+
+  /// 메뉴 줄과 주문 단계.
+  static const row = TextStyle(
+    fontFamily: family,
+    fontSize: 16,
+    height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
+    letterSpacing: -0.4,
+    color: AppColors.ink,
+  );
+
   /// 레이어 팝업과 결과 없음 시안의 글자.
   static const popupTitle = TextStyle(
     fontFamily: family,
@@ -129,7 +175,7 @@ abstract final class AppText {
   static const popupBody = TextStyle(
     fontFamily: family,
     fontSize: 14,
-    height: 1.4,
+    height: 1.5,
     leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: -0.35,
     color: AppColors.dark,

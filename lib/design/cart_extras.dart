@@ -25,7 +25,7 @@ class PointSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CartSection(
     title: '포인트 할인',
-    padding: const EdgeInsets.fromLTRB(22, 18.5, 22, 25),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 18.5, AppSpace.edge, 25),
     children: [
       _note('쿠폰/포인트/스탬프는 동시 사용할 수 없습니다.'),
       _note('쿠폰 사용 시, 쿠폰을 사용한 메뉴를 제외하고\n스탬프가 적립됩니다.'),
@@ -93,8 +93,8 @@ class PointSection extends StatelessWidget {
       CartPair(
         '할인 금액',
         '2,800원',
-        style: AppText.popupTitle.copyWith(color: AppColors.ink),
-        value: AppText.popupTitle.copyWith(color: AppColors.pay),
+        style: AppText.nameLarge,
+        value: AppText.nameLarge.copyWith(color: AppColors.pay),
       ),
     ],
   );
@@ -127,7 +127,7 @@ class BenefitSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const CartSection(
     title: '적립혜택',
-    padding: EdgeInsets.fromLTRB(22, 18, 22, 26),
+    padding: EdgeInsets.fromLTRB(AppSpace.edge, 18, AppSpace.edge, 26),
     children: [_PointRow()],
   );
 }

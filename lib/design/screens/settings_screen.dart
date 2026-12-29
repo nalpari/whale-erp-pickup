@@ -51,7 +51,7 @@ class _SettingsSampleScreenState extends State<SettingsSampleScreen> {
     header: TopNav(title: '환경설정', onBack: appNav.back),
     sections: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -73,7 +73,7 @@ class _SettingsSampleScreenState extends State<SettingsSampleScreen> {
             // 실제 앱은 기기의 위치 권한이 꺼져 있을 때만 보인다(F-APPSET).
             KeepWordsText(
               '가까운 매장을 찾으려면 기기 설정에서 위치정보 권한을 허용해 주세요.',
-              style: AppText.item.copyWith(fontSize: 16, letterSpacing: -0.4),
+              style: AppText.row,
             ),
           ],
         ),

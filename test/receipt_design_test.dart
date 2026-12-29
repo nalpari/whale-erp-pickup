@@ -349,7 +349,7 @@ void main() {
       for (final total in ['132,000원', '+5,500원']) {
         expect(at(total).right, closeTo(at('금액').right, 0.01));
       }
-      expect(at('금액').right, closeTo(375 - 24, 0.01));
+      expect(at('금액').right, closeTo(375 - 22, 0.01));
       expect(at('메뉴 하나').top < at('12,000원').top - 5, !beside);
     }
   });
@@ -440,8 +440,8 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$text');
       for (final t in ['+2,469,120원', '24,691,340원', '2,800원']) {
         final rect = _rect(tester, t);
-        expect(rect.left, greaterThanOrEqualTo(24 - 0.01), reason: '$t $text');
-        expect(rect.right, lessThanOrEqualTo(296.01), reason: '$t $text');
+        expect(rect.left, greaterThanOrEqualTo(22 - 0.01), reason: '$t $text');
+        expect(rect.right, lessThanOrEqualTo(298.01), reason: '$t $text');
       }
     }
   });

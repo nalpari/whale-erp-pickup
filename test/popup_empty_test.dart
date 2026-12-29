@@ -64,6 +64,7 @@ double _popupScale(WidgetTester tester) => tester
 
 void main() {
   testWidgets('팝업의 크기와 자리가 시안과 같다', (tester) async {
+    // 본문의 줄 높이는 가이드 값 1.5 라 두 줄이 시안(1.4)보다 2 높다.
     await _font(tester);
     await _show(
       tester,
@@ -76,10 +77,10 @@ void main() {
       ),
     );
     final box = tester.getRect(find.byType(LayerPopup));
-    expect(box.size, const Size(275, 209));
+    expect(box.size, const Size(275, 211));
     final cancel = tester.getRect(find.widgetWithText(AppButton, '취소'));
     final ok = tester.getRect(find.widgetWithText(AppButton, '확인'));
-    expect(cancel.topLeft - box.topLeft, const Offset(24, 125));
+    expect(cancel.topLeft - box.topLeft, const Offset(24, 127));
     expect(ok.bottomRight - box.bottomRight, const Offset(-24, -32));
     expect((cancel.width, ok.left - cancel.right), (109.5, 8));
   });

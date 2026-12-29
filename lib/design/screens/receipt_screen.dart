@@ -31,13 +31,11 @@ class ReceiptSampleScreen extends StatelessWidget {
   final SampleOrder? _order;
   SampleOrder get order => _order ?? sampleDetail;
 
-  static final _pay = AppText.itemName.copyWith(
-    fontSize: 18,
-    letterSpacing: -0.45,
-    fontWeight: FontWeight.w700,
-    color: AppColors.pay,
+  static final _pay = AppText.nameLarge.copyWith(color: AppColors.pay);
+  static const _pad = EdgeInsets.symmetric(
+    horizontal: AppSpace.edge,
+    vertical: 20,
   );
-  static const _pad = EdgeInsets.fromLTRB(24, 20, 24, 20);
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +228,6 @@ class _Menus extends StatelessWidget {
   final List<SampleCartLine> lines;
 
   static const _gap = 14.0;
-  static const _side = 24.0;
   static const _aligns = [
     Alignment.centerRight,
     Alignment.center,
@@ -279,7 +276,7 @@ class _Menus extends StatelessWidget {
           );
         }
       }
-      final room = box.maxWidth - _side * 2;
+      final room = box.maxWidth - AppSpace.edge * 2;
       final numbers = widths.reduce((a, b) => a + b);
       final beside =
           room - numbers - _gap * 3 >=
@@ -327,7 +324,12 @@ class _Menus extends StatelessWidget {
 
       Widget block(double top, double bottom, List<Widget> children) =>
           Container(
-            padding: EdgeInsets.fromLTRB(_side, top, _side, bottom),
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.edge,
+              top,
+              AppSpace.edge,
+              bottom,
+            ),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: AppColors.tabLine)),
             ),

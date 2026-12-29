@@ -235,9 +235,9 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
           hasScrollBody: false,
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              22,
+              AppSpace.edge,
               24,
-              22,
+              AppSpace.edge,
               24 + MediaQuery.paddingOf(context).bottom,
             ),
             child: Center(
@@ -261,7 +261,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
   );
 
   Widget _store() => Container(
-    padding: const EdgeInsets.fromLTRB(24, 32, 24, 22),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 32, AppSpace.edge, 22),
     decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: AppColors.tabLine)),
     ),
@@ -283,9 +283,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
                     children: [
                       KeepWordsText(
                         sampleCartStore.name,
-                        style: AppText.popupTitle.copyWith(
-                          color: AppColors.ink,
-                        ),
+                        style: AppText.nameLarge,
                       ),
                       const KeepWordsText(
                         sampleCartAddress,
@@ -338,7 +336,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
       title: '주문 상품정보',
       trailing: '테이크아웃',
       line: true,
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 43),
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 43),
       children: [
         for (final row in _rows)
           Reveal(
@@ -378,7 +376,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
     title: '예상 픽업시간',
     star: true,
     line: true,
-    padding: const EdgeInsets.fromLTRB(22, 22, 22, 32),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 22, AppSpace.edge, 32),
     children: [
       for (final row in [pickupMinutes.take(3), pickupMinutes.skip(3)]) ...[
         if (row.first != pickupMinutes.first) const SizedBox(height: 4),
@@ -411,7 +409,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
   Widget _payment() => CartSection(
     key: _payKey,
     title: '결제 수단',
-    padding: const EdgeInsets.fromLTRB(22, 24, 22, 32),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 24, AppSpace.edge, 32),
     children: [
       for (final m in PayMethod.values) ...[
         if (m.index > 0) const SizedBox(height: 10),
@@ -433,7 +431,12 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       CartSection(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          16,
+          AppSpace.edge,
+          24,
+        ),
         children: [
           const KeepPayment(),
           const SizedBox(height: 8),
@@ -446,7 +449,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
       ),
       const ColoredBox(color: AppColors.page, child: SizedBox(height: 1)),
       const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 22),
+        padding: EdgeInsets.symmetric(horizontal: AppSpace.edge),
         child: AppFooter(
           links: [
             ('회사정보', noop),

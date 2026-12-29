@@ -88,9 +88,9 @@ class _LeaveSampleScreenState extends State<LeaveSampleScreen> {
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(
-            22,
+            AppSpace.edge,
             10,
-            22,
+            AppSpace.edge,
             22 + MediaQuery.paddingOf(context).bottom,
           ),
           child: _body(),
@@ -106,10 +106,7 @@ class _LeaveSampleScreenState extends State<LeaveSampleScreen> {
       const SizedBox(height: 26),
       Semantics(
         header: true,
-        child: KeepWordsText(
-          '중복 선택 가능',
-          style: AppText.itemName.copyWith(fontSize: 16, letterSpacing: -0.4),
-        ),
+        child: KeepWordsText('중복 선택 가능', style: AppText.label),
       ),
       const SizedBox(height: 9),
       for (final reason in _reasons)

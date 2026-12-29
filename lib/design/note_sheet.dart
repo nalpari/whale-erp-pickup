@@ -187,7 +187,7 @@ class _WriteSheetState extends State<_WriteSheet> {
       child: LayerSheet(
         title: '요청사항 직접 입력',
         bottom: Row(
-          spacing: 6,
+          spacing: AppSpace.buttons,
           children: [
             Expanded(
               child: AppButton.look(

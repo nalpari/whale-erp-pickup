@@ -44,7 +44,12 @@ class OrderDoneSampleScreen extends StatelessWidget {
                   child: SizedBox(height: 10),
                 ),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(22, 25, 22, 17),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.edge,
+                    25,
+                    AppSpace.edge,
+                    17,
+                  ),
                   decoration: const BoxDecoration(
                     border: Border(top: _line, bottom: _line),
                   ),
@@ -63,7 +68,7 @@ class OrderDoneSampleScreen extends StatelessWidget {
 
   Widget _top() => Container(
     // 시안의 선은 여백 안에 있어 아래 여백 42 에서 1 을 뺀다.
-    padding: const EdgeInsets.fromLTRB(22, 22, 22, 41),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 22, AppSpace.edge, 41),
     decoration: const BoxDecoration(border: Border(bottom: _line)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,11 +103,7 @@ class OrderDoneSampleScreen extends StatelessWidget {
 
   Widget _pickup() {
     // 줄 높이가 1.5 면 세 줄이 사진(114)보다 높아진다.
-    final label = AppText.item.copyWith(
-      fontSize: 16,
-      height: 1.25,
-      letterSpacing: -0.4,
-    );
+    final label = AppText.row.copyWith(height: 1.25);
     // 시안은 글 앞의 빈칸 세 개로 숫자와 왼쪽을 맞췄다.
     const indent = EdgeInsets.only(left: 10);
     return MergeSemantics(
@@ -146,7 +147,7 @@ class OrderDoneSampleScreen extends StatelessWidget {
   }
 
   Widget _info() => Container(
-    padding: const EdgeInsets.fromLTRB(22, 24, 22, 23),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 24, AppSpace.edge, 23),
     decoration: const BoxDecoration(border: Border(bottom: _line)),
     child: Column(
       spacing: 8,
@@ -180,13 +181,13 @@ class OrderDoneSampleScreen extends StatelessWidget {
 
   Widget _buttons(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(
-      22,
+      AppSpace.edge,
       24,
-      22,
+      AppSpace.edge,
       max(32, MediaQuery.paddingOf(context).bottom),
     ),
     child: Row(
-      spacing: 8,
+      spacing: AppSpace.buttons,
       children: [
         Expanded(
           child: AppButton.look('홈으로', ButtonLook.line, onTap: openHome),

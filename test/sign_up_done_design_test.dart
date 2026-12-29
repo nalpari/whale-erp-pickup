@@ -80,7 +80,7 @@ void main() {
     );
     expect(
       tester.getRect(find.text('회원가입이 완료되었습니다.')),
-      const Rect.fromLTWH(22, 266, 331, 28),
+      const Rect.fromLTWH(22, 265, 331, 30),
     );
     expect(
       tester.getRect(find.byType(WhiteCard)),

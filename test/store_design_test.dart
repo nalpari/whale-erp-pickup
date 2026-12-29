@@ -220,11 +220,11 @@ void main() {
     await _show(tester, _open, size: const Size(375, 2600));
     expect(
       _box(tester, find.text('매장정보')),
-      const Rect.fromLTWH(24, 481, 160.5, 44),
+      const Rect.fromLTWH(22, 481, 161.5, 44),
     );
     expect(
       _box(tester, find.text('찜')),
-      const Rect.fromLTWH(190.5, 481, 160.5, 44),
+      const Rect.fromLTWH(191.5, 481, 161.5, 44),
     );
     expect(tester.getRect(_tab('시그니처')).top, 645);
     expect(tester.getRect(_tab('시그니처')).height, 44);

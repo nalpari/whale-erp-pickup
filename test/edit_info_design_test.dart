@@ -305,7 +305,7 @@ void main() {
       final cancel = rect(_button('취소'));
       final ok = rect(_button('비밀번호 재설정'));
       expect((cancel.top, cancel.left), (815, 24));
-      expect((ok.top, ok.right, ok.left - cancel.right), (815, 351, 6));
+      expect((ok.top, ok.right, ok.left - cancel.right), (815, 351, 8));
       // 지우기와 눈 아이콘은 누르는 칸이 44 이고 겹치지 않는다.
       final clear = tester.getRect(find.byType(ClearButton));
       final eye = tester.getRect(find.bySemanticsLabel('$label 보기'));
@@ -386,9 +386,10 @@ void main() {
     testWidgets('시안과 자리가 같다', (tester) async {
       await _open(tester, reset);
       Rect rect(Finder f) => tester.getRect(f).translate(0, 54);
-      expect(rect(find.byType(LayerSheet)).top, closeTo(442, 3));
-      expect(rect(_field('비밀번호')).top, closeTo(566, 3));
-      expect(rect(_field('비밀번호 확인')).top, closeTo(699, 2));
+      // 칸의 자리에는 위의 이름(21)과 사이(8)가 들어 있다.
+      expect(rect(find.byType(LayerSheet)).top, closeTo(449, 3));
+      expect(rect(_field('비밀번호')).top, closeTo(568 - 29, 1));
+      expect(rect(_field('비밀번호 확인')).top, closeTo(699 - 29, 2));
       expect(rect(_button('저장')).top, 815);
     });
 

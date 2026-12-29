@@ -13,7 +13,7 @@ class DockScroll extends StatefulWidget {
     super.key,
     required this.slot,
     required this.button,
-    this.side = 22,
+    this.side = AppSpace.edge,
     required this.child,
   });
 

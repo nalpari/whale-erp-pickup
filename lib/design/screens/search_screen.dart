@@ -155,7 +155,7 @@ class _SearchSampleScreenState extends State<SearchSampleScreen>
           bottom: 25, // 카드의 줄 높이가 시안보다 3 길다.
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
               child: SectionTitle('매장', count: stores.length),
             ),
             const SizedBox(height: 18),

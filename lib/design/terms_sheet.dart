@@ -33,7 +33,7 @@ class _TermsSheet extends StatelessWidget {
   Widget build(BuildContext context) => LayerSheet(
     title: title,
     bottom: Row(
-      spacing: 6,
+      spacing: AppSpace.buttons,
       children: [
         if (ask)
           Expanded(

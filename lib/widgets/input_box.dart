@@ -114,7 +114,7 @@ class _InputBoxState extends State<InputBox> {
             ExcludeSemantics(
               child: InputTitle(widget.label, required: widget.required),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.label),
             _box(),
           ],
         )

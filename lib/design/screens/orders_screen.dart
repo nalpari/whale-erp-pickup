@@ -56,7 +56,12 @@ class _OrdersSampleScreenState extends State<OrdersSampleScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 23),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          12,
+          AppSpace.edge,
+          23,
+        ),
         decoration: const BoxDecoration(
           color: Colors.white,
           border: Border(bottom: BorderSide(color: AppColors.tabLine)),
@@ -132,7 +137,7 @@ class _OrdersSampleScreenState extends State<OrdersSampleScreen> {
         icon: 'empty_orders',
         message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.',
         // 위 선(1)과 마지막 줄의 글자 아래 여백(5)을 더해, 보이는 위아래 여백이 같다.
-        padding: EdgeInsets.fromLTRB(22, 30, 22, 24),
+        padding: EdgeInsets.fromLTRB(AppSpace.edge, 30, AppSpace.edge, 24),
       ),
     ),
   );

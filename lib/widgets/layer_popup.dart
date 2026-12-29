@@ -39,7 +39,12 @@ class LayerPopup extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Padding(
         // 시안은 글자의 위아래 여백을 뺀 간격이다. 줄 높이의 여백만큼 줄인다.
-        padding: const EdgeInsets.fromLTRB(24, 25, 24, 32),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.layer,
+          25,
+          AppSpace.layer,
+          32,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -64,7 +69,7 @@ class LayerPopup extends StatelessWidget {
             ),
             const SizedBox(height: 27),
             Row(
-              spacing: 8,
+              spacing: AppSpace.buttons,
               children: [
                 if (cancel case final cancel?)
                   Expanded(

@@ -373,11 +373,7 @@ class OrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final option = AppText.itemSub.copyWith(color: AppColors.ink);
-    final totalStyle = AppText.itemName.copyWith(
-      fontSize: 18,
-      letterSpacing: -0.45,
-      fontWeight: FontWeight.w700,
-    );
+    final totalStyle = AppText.nameLarge;
     return AnimatedContainer(
       duration: AppMotion.move(context, AppMotion.reveal),
       curve: AppMotion.curve,
@@ -540,13 +536,23 @@ class HistoryTile extends StatelessWidget {
       Column(
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(22, 25, 22, 17),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.edge,
+              25,
+              AppSpace.edge,
+              17,
+            ),
             decoration: const BoxDecoration(border: Border(bottom: _line)),
             child: OrderSteps(current: step, canceled: canceled),
           ),
           Padding(
             // 뱃지가 있으면 글이 사진보다 4 넘게 내려온다. 사진 아래에 4 를 더해 맞춘다.
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 19),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.edge,
+              24,
+              AppSpace.edge,
+              19,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 28,

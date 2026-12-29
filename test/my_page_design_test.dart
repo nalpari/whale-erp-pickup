@@ -119,8 +119,9 @@ void main() {
         reason: name,
       );
     }
-    expect(tester.getRect(_text('로그아웃')).left, 26);
-    expect(tester.getRect(_text('2.116.0')).right, 349);
+    // 좌우 여백은 가이드 값이다(시안은 왼쪽 26, 값의 오른쪽 26).
+    expect(tester.getRect(_text('로그아웃')).left, 22);
+    expect(tester.getRect(_text('2.116.0')).right, 353);
   });
 
   testWidgets('머리줄 아래 선은 스크롤해도 없고 다른 탭에는 그대로 있다', (tester) async {

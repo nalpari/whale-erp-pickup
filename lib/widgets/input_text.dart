@@ -6,18 +6,10 @@ import 'motion.dart';
 
 /// 입력칸 · 묶음의 이름. [required] 면 붉은 * 를 붙이고 낭독기는 「필수」라고 읽는다.
 class InputTitle extends StatelessWidget {
-  const InputTitle(
-    this.text, {
-    super.key,
-    this.required = false,
-    this.large = false,
-  });
+  const InputTitle(this.text, {super.key, this.required = false});
 
   final String text;
   final bool required;
-
-  /// 바텀시트의 칸 이름. 글자가 15 이고 * 도 굵다.
-  final bool large;
 
   @override
   Widget build(BuildContext context) => KeepWordsText.rich(
@@ -28,14 +20,14 @@ class InputTitle extends StatelessWidget {
           TextSpan(
             text: ' *',
             style: TextStyle(
-              fontWeight: large ? null : FontWeight.w400,
+              fontWeight: FontWeight.w400,
               color: AppColors.alert,
             ),
           ),
       ],
     ),
     semanticsLabel: required ? '$text, 필수' : text,
-    style: (large ? AppText.item : AppText.itemSub).copyWith(
+    style: AppText.itemSub.copyWith(
       fontWeight: FontWeight.w600,
       color: AppColors.sub,
     ),

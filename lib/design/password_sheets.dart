@@ -53,7 +53,7 @@ class _Frame extends StatelessWidget {
       title: title,
       scrollAll: MediaQuery.textScalerOf(context).scale(10) > 15,
       bottom: Row(
-        spacing: 6,
+        spacing: AppSpace.buttons,
         children: [
           Expanded(
             child: AppButton.look(
@@ -212,11 +212,9 @@ class _ResetSheetState extends State<_ResetSheet> {
     String? error,
     required TextInputAction action,
   }) => [
-    // 이름은 입력칸이 함께 읽는다.
-    ExcludeSemantics(child: InputTitle(label, required: true, large: true)),
-    const SizedBox(height: 16 - itemTrim),
     InputBox(
       label: label,
+      showLabel: true,
       required: true,
       hint: hint,
       password: true,

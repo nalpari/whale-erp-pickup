@@ -97,7 +97,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 32, AppSpace.edge, 0),
         child: Semantics(
           header: true,
           child: KeepWordsText(title, style: AppText.title),
@@ -105,14 +105,19 @@ class _ComponentsPageState extends State<ComponentsPage> {
       ),
       for (final (name, part) in parts) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            24,
+            AppSpace.edge,
+            12,
+          ),
           child: KeepWordsText(name, style: AppText.small),
         ),
         // 머리줄과 하단 메뉴는 폰 너비를 다 쓴다.
         part is TopNav || part is BottomNav
             ? part
             : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
                 child: part,
               ),
       ],

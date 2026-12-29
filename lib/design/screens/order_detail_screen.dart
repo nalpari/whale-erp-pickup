@@ -37,11 +37,7 @@ class OrderDetailSampleScreen extends StatelessWidget {
   SampleOrder get order => _order ?? sampleDetail;
 
   static const _line = BorderSide(color: AppColors.tabLine);
-  static final _strong = AppText.itemName.copyWith(
-    fontSize: 18,
-    letterSpacing: -0.45,
-    fontWeight: FontWeight.w700,
-  );
+  static const _strong = AppText.nameLarge;
   static final _sub = AppText.item.copyWith(color: AppColors.sub);
 
   @override
@@ -101,11 +97,16 @@ class OrderDetailSampleScreen extends StatelessWidget {
       _box(
         bottom: false,
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 27),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            17,
+            AppSpace.edge,
+            26,
+          ),
           child: KeepWordsText(
             '제조를 마친 메뉴는 1시간 동안 보관하고, 시간이 지나면 위생과 안전을 위해 폐기해요. '
             '고객 사정으로 받아 가지 않은 메뉴는 다시 만들거나 환불해 드릴 수 없어요.',
-            style: _sub.copyWith(height: 1.4),
+            style: _sub,
           ),
         ),
       ),
@@ -123,7 +124,7 @@ class OrderDetailSampleScreen extends StatelessWidget {
 
   static Widget _titled(String title, Widget child) => _box(
     Padding(
-      padding: const EdgeInsets.fromLTRB(24, 23, 24, 17),
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 23, AppSpace.edge, 17),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
@@ -139,8 +140,8 @@ class OrderDetailSampleScreen extends StatelessWidget {
   );
 
   Widget _number() => Container(
-    // 누르는 칸(44)이 아이콘(24)보다 넓어 오른쪽 여백 22 에서 10 을 뺀다.
-    padding: const EdgeInsets.fromLTRB(22, 8, 12, 7),
+    // 누르는 칸(44)이 아이콘(24)보다 넓어 오른쪽 여백에서 10 을 뺀다.
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 8, AppSpace.edge - 10, 7),
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: _line),
@@ -169,7 +170,12 @@ class OrderDetailSampleScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 25, 22, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            25,
+            AppSpace.edge,
+            0,
+          ),
           child: OrderSteps(
             current: order.step,
             times: order.times,
@@ -177,7 +183,12 @@ class OrderDetailSampleScreen extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 43, 24, 23),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            43,
+            AppSpace.edge,
+            23,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -217,7 +228,7 @@ class OrderDetailSampleScreen extends StatelessWidget {
   static Widget _amount(String name, int amount, Color color) {
     final style = _strong.copyWith(color: color);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 17, 24, 16),
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 17, AppSpace.edge, 16),
       child: CartPair(name, won(amount), style: style, value: style),
     );
   }
@@ -234,7 +245,12 @@ class _Menu extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          24,
+          AppSpace.edge,
+          10,
+        ),
         child: _Priced(
           name: KeepWordsText(
             line.name,
@@ -246,7 +262,12 @@ class _Menu extends StatelessWidget {
       ),
       if (line.options.isNotEmpty)
         Container(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 17),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            18,
+            AppSpace.edge,
+            17,
+          ),
           decoration: const BoxDecoration(
             border: Border(top: OrderDetailSampleScreen._line),
           ),

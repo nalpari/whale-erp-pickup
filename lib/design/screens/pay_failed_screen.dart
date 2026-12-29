@@ -46,9 +46,9 @@ class _PayFailedSampleScreenState extends State<PayFailedSampleScreen> {
             hasScrollBody: false,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                22,
+                AppSpace.edge,
                 24,
-                22,
+                AppSpace.edge,
                 24 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Center(

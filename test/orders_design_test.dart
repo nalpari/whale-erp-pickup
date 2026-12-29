@@ -379,7 +379,8 @@ void main() {
       }
       final button = tester.getRect(find.byType(AppButton));
       expect(button.top, closeTo(125 + 87 + 125, 1.6));
-      expect(button.size, const Size(327, 52));
+      // 좌우 여백은 가이드 값 22 다(시안은 24).
+      expect(button.size, const Size(331, 52));
       final icon = tester.getRect(
         find.descendant(
           of: find.byType(RefreshButton),

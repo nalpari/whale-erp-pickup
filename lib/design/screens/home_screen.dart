@@ -134,7 +134,7 @@ class _HomeSampleScreenState extends State<HomeSampleScreen>
     bottom: 21, // 카드의 누르는 칸이 시안보다 7 길다.
     children: [
       const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 22),
+        padding: EdgeInsets.symmetric(horizontal: AppSpace.edge),
         child: SectionTitle('나의 주문내역'),
       ),
       const SizedBox(height: 18),

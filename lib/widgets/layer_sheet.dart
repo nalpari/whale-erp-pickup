@@ -79,7 +79,7 @@ class LayerSheet extends StatelessWidget {
 class SheetBase extends StatelessWidget {
   const SheetBase({
     super.key,
-    this.side = 24,
+    this.side = AppSpace.layer,
     this.bottom,
     required this.children,
   });

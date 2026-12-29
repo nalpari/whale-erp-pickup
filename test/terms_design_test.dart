@@ -88,7 +88,7 @@ void main() {
       // 시안의 자리에서 가짜 상태바 54 를 뺀다. 줄은 109 에서 시작하고 높이는 72 다.
       final row = tester.getRect(_row(i)).translate(0, 54);
       expect((row.top, row.height), (109.0 + 72 * i, 72));
-      expect(tester.getRect(_text(name)).left, 26);
+      expect(tester.getRect(_text(name)).left, 22);
     }
     expect(find.byType(BottomNav), findsNothing);
   });

@@ -26,9 +26,6 @@ import 'settings_screen.dart';
 import 'sign_up_done_screen.dart';
 import 'sign_up_screen.dart';
 
-/// 화면 좌우 여백.
-const _side = 22.0;
-
 /// 새 화면을 만드는 사람이 같은 모양을 내도록 시안의 공통 규칙을 모은 화면.
 /// 색 · 글자 · 시간은 코드의 값을 읽어 보이므로 값을 바꾸면 여기도 함께 바뀐다.
 class GuideScreen extends StatefulWidget {
@@ -43,7 +40,7 @@ class _GuideScreenState extends State<GuideScreen> {
     '시안과 나란히 놓고 비교했습니다.',
     '이미 있는 컴포넌트를 새로 만들지 않았습니다.',
     '색과 움직이는 시간을 화면에 직접 넣지 않았습니다.',
-    '좌우 여백은 22이고, 묶음 사이에 회색 띠 10이 있습니다.',
+    '좌우 여백은 22이고(팝업과 바텀시트 안은 24), 묶음 사이에 회색 띠 10이 있습니다.',
     '파란 버튼은 한 화면에 하나입니다.',
     '누르는 칸은 모두 44 이상입니다.',
     '비었을 때, 오류일 때, 글이 길 때를 모두 만들었습니다.',
@@ -101,13 +98,20 @@ class _GuideScreenState extends State<GuideScreen> {
       for (final (i, (title, body)) in const [
         ('비슷한 화면을 먼저 엽니다', '아래 목록에서 만들 화면과 가장 비슷한 것을 열고 배치를 따릅니다.'),
         ('컴포넌트를 가져다 씁니다', '없는 것만 새로 만들고, 만든 것은 컴포넌트 화면에도 추가합니다.'),
-        ('정해진 값만 씁니다', '색은 AppColors, 글자는 AppText, 움직임은 AppMotion에 있습니다.'),
+        (
+          '정해진 값만 씁니다',
+          '색은 AppColors, 글자는 AppText, 간격은 AppSpace, 움직임은 AppMotion에 있습니다.',
+        ),
         ('확인 목록으로 마칩니다', '이 화면 맨 아래의 목록을 모두 확인합니다.'),
       ].indexed)
         _Step(i + 1, title, body),
       const _Rule(
         '모양과 문구는 시안을, 동작은 명세를 따릅니다. 둘이 다르면 시안대로 만들고 '
         '계획 문서의 「개발할 때 적용할 것」에 기록합니다.',
+      ),
+      const _Rule(
+        '간격과 글자 모양이 시안과 이 가이드에서 다르면 가이드의 값을 따릅니다. '
+        '예를 들어 시안의 좌우 여백이 24여도 화면에는 22를 씁니다.',
       ),
       const _Label('비슷한 화면 열기'),
     ],
@@ -157,11 +161,19 @@ class _GuideScreenState extends State<GuideScreen> {
 
   Widget _texts() => const _Section(
     '글자',
-    lead: '글꼴은 Pretendard 하나이고, 크기는 여섯 가지 안에서 선택합니다.',
+    lead: '글꼴은 Pretendard 하나이고, 본문의 크기는 20, 18, 16, 15, 14, 13 안에서 선택합니다.',
     children: [
       _Specimen('주변 점포', AppText.headline, 'headline', '묶음과 바텀시트의 제목'),
       _Specimen('로그아웃하시겠습니까?', AppText.popupTitle, 'popupTitle', '팝업의 제목'),
-      _Specimen('힘이나는커피생활 무교점', AppText.itemName, 'itemName', '점포와 메뉴의 이름'),
+      _Specimen(
+        '스위츠 복숭아 아이스티',
+        AppText.nameLarge,
+        'nameLarge',
+        '점포와 메뉴의 큰 이름, 총금액',
+      ),
+      _Specimen('음료 사이즈', AppText.label, 'label', '묶음 안의 작은 제목'),
+      _Specimen('환경설정', AppText.row, 'row', '메뉴 줄, 주문 단계'),
+      _Specimen('힘이나는커피생활 무교점', AppText.itemName, 'itemName', '목록의 점포와 메뉴 이름'),
       _Specimen('선택한 위치에서 가까운 매장', AppText.item, 'item', '본문'),
       _Specimen(
         '아메리카노, 요거트, 쿠키',
@@ -174,6 +186,7 @@ class _GuideScreenState extends State<GuideScreen> {
         '두 줄이 될 수 있는 글은 KeepWordsText로 씁니다. 줄이 단어 중간에서 끊기지 않습니다. '
         '고객이 입력한 글만 Text로 씁니다.',
       ),
+      _Rule('뱃지 12와 하단 메뉴 10처럼 컴포넌트 안에 있는 크기는 화면에 따로 쓰지 않습니다.'),
       _Rule('굵기는 400, 500, 600, 700만 있습니다. 크기를 바꾸면 자간도 크기의 -2.5%로 맞춥니다.'),
     ],
   );
@@ -186,12 +199,12 @@ class _GuideScreenState extends State<GuideScreen> {
     children: [
       const _Label('간격'),
       for (final (size, use) in const [
-        (6.0, '바텀시트의 나란한 버튼 사이, 필터 사이'),
-        (8.0, '입력칸 이름과 입력칸 사이, 화면과 팝업의 나란한 버튼 사이'),
+        (6.0, '필터와 탭처럼 나란한 선택 칸 사이'),
+        (AppSpace.buttons, '나란한 버튼 사이, 입력칸 이름과 입력칸 사이'),
         (10.0, '묶음과 묶음 사이의 회색 띠'),
         (16.0, '입력칸과 다음 입력칸 사이'),
-        (22.0, '화면의 좌우, 묶음의 위'),
-        (24.0, '팝업과 바텀시트 안의 좌우'),
+        (AppSpace.edge, '화면의 좌우. AppSpace.edge'),
+        (AppSpace.layer, '팝업과 바텀시트 안의 좌우, 머리줄의 좌우. AppSpace.layer'),
       ])
         _Measure(
           size,
@@ -284,7 +297,7 @@ class _GuideScreenState extends State<GuideScreen> {
       _Part(
         '두 개를 나란히: 왼쪽이 취소, 오른쪽이 진행',
         Row(
-          spacing: 8,
+          spacing: AppSpace.buttons,
           children: [
             Expanded(child: AppButton.look('취소', ButtonLook.line, onTap: noop)),
             Expanded(
@@ -498,7 +511,12 @@ class _Section extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: EdgeInsets.fromLTRB(_side, 32, _side, tail == null ? 16 : 0),
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          32,
+          AppSpace.edge,
+          tail == null ? 16 : 0,
+        ),
         child: _body(),
       ),
       ?tail,

@@ -207,15 +207,7 @@ class SettingRow extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            Expanded(
-              child: KeepWordsText(
-                name,
-                style: AppText.itemName.copyWith(
-                  fontSize: 16,
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ),
+            Expanded(child: KeepWordsText(name, style: AppText.label)),
             _Switch(value),
           ],
         ),

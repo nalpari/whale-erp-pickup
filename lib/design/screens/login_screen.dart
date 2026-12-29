@@ -59,9 +59,9 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
                 ),
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
-                    22,
+                    AppSpace.edge,
                     64,
-                    22,
+                    AppSpace.edge,
                     22 + MediaQuery.paddingOf(context).bottom,
                   ),
                   child: _form(),
@@ -109,33 +109,30 @@ class _LoginSampleScreenState extends State<LoginSampleScreen> {
       AppButton.look('LOGIN', ButtonLook.dark, onTap: _none),
       // 시안의 간격은 18 · 24. 누르는 칸(44)이 보이는 줄(28)보다 위아래로 8 크다.
       const SizedBox(height: 10),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        // 좁은 폰이나 큰 글자에서는 두 줄이 된다.
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            ToggleOption(
-              '자동 로그인',
-              value: _keep,
-              onChanged: (v) => setState(() => _keep = v),
-            ),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _link('아이디 찾기', FindTab.id),
-                Container(
-                  width: 1,
-                  height: 11,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  color: AppColors.soft,
-                ),
-                _link('비밀번호 찾기', FindTab.password),
-              ],
-            ),
-          ],
-        ),
+      // 좁은 폰이나 큰 글자에서는 두 줄이 된다.
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ToggleOption(
+            '자동 로그인',
+            value: _keep,
+            onChanged: (v) => setState(() => _keep = v),
+          ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _link('아이디 찾기', FindTab.id),
+              Container(
+                width: 1,
+                height: 11,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                color: AppColors.soft,
+              ),
+              _link('비밀번호 찾기', FindTab.password),
+            ],
+          ),
+        ],
       ),
       const SizedBox(height: 16),
       AppButton.look('WHALE ORDER 회원가입', ButtonLook.active, onTap: _none),

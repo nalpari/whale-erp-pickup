@@ -44,7 +44,12 @@ class CartSection extends StatelessWidget {
       children: [
         if (title case final title?)
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 9),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.edge,
+              24,
+              AppSpace.edge,
+              9,
+            ),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: AppColors.soft)),
             ),
@@ -97,13 +102,8 @@ class CartLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: KeepWordsText(
-      text,
-      style: AppText.itemName.copyWith(fontSize: 16, letterSpacing: -0.4),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: KeepWordsText(text, style: AppText.label));
 }
 
 /// [text] 를 한 줄로 그린 너비.

@@ -21,16 +21,18 @@ class StoreInfoSampleScreen extends StatelessWidget {
     header: TopNav(title: '매장정보', onBack: appNav.back),
     sections: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(22, 15, 22, 30),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          15,
+          AppSpace.edge,
+          30,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Semantics(
               header: true,
-              child: KeepWordsText(
-                info.name,
-                style: AppText.popupTitle.copyWith(color: AppColors.ink),
-              ),
+              child: KeepWordsText(info.name, style: AppText.nameLarge),
             ),
             const SizedBox(height: 13),
             if (info.owner case final owner?) _Row('대표자명', [owner]),

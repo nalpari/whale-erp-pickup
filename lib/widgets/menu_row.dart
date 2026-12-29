@@ -25,30 +25,30 @@ class MenuRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool _last;
 
-  static final _style = AppText.item.copyWith(
-    fontSize: 16,
-    letterSpacing: -0.4,
-  );
-
   @override
   Widget build(BuildContext context) {
     final row = Padding(
       // 아래 선(1)까지 더해 시안의 높이가 된다. 마지막 줄은 글자 자리만 시안과 같고 누르는 칸은 60 이다.
-      padding: EdgeInsets.fromLTRB(26, top, 22, _last ? 18 : 23),
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.edge,
+        top,
+        AppSpace.edge,
+        _last ? 18 : 23,
+      ),
       child: Row(
         children: [
           Expanded(
             child: KeepWordsText(
               name,
-              style: _style.copyWith(
+              style: AppText.row.copyWith(
                 fontWeight: _last ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ),
           if (value case final value?)
             Padding(
-              padding: const EdgeInsets.only(left: 12, right: 4),
-              child: Text(value, style: _style),
+              padding: const EdgeInsets.only(left: 12),
+              child: Text(value, style: AppText.row),
             )
           else if (!_last)
             const AppIcon('arrow', size: 24, color: AppColors.ink),
@@ -64,7 +64,7 @@ class MenuRow extends StatelessWidget {
           MergeSemantics(child: row),
         if (!_last)
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 22),
+            padding: EdgeInsets.symmetric(horizontal: AppSpace.edge),
             child: ColoredBox(
               color: AppColors.tabLine,
               child: SizedBox(height: 1),

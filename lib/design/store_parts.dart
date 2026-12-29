@@ -145,9 +145,9 @@ class SampleBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.fromLTRB(
-      22,
+      AppSpace.edge,
       11,
-      22,
+      AppSpace.edge,
       max(12, MediaQuery.paddingOf(context).bottom),
     ),
     decoration: const BoxDecoration(
@@ -164,7 +164,7 @@ class StoreSection extends StatelessWidget {
     super.key,
     this.top = true,
     this.border = true,
-    this.side = 22,
+    this.side = AppSpace.edge,
     this.bottom = 28,
     required this.children,
   });
@@ -629,8 +629,8 @@ class _SnapCardsState extends State<SnapCards> {
         physics: _CardSnap(step),
         // 마지막 카드도 카드 자리에 맞춰 멈춘다.
         padding: EdgeInsets.only(
-          left: 22,
-          right: 22 + room - step * front + gap,
+          left: AppSpace.edge,
+          right: AppSpace.edge + room - step * front + gap,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

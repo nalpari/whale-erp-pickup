@@ -72,7 +72,7 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
   Widget _info() {
     final menu = widget.menu;
     return Container(
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 23),
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 23),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.tabLine)),
       ),
@@ -96,13 +96,7 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
           const SizedBox(height: 9),
           Semantics(
             header: true,
-            child: KeepWordsText(
-              menu.name,
-              style: AppText.popupTitle.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.ink,
-              ),
-            ),
+            child: KeepWordsText(menu.name, style: AppText.nameLarge),
           ),
           if (menu.description.isNotEmpty)
             KeepWordsText(menu.description, style: AppText.itemSub),
@@ -130,7 +124,12 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(22, 23, 22, 15),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          23,
+          AppSpace.edge,
+          15,
+        ),
         decoration: const BoxDecoration(
           border: Border.symmetric(
             horizontal: BorderSide(color: AppColors.soft),
@@ -142,7 +141,12 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.edge,
+          12,
+          AppSpace.edge,
+          20,
+        ),
         child: OptionList(_pick, onChanged: () => setState(() {})),
       ),
     ],

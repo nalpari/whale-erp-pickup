@@ -214,7 +214,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(24, 25, 24, 0),
+        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 25, AppSpace.edge, 0),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: AppColors.rowLine)),
         ),
@@ -227,10 +227,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
               children: [
                 Semantics(
                   header: true,
-                  child: KeepWordsText(
-                    _store.name,
-                    style: AppText.popupTitle.copyWith(color: AppColors.ink),
-                  ),
+                  child: KeepWordsText(_store.name, style: AppText.nameLarge),
                 ),
                 if (!_open) const ClosedBadge(),
               ],
@@ -281,7 +278,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
+            spacing: AppSpace.buttons,
             children: [
               Expanded(
                 child: InfoButton('map_large', '매장정보', onTap: _openInfo),
@@ -307,7 +304,12 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
       for (final (i, (name, menus)) in sampleCategories.indexed)
         Padding(
           // 메뉴 카드는 시안보다 아래가 6 짧아 간격에 6 을 더한다.
-          padding: EdgeInsets.fromLTRB(22, i == 0 ? _titleGap : 22, 22, 6),
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            i == 0 ? _titleGap : 22,
+            AppSpace.edge,
+            6,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -336,7 +338,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
       const SizedBox(height: 22),
       const ColoredBox(color: AppColors.page, child: SizedBox(height: 1)),
       const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 22),
+        padding: EdgeInsets.symmetric(horizontal: AppSpace.edge),
         child: AppFooter(
           links: [
             ('회사정보', noop),
@@ -362,7 +364,7 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) => Tappable(
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 19),
+      padding: const EdgeInsets.only(top: 17, bottom: 18),
       child: Row(
         spacing: 14,
         children: [
@@ -371,7 +373,7 @@ class _Notice extends StatelessWidget {
               text,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppText.itemSub.copyWith(height: 1.4),
+              style: AppText.itemSub,
             ),
           ),
           const AppIcon('next', size: 14, color: AppColors.sub),
@@ -597,7 +599,11 @@ class _PhotosState extends State<_Photos> {
                   ),
               ],
             ),
-            Positioned(right: 24, bottom: 12, child: _PhotoCount(_at + 1)),
+            Positioned(
+              right: AppSpace.edge,
+              bottom: 12,
+              child: _PhotoCount(_at + 1),
+            ),
           ],
         ),
       ),
@@ -728,8 +734,8 @@ class _TabsState extends State<_Tabs> {
     if (!mounted) return;
     final tab = _keys[widget.index].currentContext!.findRenderObject()!;
     final viewport = RenderAbstractViewport.of(tab);
-    final left = viewport.getOffsetToReveal(tab, 0).offset - 22;
-    final right = viewport.getOffsetToReveal(tab, 1).offset + 22;
+    final left = viewport.getOffsetToReveal(tab, 0).offset - AppSpace.edge;
+    final right = viewport.getOffsetToReveal(tab, 1).offset + AppSpace.edge;
     final p = _scroll.position;
     final to = (p.pixels < right ? right : p.pixels)
         .clamp(double.negativeInfinity, left)
@@ -746,7 +752,7 @@ class _TabsState extends State<_Tabs> {
   Widget build(BuildContext context) => SingleChildScrollView(
     controller: _scroll,
     scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge, vertical: 8),
     child: Row(
       spacing: 6,
       children: [

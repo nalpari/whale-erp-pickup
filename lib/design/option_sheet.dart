@@ -56,13 +56,7 @@ class _OptionSheetState extends State<_OptionSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 3,
             children: [
-              KeepWordsText(
-                widget.line.name,
-                style: AppText.popupTitle.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.ink,
-                ),
-              ),
+              KeepWordsText(widget.line.name, style: AppText.nameLarge),
               PriceLine(
                 widget.line.price,
                 widget.line.original,

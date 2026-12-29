@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../navigation/app_nav.dart';
 import '../../navigation/screens.dart';
+import '../../widgets/app_theme.dart';
 import '../../widgets/member_card.dart';
 import '../../widgets/menu_row.dart';
 import '../../widgets/top_nav.dart';
@@ -64,7 +65,12 @@ class _MyPageSampleScreenState extends State<MyPageSampleScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.edge,
+              10,
+              AppSpace.edge,
+              0,
+            ),
             child: MemberCard(
               name: _member.name,
               email: _member.email,

@@ -132,9 +132,9 @@ class _EditInfoSampleScreenState extends State<EditInfoSampleScreen>
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(
+              AppSpace.edge,
               22,
-              22,
-              22,
+              AppSpace.edge,
               22 + MediaQuery.paddingOf(context).bottom,
             ),
             child: _body(),

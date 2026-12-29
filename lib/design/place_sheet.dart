@@ -115,7 +115,7 @@ class _PlaceSheet extends StatelessWidget {
     // 수정 화면은 시안이 아직 없다.
     action: places.isEmpty ? null : const SmallButton.line('수정', onTap: noop),
     bottom: Row(
-      spacing: 6,
+      spacing: AppSpace.buttons,
       children: [
         Expanded(
           child: AppButton.look(

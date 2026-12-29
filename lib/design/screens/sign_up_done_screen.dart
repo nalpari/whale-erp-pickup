@@ -37,29 +37,22 @@ class SignUpDoneSampleScreen extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                22,
+                AppSpace.edge,
                 64,
-                22,
+                AppSpace.edge,
                 22 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Center(child: PickupLogo.dark()),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 31),
                   const KeepWordsText(
                     '회원가입이 완료되었습니다.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      height: 1.4,
-                      leadingDistribution: TextLeadingDistribution.even,
-                      letterSpacing: -0.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.dark,
-                    ),
+                    style: AppText.headline,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 19),
                   WhiteCard(
                     // 시안의 18 · 24 에서 테두리 1 을 뺀다.
                     padding: const EdgeInsets.symmetric(

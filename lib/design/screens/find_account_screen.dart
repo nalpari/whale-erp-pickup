@@ -76,9 +76,9 @@ class _FindAccountSampleScreenState extends State<FindAccountSampleScreen> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.fromLTRB(
+                    AppSpace.edge,
                     22,
-                    22,
-                    22,
+                    AppSpace.edge,
                     22 + MediaQuery.paddingOf(context).bottom,
                   ),
                   child: _body(),

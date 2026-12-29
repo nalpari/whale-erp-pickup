@@ -26,7 +26,7 @@ class OrderSteps extends StatelessWidget {
 
   bool _reached(int i) => !canceled && i <= current;
 
-  static final _name = AppText.item.copyWith(fontSize: 16, letterSpacing: -0.4);
+  static const _name = AppText.row;
 
   @override
   Widget build(BuildContext context) => Semantics(
