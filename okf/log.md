@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-29
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 마지막 주소가 없으면 처음 현재 위치를 읽는 동안 기준 위치 없는 목록을 먼저 보인다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — Android 11 이하 현재 위치를 GPS 와 NETWORK 에 함께 청한다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 처음 현재 위치를 읽는 동안 마지막 주소 기준 목록을 먼저 보인다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 찜을 로그인 회원에 연결했다. `ApiClient` 가 가상 고객 번호(`PICKUP_DEV_CUSTOMER`) 대신 로그인 토큰을 싣는다.
