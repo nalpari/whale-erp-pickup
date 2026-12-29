@@ -5,7 +5,7 @@ import 'app_theme.dart';
 import 'motion.dart';
 
 /// 화면 위 머리줄(Figma 「Top Nav」). 뒤로가기 · 제목 · 장바구니.
-/// 풀팝업은 뒤로가기 대신 오른쪽 끝에 X 를 보인다(NAV-02).
+/// 풀팝업은 뒤로가기 대신 오른쪽 끝에 X 를 보인다(NAV-02). [center] 면 제목이 화면 가운데에 온다.
 /// 뒤로가기와 닫기는 직접 처리하지 않고 [onBack] · [onClose] 로 공통 함수를 받는다.
 class TopNav extends StatelessWidget {
   const TopNav({
@@ -15,7 +15,9 @@ class TopNav extends StatelessWidget {
     this.cartCount = 0,
     this.onCart,
     this.onClose,
-  }) : assert(onBack == null || onClose == null);
+    this.center = false,
+  }) : assert(onBack == null || onClose == null),
+       assert(!center || onClose != null);
 
   final String title;
 
@@ -29,12 +31,19 @@ class TopNav extends StatelessWidget {
   /// 있으면 오른쪽 끝에 X 를 보인다.
   final VoidCallback? onClose;
 
+  /// 제목을 가운데에 놓는다. X 가 있을 때만 쓴다.
+  final bool center;
+
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 54),
     color: Colors.white,
     padding: EdgeInsets.only(
-      left: onBack == null ? 24 : 14,
+      left: center
+          ? 18
+          : onBack == null
+          ? 24
+          : 14,
       // X(32)는 누르는 칸(44) 가운데에 있어 6 을 빼야 여백 24 에 맞는다.
       right: onClose == null ? 24 : 18,
     ),
@@ -54,11 +63,14 @@ class TopNav extends StatelessWidget {
           ),
           const SizedBox(width: 10),
         ],
+        // 오른쪽 X 만큼 왼쪽을 비워 제목을 화면 가운데에 맞춘다.
+        if (center) const SizedBox(width: 44),
         Expanded(
           child: Semantics(
             header: true,
             child: Text(
               title,
+              textAlign: center ? TextAlign.center : null,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

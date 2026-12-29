@@ -244,6 +244,15 @@ class _ComponentsPageState extends State<ComponentsPage> {
   List<_Part> _buttons() => [
     for (final look in ButtonLook.values)
       (_looks[look]!, AppButton.look('LOGIN', look, onTap: _none)),
+    (
+      '아이콘이 있는 버튼',
+      AppButton.look(
+        '전자 영수증 다운로드',
+        ButtonLook.dark,
+        asset: 'download',
+        onTap: _none,
+      ),
+    ),
   ];
 
   List<_Part> _selects() => [
@@ -302,6 +311,10 @@ class _ComponentsPageState extends State<ComponentsPage> {
       ),
     ),
     ('머리줄 — 풀팝업은 오른쪽 끝에 X', const TopNav(title: '주소검색', onClose: _none)),
+    (
+      '머리줄 — 가운데 제목과 X',
+      const TopNav(title: '전자 영수증', center: true, onClose: _none),
+    ),
     (
       '하단 메뉴',
       BottomNav(

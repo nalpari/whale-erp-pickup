@@ -139,14 +139,14 @@ void main() {
     await _show(tester, const ComponentsPage());
     for (final (type, count) in [
       (InputBox, 6),
-      (AppButton, 13), // 팝업의 버튼 넷과 [팝업 열기], 바텀시트의 버튼 하나.
+      (AppButton, 14), // 팝업의 버튼 넷과 [팝업 열기], 바텀시트의 버튼 하나.
       (LayerPopup, 3),
       (EmptyView, 4),
       (CheckOption, 2),
       (ToggleOption, 2),
       (RadioOption<int>, 2),
       (SegmentTab, 1),
-      (TopNav, 2),
+      (TopNav, 3),
       (BottomNav, 1),
       (CountStepper, 2), // 주문 카드 안에 하나 더 있다.
       (AppFooter, 1),

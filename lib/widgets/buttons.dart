@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_icon.dart';
 import 'app_theme.dart';
 import 'keep_words.dart';
 import 'motion.dart';
@@ -40,29 +41,40 @@ enum ButtonLook {
 /// 높이 52 의 넓은 버튼. [onTap] 이 없으면 꺼진 모양이다.
 class AppButton extends StatelessWidget {
   const AppButton(this.text, {super.key, this.onTap, this.icon})
-    : _back = AppColors.primary,
+    : asset = null,
+      _back = AppColors.primary,
       _fore = Colors.white,
       _border = null,
       _look = null;
 
   const AppButton.outline(this.text, {super.key, this.onTap, this.icon})
-    : _back = Colors.white,
+    : asset = null,
+      _back = Colors.white,
       _fore = AppColors.ink,
       _border = AppColors.fieldLine,
       _look = null;
 
   /// 시안 모양. 누르는 동안 살짝 작아진다.
-  AppButton.look(this.text, ButtonLook look, {super.key, this.onTap, this.icon})
-    : _back = look.back,
-      _fore = look.fore,
-      _border = look.border,
-      _look = look;
+  AppButton.look(
+    this.text,
+    ButtonLook look, {
+    super.key,
+    this.onTap,
+    this.asset,
+  }) : icon = null,
+       _back = look.back,
+       _fore = look.fore,
+       _border = look.border,
+       _look = look;
 
   final String text;
   final VoidCallback? onTap;
 
   /// 글자 앞 아이콘.
   final IconData? icon;
+
+  /// 글자 앞에 놓을 `assets/icons/` 의 24 크기 아이콘. 글자와 같은 색이다.
+  final String? asset;
   final Color _back;
   final Color _fore;
   final Color? _border;
@@ -97,7 +109,20 @@ class AppButton extends StatelessWidget {
             letterSpacing: look == null ? null : fontSize * -0.025,
           ),
         ),
-        child: icon == null
+        child: asset != null
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  AppIcon(
+                    asset!,
+                    size: 24,
+                    color: onTap == null ? AppColors.muted : _fore,
+                  ),
+                  Flexible(child: KeepWordsText(text)),
+                ],
+              )
+            : icon == null
             // 고객 앱이 쓰는 기존 버튼은 줄바꿈을 바꾸지 않는다.
             ? look == null
                   ? Text(text, textAlign: TextAlign.center)

@@ -54,10 +54,13 @@ abstract final class AppColors {
   static const step = Color(0xFF2F83E4);
   static const stepNext = Color(0xFFBABFC9);
 
+  /// 주문상세(Figma 44:1896)의 예상 픽업 시각.
+  static const pickupTime = Color(0xFFE6854A);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 
-  /// 준비중 점포의 사진 위 어둠.
+  /// 준비중 점포와 취소한 주문의 사진 위 어둠.
   static const closed = Color(0x99000000);
 
   /// 준비중 점포의 매장 사진 위 띠.

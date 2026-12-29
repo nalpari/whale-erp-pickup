@@ -17,6 +17,9 @@ abstract final class AppMotion {
   /// 칸이 펼쳐지거나 줄이 접혀 사라지는 시간.
   static const reveal = Duration(milliseconds: 200);
 
+  /// 새로고침 아이콘이 한 바퀴 도는 시간.
+  static const spin = Duration(milliseconds: 400);
+
   /// 숫자나 아이콘이 한 번 커지는 시간. 돌아오는 시간도 같다.
   static const badge = Duration(milliseconds: 100);
 

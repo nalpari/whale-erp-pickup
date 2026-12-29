@@ -7,6 +7,7 @@ import 'count_stepper.dart';
 import 'format.dart';
 import 'keep_words.dart';
 import 'motion.dart';
+import 'order_steps.dart';
 import 'small_button.dart';
 
 /// 다시 주문할 점포 카드(Figma 「Product_reorder」).
@@ -204,7 +205,7 @@ class SearchTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Photo(photo, closed: closed),
+          _Photo(photo, cover: closed ? '준비중' : null),
           const SizedBox(height: 10),
           Column(
             children: [
@@ -497,6 +498,93 @@ class AddMenuButton extends StatelessWidget {
   );
 }
 
+/// 주문내역의 주문 하나(Figma 25:2107). 화면 너비를 다 쓰는 흰 묶음이다.
+class HistoryTile extends StatelessWidget {
+  const HistoryTile({
+    super.key,
+    required this.photo,
+    required this.date,
+    required this.summary,
+    required this.store,
+    required this.step,
+    this.canceled = false,
+    this.onTap,
+  });
+
+  final Widget photo;
+
+  /// 「26.11.04 09:18」.
+  final String date;
+
+  /// 「코튼크림말차라떼 3개」.
+  final String summary;
+  final String store;
+
+  /// [OrderSteps.names] 가운데 지금 단계의 자리. 끝나지 않았으면 그 상태의 뱃지가 보인다.
+  final int step;
+
+  /// 사진 위에 「주문취소」를 겹치고 단계를 모두 회색으로 보인다.
+  final bool canceled;
+  final VoidCallback? onTap;
+
+  static const _line = BorderSide(color: AppColors.tabLine);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: _line, bottom: _line),
+    ),
+    child: _tappable(
+      onTap,
+      Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(22, 25, 22, 17),
+            decoration: const BoxDecoration(border: Border(bottom: _line)),
+            child: OrderSteps(current: step, canceled: canceled),
+          ),
+          Padding(
+            // 뱃지가 있으면 글이 사진보다 4 넘게 내려온다. 사진 아래에 4 를 더해 맞춘다.
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 19),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 28,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: _Photo(photo, cover: canceled ? '주문취소' : null),
+                ),
+                Expanded(child: _texts()),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _texts() {
+    final badge = !canceled && step < orderBadges.length
+        ? orderBadges[step]
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(height: badge == null ? 3 : 8),
+        if (badge != null) ...[
+          Badges([badge], tall: true),
+          const SizedBox(height: 7),
+        ],
+        Text(date, style: AppText.itemSub),
+        KeepWordsText(summary, style: AppText.itemName),
+        const SizedBox(height: 6),
+        PlaceName(store, style: AppText.item.copyWith(color: AppColors.sub)),
+      ],
+    );
+  }
+}
+
 Widget _tappable(VoidCallback? onTap, Widget child) =>
     onTap == null ? child : Tappable(onTap: onTap, child: child);
 
@@ -528,7 +616,7 @@ class _PhotoRow extends StatelessWidget {
       children: [
         Column(
           children: [
-            _Photo(photo, closed: closed),
+            _Photo(photo, cover: closed ? '준비중' : null),
             ?under,
           ],
         ),
@@ -548,12 +636,14 @@ class _PhotoRow extends StatelessWidget {
 }
 
 class _Photo extends StatelessWidget {
-  const _Photo(this.child, {this.closed = false});
+  const _Photo(this.child, {this.cover});
 
   static const size = 84.0;
 
   final Widget child;
-  final bool closed;
+
+  /// 있으면 사진을 어둡게 하고 이 글을 겹친다.
+  final String? cover;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -566,7 +656,7 @@ class _Photo extends StatelessWidget {
           ExcludeSemantics(
             child: ColoredBox(color: AppColors.page, child: child),
           ),
-          if (closed)
+          if (cover case final cover?)
             ColoredBox(
               color: AppColors.closed,
               child: Padding(
@@ -574,7 +664,7 @@ class _Photo extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '준비중',
+                    cover,
                     // 시안은 500 이다. 얇아 보여 한 단계 굵게 했다(2026-12-28 오너 지적).
                     style: AppText.itemSub.copyWith(
                       fontWeight: FontWeight.w600,
@@ -587,6 +677,36 @@ class _Photo extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// 지도 아이콘과 점포명. 줄이 바뀌면 아이콘은 첫 줄에 있다.
+class PlaceName extends StatelessWidget {
+  const PlaceName(this.name, {super.key, required this.style});
+
+  final String name;
+
+  /// 아이콘도 이 글자색이다.
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 4,
+    children: [
+      // 아이콘 칸(15)이 시안의 그림(12)보다 넓어 양옆으로 넘겨 그린다.
+      SizedBox(
+        width: 12,
+        height:
+            MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+            style.height!,
+        child: OverflowBox(
+          maxWidth: 15,
+          child: AppIcon('map', size: 15, color: style.color),
+        ),
+      ),
+      Expanded(child: KeepWordsText(name, style: style)),
+    ],
   );
 }
 
