@@ -87,10 +87,14 @@ class TopNav extends StatelessWidget {
           child: Semantics(
             header: true,
             namesRoute: namesRoute ? true : null,
+            // 로고가 있어도 낭독기는 화면 이름([title])을 읽는다.
+            label: logo != null ? title : null,
             child: logo != null
-                ? Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Center(child: logo),
+                ? ExcludeSemantics(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Center(child: logo),
+                    ),
                   )
                 : Text(
                     onPhoto ? '' : title,

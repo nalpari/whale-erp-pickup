@@ -341,9 +341,8 @@ class _FilterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filled = on ?? false;
-    return Tappable(
+    final button = Tappable(
       onTap: onTap,
-      selected: on,
       label: label,
       child: AnimatedContainer(
         duration: AppMotion.check,
@@ -382,6 +381,11 @@ class _FilterButton extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (on == null) return button;
+    // 이름 「영업중」과 켜짐 · 꺼짐을 한 번에 읽는다.
+    return MergeSemantics(
+      child: Semantics(toggled: on, child: button),
     );
   }
 }

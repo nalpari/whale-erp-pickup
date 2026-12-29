@@ -52,7 +52,7 @@ class ScreenFrame extends StatelessWidget {
   /// 데이터로 정해지는 화면 이름(메뉴 이름 등). 비면 화면 목록의 이름이다.
   final String? title;
 
-  /// 있으면 제목 대신 가운데에 보인다(홈의 가로 로고). 낭독기는 로고의 이름을 읽는다.
+  /// 있으면 제목 대신 가운데에 보인다(홈의 가로 로고). 낭독기는 로고 대신 화면 이름을 읽는다.
   final Widget? logo;
   final HeaderLook header;
   final bool dirty;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -146,6 +148,10 @@ class LocationSheet extends StatefulWidget {
   final Place? current;
   final bool agreed;
   final bool paused;
+
+  /// 약관 · 권한 안내 시트의 버튼은 [현재 위치 사용]과 같은 자리라, 시트가 올라오고(AppMotion.sheet)
+  /// 이만큼 지나야 누른 것을 받는다. 「동작 줄이기」로 올라오는 시간이 0이어도 같다.
+  static const answerWait = Duration(milliseconds: 600);
 
   @override
   State<LocationSheet> createState() => _LocationSheetState();
@@ -298,11 +304,7 @@ class _TermsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayerSheet(
     title: '위치기반서비스 이용약관',
-    bottom: AppButton.look(
-      '동의',
-      ButtonLook.active,
-      onTap: () => appNav.close(true),
-    ),
+    bottom: const _LateButton('동의'),
     child: Padding(
       padding: const EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
       child: Column(
@@ -327,14 +329,50 @@ class _PermissionGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayerSheet(
     title: '위치 권한 안내',
-    bottom: AppButton.look(
-      '계속',
-      ButtonLook.active,
-      onTap: () => appNav.close(true),
-    ),
+    bottom: const _LateButton('계속'),
     child: const Padding(
       padding: EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
       child: KeepWordsText('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.', style: AppText.item),
+    ),
+  );
+}
+
+/// [LocationSheet.answerWait] 가 지나야 누른 것을 받는 버튼. 빠르게 두 번 누르면 약관 · 권한 안내를 보지 못한 채 넘어간다.
+class _LateButton extends StatefulWidget {
+  const _LateButton(this.label);
+
+  final String label;
+
+  @override
+  State<_LateButton> createState() => _LateButtonState();
+}
+
+class _LateButtonState extends State<_LateButton> {
+  var _ready = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(
+      LocationSheet.answerWait,
+      () => setState(() => _ready = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !_ready,
+    child: AppButton.look(
+      widget.label,
+      ButtonLook.active,
+      onTap: () => appNav.close(true),
     ),
   );
 }

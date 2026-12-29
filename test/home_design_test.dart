@@ -419,7 +419,12 @@ void main() {
     await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
     expect(
       tester.getSemantics(find.text('영업중')),
-      isSemantics(label: '영업중', isButton: true, isSelected: false),
+      isSemantics(
+        label: '영업중',
+        isButton: true,
+        hasToggledState: true,
+        isToggled: false,
+      ),
     );
     expect(find.bySemanticsLabel('정렬, 가까운 순'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('주변 점포\n8곳')), findsOneWidget);

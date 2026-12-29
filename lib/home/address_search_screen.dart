@@ -45,10 +45,13 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
   }
 
   /// 키보드의 [검색] · 돋보기는 기다리는 중인 검색을 바로 부른다.
-  /// 이미 부른 검색어는 다시 부르지 않는다(받아 둔 다음 쪽도 그대로).
+  /// 이미 부른 검색어는 다시 부르지 않는다(이미 받은 다음 쪽도 그대로).
   void _searchNow() {
-    if (!(_timer?.isActive ?? false)) return;
-    _timer!.cancel();
+    final waiting = _timer?.isActive ?? false;
+    // 첫 쪽을 불러오지 못했으면 다시 부른다.
+    final failed = _keyword.isNotEmpty && _items.isEmpty && _error != null;
+    if (!waiting && !failed) return;
+    _timer?.cancel();
     _load(fresh: true);
   }
 
@@ -136,6 +139,8 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
             onChanged: _onChanged,
           ),
         ),
+        // 검색칸과 결과 사이 회색 띠(가이드의 묶음 사이 10).
+        const ColoredBox(color: AppColors.page, child: SizedBox(height: 10)),
         Expanded(child: _body()),
       ],
     ),
@@ -146,7 +151,7 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     if (_items.isEmpty) {
       return ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
+        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 22, AppSpace.edge, 0),
         children: [
           if (_loading)
             const Padding(
@@ -166,7 +171,7 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     final more = _items.length < _total;
     return ListView.builder(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.edge),
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 22, AppSpace.edge, 0),
       itemCount: _items.length + 2,
       itemBuilder: (_, i) {
         if (i == 0) return ResultCount(_total, '건');
@@ -239,7 +244,7 @@ class _Examples extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 32),
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 22, AppSpace.edge, 32),
     children: [
       Semantics(header: true, child: const LinedTitle(TextSpan(text: '검색 예시'))),
       for (final (i, (title, example)) in _examples.indexed)

@@ -6,6 +6,7 @@ import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screen_frame.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/widgets/pickup_logo.dart';
 import 'package:pickup/widgets/top_nav.dart';
 
 import 'app.dart';
@@ -325,6 +326,29 @@ void main() {
 
     expect(await names(TargetPlatform.android), isTrue);
     expect(await names(TargetPlatform.iOS), isFalse);
+  });
+
+  testWidgets('홈은 로고를 보여도 화면 이름 「홈」으로 읽힌다', (tester) async {
+    final handle = tester.ensureSemantics();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ScreenFrame(
+          screen: AppScreen.home,
+          logo: PickupLogo.row(),
+          child: SizedBox(),
+        ),
+      ),
+    );
+    debugDefaultTargetPlatformOverride = null;
+    expect(
+      find.semantics.byPredicate(
+        (n) => n.label == '홈' && n.flagsCollection.namesRoute,
+      ),
+      findsOne,
+    );
+    expect(find.semantics.byLabel('WHALE PICKUP ORDER'), findsNothing);
+    handle.dispose();
   });
 }
 

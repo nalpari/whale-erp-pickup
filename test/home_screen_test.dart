@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/home/address_search_screen.dart';
+import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/location.dart';
 import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/navigation/app_nav.dart';
@@ -261,6 +262,32 @@ void main() {
     expect(find.text('현재위치 사용 중'), findsOneWidget);
   });
 
+  testWidgets('[현재 위치 사용]을 빠르게 두 번 눌러도 약관 · 권한 안내를 넘기지 않는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('설정한 위치가 없습니다'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('현재 위치 사용'));
+    // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // 기기에서는 같은 자리에 올라온 [동의]를 곧바로 다시 누른다.
+    await tester.tap(find.text('동의'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    expect(await LocationStore.agreed(), isFalse);
+    await tester.pump(LocationSheet.answerWait);
+    await tester.tap(find.text('동의'));
+    // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.tap(find.text('계속'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.'), findsOneWidget);
+    expect(_device.requests, 0);
+  });
+
   testWidgets('[현재 위치 사용]: 약관 동의 → 권한 사전 안내 → OS 팝업 → 현재 위치', (tester) async {
     await _start(tester);
     await tester.tap(find.text('설정한 위치가 없습니다'));
@@ -269,10 +296,12 @@ void main() {
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
     expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
     expect(find.text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.'), findsOneWidget);
     _device.position = (lat: _lat, lng: _lng);
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(_device.requests, 1);
@@ -321,6 +350,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(_device.requests, 1);
@@ -452,6 +482,20 @@ void main() {
     expect(find.text('서울특별시청'), findsOneWidget);
   });
 
+  testWidgets('주소검색: 불러오지 못한 뒤 키보드 [검색]으로도 다시 부른다', (tester) async {
+    await openAddressSearch(tester);
+    _addressFails = 1;
+    await tester.enterText(find.byType(TextField), '세종대로');
+    await tester.pump(AddressSearchScreen.debounce);
+    await tester.pumpAndSettle();
+    expect(find.text('다시 시도'), findsOneWidget);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('서울특별시청'), findsOneWidget);
+  });
+
   testWidgets('주소검색: 키보드 [검색]은 기다리지 않고 부르고, 같은 검색어는 다시 부르지 않는다', (
     tester,
   ) async {
@@ -502,6 +546,21 @@ void main() {
       );
       await _closeSheet(tester);
     }
+  });
+
+  testWidgets('위치 설정이 열린 동안 현재 위치로 바뀌면 마지막 주소 강조를 끈다', (tester) async {
+    await _start(tester);
+    const saved = Place.address('서울 중구 세종대로 110', 37.5, 126.9);
+    await LocationStore.saveAddress(saved);
+    homeLocation.set((place: saved, failed: false));
+    unawaited(homeLocation.open());
+    await tester.pumpAndSettle();
+    bool picked() => tester.widget<PlaceRow>(find.byType(PlaceRow)).selected;
+    expect(picked(), isTrue);
+    homeLocation.set((place: const Place.current(37.5, 126.9), failed: false));
+    await tester.pump();
+    expect(picked(), isFalse);
+    await _closeSheet(tester);
   });
 
   testWidgets('주소검색: 결과가 한 화면에 다 들어가도 다음 쪽을 받는다', (tester) async {
@@ -632,6 +691,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
     _device.position = (lat: _lat, lng: _lng);
@@ -641,6 +701,7 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
+    await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsOneWidget);
