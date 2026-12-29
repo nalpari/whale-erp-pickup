@@ -121,6 +121,30 @@ void main() {
     expect(tester.getRect(_text('2.116.0')).right, 349);
   });
 
+  testWidgets('머리줄 아래 선은 스크롤해도 없고 다른 탭에는 그대로 있다', (tester) async {
+    // 머리줄과 본문을 나누는 선. 머리줄을 감싼 상자의 아래 테두리다.
+    BoxBorder? line() => tester
+        .widgetList<Container>(
+          find.ancestor(
+            of: find.byType(TopNav),
+            matching: find.byType(Container),
+          ),
+        )
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .single
+        .border;
+    await _open(tester, _tabs, size: const Size(375, 400));
+    expect(line(), isNull);
+    final top = tester.getTopLeft(find.byType(MemberCard)).dy;
+    await tester.drag(find.byType(MemberCard), const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(MemberCard)).dy, lessThan(top));
+    expect(line(), isNull);
+    await _tap(tester, '주문내역');
+    expect(line(), const Border(bottom: BorderSide(color: AppColors.page)));
+  });
+
   testWidgets('줄은 화면 너비가 모두 눌리고 버전정보는 눌리지 않는다', (tester) async {
     await _open(tester, _tabs);
     final taps = find.descendant(

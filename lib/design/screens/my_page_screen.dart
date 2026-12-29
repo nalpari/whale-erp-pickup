@@ -23,13 +23,13 @@ class MyPageSampleScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SampleFrame(
     header: const TopNav(title: '마이페이지'),
+    line: false, // 시안에 없다(2026-12-29 오너 결정).
     sections: [
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            // 머리줄 아래 선(1)까지 더해 시안의 간격 10 이 된다.
-            padding: const EdgeInsets.fromLTRB(22, 9, 22, 0),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
             child: MemberCard(
               name: member.name,
               email: member.email,

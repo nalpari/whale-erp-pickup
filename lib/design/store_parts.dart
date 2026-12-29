@@ -32,6 +32,7 @@ class SampleFrame extends StatelessWidget {
   const SampleFrame({
     super.key,
     required this.header,
+    this.line = true,
     this.sections = const [],
     this.body,
     this.controller,
@@ -39,6 +40,9 @@ class SampleFrame extends StatelessWidget {
   });
 
   final Widget header;
+
+  /// 머리줄 아래 옅은 선.
+  final bool line;
   final List<Widget> sections;
 
   /// 가운데를 직접 만들 때 [sections] 대신 넣는다.
@@ -56,9 +60,11 @@ class SampleFrame extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border(bottom: BorderSide(color: AppColors.page)),
+                border: line
+                    ? const Border(bottom: BorderSide(color: AppColors.page))
+                    : null,
               ),
               child: SafeArea(bottom: false, child: header),
             ),
