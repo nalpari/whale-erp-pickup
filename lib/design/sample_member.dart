@@ -1,4 +1,4 @@
-/// 마이페이지의 예시 회원. 시안의 값은 실제 사람의 것일 수 있어 모두 가짜 값으로 바꿨다.
+/// 마이페이지와 내정보 수정의 예시 회원. 시안의 값은 실제 사람의 것일 수 있어 모두 가짜 값으로 바꿨다.
 class SampleMember {
   const SampleMember({
     this.name = '홍길동',
@@ -15,3 +15,6 @@ class SampleMember {
 
 /// 시안의 값. 실제 앱은 설치된 앱의 버전을 보인다.
 const sampleVersion = '2.116.0';
+
+/// 현재 비밀번호 확인 시트에서 맞는 값. 서버가 없어 화면 안에서만 비교한다.
+const samplePassword = 'whale123!';

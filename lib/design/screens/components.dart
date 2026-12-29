@@ -72,6 +72,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
   static const _codeError = '인증번호가 맞지 않아요. 다시 확인해 주세요.';
   final _code = TextEditingController(text: '1234');
   final _fixed = TextEditingController(text: 'whale@example.com');
+  final _secret = TextEditingController(text: 'whale');
   final _checks = [false, true];
   final _toggles = [false, true];
   int _radio = 1;
@@ -85,6 +86,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
   void dispose() {
     _code.dispose();
     _fixed.dispose();
+    _secret.dispose();
     super.dispose();
   }
 
@@ -211,6 +213,16 @@ class _ComponentsPageState extends State<ComponentsPage> {
       const InputBox(label: '비밀번호', hint: '비밀번호를 입력해 주세요', password: true),
     ),
     ('읽기 전용', InputBox(label: '이메일', controller: _fixed, readOnly: true)),
+    ('바꿀 수 없는 값', InputBox(label: '이메일', controller: _fixed, fixed: true)),
+    (
+      '지우기와 눈 아이콘',
+      InputBox(
+        label: '비밀번호',
+        controller: _secret,
+        password: true,
+        clearable: true,
+      ),
+    ),
     (
       '읽기 전용 비밀번호(시안 모양)',
       const InputBox(
@@ -309,6 +321,20 @@ class _ComponentsPageState extends State<ComponentsPage> {
         onBack: appNav.back,
         cartCount: _cart,
         onCart: () => setState(() => _cart++),
+      ),
+    ),
+    (
+      '머리줄 — 오른쪽 작은 버튼',
+      TopNav(
+        title: '내정보 수정',
+        onBack: appNav.back,
+        action: const SmallButton(
+          '회원탈퇴',
+          onTap: _none,
+          color: AppColors.primary,
+          border: AppColors.primary,
+          padding: EdgeInsets.fromLTRB(8, 5, 8, 4),
+        ),
       ),
     ),
     ('머리줄 — 풀팝업은 오른쪽 끝에 X', const TopNav(title: '주소검색', onClose: _none)),

@@ -8,6 +8,7 @@ import 'sample_stores.dart';
 import 'screens/address_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/components.dart';
+import 'screens/edit_info_screen.dart';
 import 'screens/find_account_screen.dart';
 import 'screens/home_screen.dart' show HomeSheet;
 import 'screens/home_tabs.dart';
@@ -265,6 +266,10 @@ const _designs = <(String?, List<(String, Widget)>)>[
           ),
         ),
       ),
+      // 입력 중 뒤로가기를 화면이 직접 정한다(NAV-13).
+      ('내정보 수정', EditInfoSampleScreen()),
+      ('현재 비밀번호 확인', EditInfoSampleScreen(sheet: InfoSheet.check)),
+      ('비밀번호 재설정', EditInfoSampleScreen(sheet: InfoSheet.reset)),
     ],
   ),
 ];

@@ -88,7 +88,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 2200);
+      ..physicalSize = const Size(375, 2400);
     addTearDown(tester.view.reset);
     runApp(const DesignApp());
     await tester.pumpAndSettle();
@@ -129,6 +129,9 @@ void main() {
         '주문상세',
         '전자영수증',
         '마이페이지',
+        '내정보 수정',
+        '현재 비밀번호 확인',
+        '비밀번호 재설정',
       ],
     );
     await tester.tap(find.text('컴포넌트'));
@@ -143,7 +146,7 @@ void main() {
   testWidgets('모든 컴포넌트가 한 화면에 있다', (tester) async {
     await _show(tester, const ComponentsPage());
     for (final (type, count) in [
-      (InputBox, 6),
+      (InputBox, 8),
       (AppButton, 14), // 팝업의 버튼 넷과 [팝업 열기], 바텀시트의 버튼 하나.
       (LayerPopup, 3),
       (EmptyView, 4),
@@ -151,7 +154,7 @@ void main() {
       (ToggleOption, 2),
       (RadioOption<int>, 2),
       (SegmentTab, 1),
-      (TopNav, 3),
+      (TopNav, 4),
       (BottomNav, 1),
       (CountStepper, 2), // 주문 카드 안에 하나 더 있다.
       (AppFooter, 1),
