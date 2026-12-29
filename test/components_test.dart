@@ -78,6 +78,8 @@ void main() {
       AppMotion.field,
       AppMotion.popup,
       AppMotion.sheet,
+      AppMotion.toast,
+      AppMotion.toastOut,
       AppMotion.badge * 2,
     ]) {
       expect(d, lessThan(const Duration(milliseconds: 300)));
@@ -88,7 +90,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 2520);
+      ..physicalSize = const Size(375, 2580);
     addTearDown(tester.view.reset);
     runApp(const DesignApp());
     await tester.pumpAndSettle();
@@ -134,6 +136,7 @@ void main() {
         '비밀번호 재설정',
         '회원탈퇴',
         '회원탈퇴(진행 중인 주문)',
+        '환경설정',
       ],
     );
     await tester.tap(find.text('컴포넌트'));

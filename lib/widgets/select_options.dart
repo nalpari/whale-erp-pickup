@@ -175,27 +175,82 @@ class ToggleOption extends StatelessWidget {
     on: value,
     toggled: value,
     onTap: onChanged == null ? null : () => onChanged!(!value),
-    control: AnimatedContainer(
-      duration: AppMotion.toggle,
-      curve: AppMotion.curve,
-      width: 48,
-      height: _box,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: value ? AppColors.primary : AppColors.soft,
-        borderRadius: BorderRadius.circular(_box / 2),
-      ),
-      child: AnimatedAlign(
-        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-        duration: AppMotion.move(context, AppMotion.toggle),
-        curve: AppMotion.curve,
-        child: const SizedBox.square(
-          dimension: 22,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
+    control: _Switch(value),
+  );
+}
+
+/// 설정 한 줄(환경설정, Figma 46:3566). 이름은 왼쪽, 스위치는 오른쪽 끝에 있고 줄 전체가 눌린다.
+class SettingRow extends StatelessWidget {
+  const SettingRow(
+    this.name, {
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String name;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    enabled: true,
+    toggled: value,
+    onTap: () => onChanged(!value),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: KeepWordsText(
+                name,
+                style: AppText.itemName.copyWith(
+                  fontSize: 16,
+                  letterSpacing: -0.4,
+                ),
+              ),
             ),
+            _Switch(value),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// 스위치 모양. 누르는 동작은 줄이 처리한다.
+class _Switch extends StatelessWidget {
+  const _Switch(this.value);
+
+  final bool value;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: AppMotion.toggle,
+    curve: AppMotion.curve,
+    width: 48,
+    height: _box,
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: value ? AppColors.primary : AppColors.soft,
+      borderRadius: BorderRadius.circular(_box / 2),
+    ),
+    child: AnimatedAlign(
+      alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+      duration: AppMotion.move(context, AppMotion.toggle),
+      curve: AppMotion.curve,
+      child: const SizedBox.square(
+        dimension: 22,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
           ),
         ),
       ),

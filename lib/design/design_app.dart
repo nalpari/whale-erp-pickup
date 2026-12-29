@@ -20,6 +20,7 @@ import 'screens/order_done_screen.dart';
 import 'screens/pay_failed_screen.dart';
 import 'screens/receipt_screen.dart';
 import 'screens/search_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/sign_up_done_screen.dart';
 import 'screens/sign_up_screen.dart';
 import 'screens/splash_screen.dart';
@@ -273,6 +274,10 @@ const _designs = <(String?, List<(String, Widget)>)>[
       ('비밀번호 재설정', EditInfoSampleScreen(sheet: InfoSheet.reset)),
       ('회원탈퇴', LeaveSampleScreen()),
       ('회원탈퇴(진행 중인 주문)', LeaveSampleScreen(blocked: true)),
+      (
+        '환경설정',
+        BackScope(screen: AppScreen.search, child: SettingsSampleScreen()),
+      ),
     ],
   ),
 ];
@@ -293,6 +298,8 @@ class _DesignAppState extends State<DesignApp> {
     // 목록은 탭 첫 화면(home), 시안은 하위 화면(search)이나 풀팝업(addressSearch) 자리에 연다.
     appNav.builder = (screen, args) =>
         screen == AppScreen.home ? const _DesignList() : args! as Widget;
+    // 고객 앱의 안내는 바꾸지 않고 가이드에서만 움직인다.
+    appNav.toastMotion = true;
   }
 
   @override

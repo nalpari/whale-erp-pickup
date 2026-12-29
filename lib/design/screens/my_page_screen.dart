@@ -9,6 +9,7 @@ import '../sample_member.dart';
 import '../store_parts.dart';
 import 'edit_info_screen.dart';
 import 'home_tabs.dart';
+import 'settings_screen.dart';
 
 /// 마이페이지(Figma 45:2426). 모양과 문구는 시안, 동작은 명세(F-MYINFO · R-MYPAGE)를 따른다.
 /// 하단 메뉴는 `HomeSampleTabs` 가 보인다.
@@ -23,6 +24,7 @@ class MyPageSampleScreen extends StatefulWidget {
 
 class _MyPageSampleScreenState extends State<MyPageSampleScreen> {
   late var _member = widget.member;
+  final _saved = sampleSettings();
 
   /// 저장한 이름은 돌아왔을 때 회원 카드에 보인다.
   void _edit() => appNav.push<void>(
@@ -30,6 +32,15 @@ class _MyPageSampleScreenState extends State<MyPageSampleScreen> {
     args: EditInfoSampleScreen(
       member: _member,
       onSaved: (member) => setState(() => _member = member),
+    ),
+  );
+
+  /// 바꾼 설정은 다시 열어도 그대로다.
+  void _settings() => appNav.push<void>(
+    AppScreen.search,
+    args: BackScope(
+      screen: AppScreen.search,
+      child: SettingsSampleScreen(values: _saved),
     ),
   );
 
@@ -55,8 +66,7 @@ class _MyPageSampleScreenState extends State<MyPageSampleScreen> {
             ),
           ),
           MenuRow('내정보 수정 / 탈퇴', top: 32, onTap: _edit),
-          // 아직 시안이 없다. 화면을 만들면 여기의 onTap 에 연결한다.
-          const MenuRow('환경설정', onTap: noop),
+          MenuRow('환경설정', onTap: _settings),
           const MenuRow('버전정보', value: sampleVersion),
           MenuRow.last('로그아웃', onTap: _logout),
         ],
