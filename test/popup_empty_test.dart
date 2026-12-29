@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/components.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/widgets/app_icon.dart';
 import 'package:pickup/widgets/app_theme.dart';
@@ -168,7 +168,7 @@ void main() {
   });
 
   testWidgets('컴포넌트 화면의 [팝업 열기]로 뜨고 뒤로가기는 팝업만 닫는다', (tester) async {
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('컴포넌트'));
     await tester.pumpAndSettle();

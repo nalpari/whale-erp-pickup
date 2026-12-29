@@ -1,29 +1,26 @@
-// 디자인 가이드 — 시안 화면을 참고용으로 모아 본다. 실제 앱과 관계없고 lib/design 과 함께 삭제한다.
-//
-//   flutter run -t lib/main_design.dart
 import 'package:flutter/material.dart';
 
-import 'design/sample_stores.dart';
-import 'design/screens/address_screen.dart';
-import 'design/screens/cart_screen.dart';
-import 'design/screens/components.dart';
-import 'design/screens/find_account_screen.dart';
-import 'design/screens/home_screen.dart' show HomeSheet;
-import 'design/screens/home_tabs.dart';
-import 'design/screens/login_screen.dart';
-import 'design/screens/menu_detail_screen.dart';
-import 'design/screens/order_done_screen.dart';
-import 'design/screens/pay_failed_screen.dart';
-import 'design/screens/search_screen.dart';
-import 'design/screens/sign_up_done_screen.dart';
-import 'design/screens/sign_up_screen.dart';
-import 'design/screens/splash_screen.dart';
-import 'design/screens/store_info_screen.dart';
-import 'design/screens/store_screen.dart';
-import 'navigation/app_nav.dart';
-import 'navigation/screen_frame.dart';
-import 'navigation/screens.dart';
-import 'widgets/app_theme.dart';
+import '../navigation/app_nav.dart';
+import '../navigation/screen_frame.dart';
+import '../navigation/screens.dart';
+import '../widgets/app_theme.dart';
+import 'sample_stores.dart';
+import 'screens/address_screen.dart';
+import 'screens/cart_screen.dart';
+import 'screens/components.dart';
+import 'screens/find_account_screen.dart';
+import 'screens/home_screen.dart' show HomeSheet;
+import 'screens/home_tabs.dart';
+import 'screens/login_screen.dart';
+import 'screens/menu_detail_screen.dart';
+import 'screens/order_done_screen.dart';
+import 'screens/pay_failed_screen.dart';
+import 'screens/search_screen.dart';
+import 'screens/sign_up_done_screen.dart';
+import 'screens/sign_up_screen.dart';
+import 'screens/splash_screen.dart';
+import 'screens/store_info_screen.dart';
+import 'screens/store_screen.dart';
 
 // 상수 목록의 원소는 상수로 쓸 수 없어 따로 적는다. samplePlaces 의 첫째 · 둘째 주소다.
 const _firstPlace = '서울 서대문구 연세로5다길 22';
@@ -215,16 +212,23 @@ const _designs = <(String?, List<(String, Widget)>)>[
   ),
 ];
 
-void main() {
-  // 시안은 화면 목록(AppScreen)에 없다. 뒤로가기 규칙만 빌려 쓰려고
-  // 목록은 탭 첫 화면(home), 시안은 하위 화면(search)이나 풀팝업(addressSearch) 자리에 연다.
-  appNav.builder = (screen, args) =>
-      screen == AppScreen.home ? const _DesignList() : args! as Widget;
-  runApp(const DesignApp());
+/// 디자인 가이드의 본체. 시안 화면을 참고용으로 모아 본다. 화면 이동은 만들어질 때의 [appNav] 를 쓴다.
+class DesignApp extends StatefulWidget {
+  const DesignApp({super.key});
+
+  @override
+  State<DesignApp> createState() => _DesignAppState();
 }
 
-class DesignApp extends StatelessWidget {
-  const DesignApp({super.key});
+class _DesignAppState extends State<DesignApp> {
+  @override
+  void initState() {
+    super.initState();
+    // 시안은 화면 목록(AppScreen)에 없다. 뒤로가기 규칙만 빌려 쓰려고
+    // 목록은 탭 첫 화면(home), 시안은 하위 화면(search)이나 풀팝업(addressSearch) 자리에 연다.
+    appNav.builder = (screen, args) =>
+        screen == AppScreen.home ? const _DesignList() : args! as Widget;
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(

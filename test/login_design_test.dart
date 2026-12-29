@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/login_screen.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/pickup_logo.dart';
@@ -39,7 +39,7 @@ EditableText _editable(WidgetTester tester, Finder field) => tester.widget(
 
 void main() {
   testWidgets('가이드에서 로그인을 열고 뒤로가기로 돌아온다', (tester) async {
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, '로그인'));
     await tester.pumpAndSettle();

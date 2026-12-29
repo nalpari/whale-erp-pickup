@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/sample_menu.dart';
 import 'package:pickup/design/sample_stores.dart';
 import 'package:pickup/design/screens/favorites_screen.dart';
@@ -8,7 +9,6 @@ import 'package:pickup/design/screens/home_screen.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
 import 'package:pickup/design/screens/search_screen.dart';
 import 'package:pickup/design/screens/store_screen.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/app_footer.dart';
@@ -637,7 +637,7 @@ void main() {
       ..devicePixelRatio = 1
       ..physicalSize = const Size(375, 1700);
     addTearDown(tester.view.reset);
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     for (final (name, band) in [
       ('매장(준비중)', findsOneWidget),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/components.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/widgets/app_footer.dart';
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/bottom_nav.dart';
@@ -90,7 +90,7 @@ void main() {
       ..devicePixelRatio = 1
       ..physicalSize = const Size(375, 2000);
     addTearDown(tester.view.reset);
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     expect(
       tester

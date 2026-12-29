@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/find_account_screen.dart';
 import 'package:pickup/design/screens/login_screen.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/input_box.dart';
@@ -87,7 +87,7 @@ Future<void> _tab(WidgetTester tester, String label) => _tap(
 
 void main() {
   testWidgets('가이드 목록과 로그인 링크가 해당 탭을 연다', (tester) async {
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     for (final (link, index) in [('아이디', 0), ('비밀번호', 1)]) {
       await tester.tap(find.widgetWithText(ListTile, '$link 찾기'));

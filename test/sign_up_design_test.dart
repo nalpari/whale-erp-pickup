@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/login_screen.dart';
 import 'package:pickup/design/screens/sign_up_screen.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/input_box.dart';
@@ -86,7 +86,7 @@ const _optional = ['마케팅 Push 알림', '마케팅 문자(SMS) 수신'];
 
 void main() {
   testWidgets('목록의 「로그인」 묶음에 로그인과 회원가입이 있고 각각 열린다', (tester) async {
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     double top(Finder f) => tester.getTopLeft(f).dy;
     double left(String name) => tester

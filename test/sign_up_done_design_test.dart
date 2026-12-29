@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/sign_up_done_screen.dart';
 import 'package:pickup/design/screens/sign_up_screen.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/pickup_logo.dart';
@@ -39,7 +39,7 @@ Future<void> _show(
 }
 
 Future<void> _open(WidgetTester tester, String name) async {
-  design.main();
+  runApp(const DesignApp());
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(ListTile, name));
   await tester.pumpAndSettle();

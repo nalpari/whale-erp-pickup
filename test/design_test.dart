@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/screens/splash_screen.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/pickup_logo.dart';
 
 void main() {
   testWidgets('디자인 가이드 목록에서 스플래시를 열고 뒤로가기로 돌아온다', (tester) async {
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('스플래시'));
     await tester.pumpAndSettle();

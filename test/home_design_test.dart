@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/design_app.dart';
 import 'package:pickup/design/sample_stores.dart';
 import 'package:pickup/design/screens/address_screen.dart';
 import 'package:pickup/design/screens/home_screen.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
-import 'package:pickup/main_design.dart' as design;
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/buttons.dart';
@@ -328,7 +328,7 @@ void main() {
   });
 
   testWidgets('가이드 목록의 시트 세 줄은 홈 위에 시트를 연다', (tester) async {
-    design.main();
+    runApp(const DesignApp());
     await tester.pumpAndSettle();
     for (final (name, title, rows) in [
       ('위치 설정(주소 없음)', '위치 설정', 0),
