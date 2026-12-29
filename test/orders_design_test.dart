@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickup/design/drink.dart';
 import 'package:pickup/design/order_tabs.dart';
 import 'package:pickup/design/sample_order.dart';
 import 'package:pickup/design/screens/components.dart';
 import 'package:pickup/design/screens/home_tabs.dart';
 import 'package:pickup/design/screens/order_detail_screen.dart';
 import 'package:pickup/design/screens/orders_screen.dart';
+import 'package:pickup/design/screens/receipt_screen.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/app_icon.dart';
@@ -176,10 +178,11 @@ void main() {
       await _open(tester, _tabs, size: const Size(375, 1400));
       expect(tester.widget<TopNav>(find.byType(TopNav)).onBack, isNull);
       expect(tester.widget<BottomNav>(find.byType(BottomNav)).index, 2);
-      expect(_badges(tester), ['주문접수', '제조중', '제조완료']);
+      expect(_badges(tester), ['주문접수', '제조중', '제조중', '제조완료']);
       expect(_tiles(tester).map((t) => t.date), [
         '26.11.04 09:31',
         '26.11.04 09:18',
+        '26.11.04 09:12',
         '26.11.04 08:52',
       ]);
 
@@ -295,6 +298,44 @@ void main() {
         final last = _rect(tester, '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.');
         final nav = tester.getRect(find.byType(BottomNav));
         expect(last.bottom, closeTo(nav.top - 24, 0.6));
+      }
+    });
+
+    testWidgets('서로 다른 메뉴는 「외 N개」로 보이고 상세와 영수증까지 이어진다', (tester) async {
+      final mixed = _find((o) => o.number == 925);
+      expect(mixed.count, 3);
+      expect(mixed.amount, 7300 + 4800 * 2);
+      // 옵션만 다르면 한 가지 메뉴다.
+      expect(_find((o) => o.number == 931).summary, '코튼크림말차라떼 3개');
+
+      await _open(tester, _tabs, size: const Size(375, 1400));
+      final tile = find.byType(HistoryTile).at(2);
+      final summary = _text('코튼크림말차라떼 외\u00A02개');
+      expect(find.descendant(of: tile, matching: summary), findsOneWidget);
+      final photo = find.descendant(
+        of: tile,
+        matching: find.byType(SampleDrink),
+      );
+      expect(tester.widget<SampleDrink>(photo).name, 'coffee_latte');
+
+      await tester.tap(summary);
+      await tester.pumpAndSettle();
+      final prices = ['6,000원', '+1,300원', '7,000원', '+2,600원', '16,900원'];
+      for (final text in ['코튼크림말차라떼', '아메리카노', ...prices]) {
+        expect(_text(text), findsWidgets, reason: text);
+      }
+      await tester.ensureVisible(_text('영수증 보기'));
+      await tester.tap(_text('영수증 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReceiptSampleScreen), findsOneWidget);
+      for (final text in [
+        '코튼크림말차라떼',
+        '아메리카노',
+        ...prices,
+        '15,364원',
+        '1,536원',
+      ]) {
+        expect(_text(text), findsWidgets, reason: text);
       }
     });
 
@@ -526,6 +567,15 @@ void main() {
         text: text,
       );
       await _choose(tester, '픽업완료');
+      // 이름이 길어도 줄임표 없이 「외 20개」까지 카드 안에 보인다.
+      final summary = _text('$long 외\u00A020개');
+      final line = tester.widget<Text>(summary);
+      expect((line.maxLines, line.overflow), (null, null));
+      expect(tester.getRect(summary).right, lessThanOrEqualTo(320 - 22));
+      expect(
+        tester.getRect(summary).bottom,
+        lessThan(tester.getRect(find.byType(HistoryTile)).bottom),
+      );
       await _choose(tester, '주문취소');
       expect(find.byType(HistoryTile), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -101,7 +101,7 @@ class _OrdersSampleScreenState extends State<OrdersSampleScreen> {
                   HistoryTile(
                     photo: SampleDrink(o.photo, height: 73),
                     date: dateClock(o.paidAt),
-                    summary: '${o.menu} ${o.count}개',
+                    summary: o.summary,
                     store: o.store,
                     step: o.step,
                     canceled: o.cancel != null,

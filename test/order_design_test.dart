@@ -221,17 +221,23 @@ void main() {
       for (final text in [
         '#928',
         '힘이나는커피생활 무교점',
-        '아메리카노 외 2건',
+        '아메리카노 3개',
         '16,800원',
         ...OrderSteps.names,
       ]) {
         expect(_text(text), findsOneWidget, reason: text);
       }
       expect(find.textContaining('포인트'), findsNothing);
-      expect(orderSummary('아메리카노', 1), '아메리카노');
-      expect(orderSummary('아메리카노', 2), '아메리카노 외 1건');
       expect(pickupNotice(0), '지금 픽업할게요');
       expect(pickupNotice(30), '30분 후 픽업할게요');
+    });
+
+    testWidgets('서로 다른 메뉴는 주문내역과 같은 「외 N개」로 보인다', (tester) async {
+      final mixed = sampleOrders.firstWhere((o) => o.number == 925);
+      await _open(tester, OrderDoneSampleScreen(order: mixed));
+      expect(mixed.summary, '코튼크림말차라떼 외\u00A02개');
+      expect(_text(mixed.summary), findsOneWidget);
+      expect(_text('16,900원'), findsOneWidget);
     });
 
     testWidgets('픽업번호는 네 자리여도 칸을 넘지 않는다', (tester) async {
@@ -326,7 +332,7 @@ void main() {
       expect(order.store, sampleCartStore.name);
       expect(order.amount, amount);
       expect(order.count, 4);
-      expect(_text('복숭아 아이스티 외 3건'), findsOneWidget);
+      expect(_text('복숭아 아이스티 4개'), findsOneWidget);
       expect(_text(notice), findsOneWidget);
       await _back(tester);
       expect(find.byType(CartSampleScreen), findsNothing);

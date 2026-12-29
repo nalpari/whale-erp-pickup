@@ -23,6 +23,7 @@ import '../../widgets/select_options.dart';
 import '../../widgets/small_button.dart';
 import '../../widgets/top_nav.dart';
 import '../drink.dart';
+import '../sample_order.dart';
 
 void _none() {}
 
@@ -352,10 +353,10 @@ class _ComponentsPageState extends State<ComponentsPage> {
   List<_Part> _cards() => [
     (
       'Product_reorder',
-      const ReorderTile(
-        photo: _latte,
+      ReorderTile(
+        photo: _iced,
         name: '힘이나는커피생활 무교점',
-        summary: '아메리카노 외 2건, 9,300원',
+        summary: reorderSummary(sampleReorders.first.lines),
         onReorder: _none,
         onTap: _none,
       ),

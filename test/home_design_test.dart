@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickup/design/design_app.dart';
+import 'package:pickup/design/drink.dart';
 import 'package:pickup/design/sample_stores.dart';
 import 'package:pickup/design/screens/address_screen.dart';
 import 'package:pickup/design/screens/home_screen.dart';
@@ -433,6 +434,21 @@ void main() {
       isSemantics(isSelected: false),
     );
     handle.dispose();
+  });
+
+  testWidgets('재주문 카드의 요약과 사진이 주문내역과 같은 규칙이다', (tester) async {
+    await _show(tester, HomeSampleTabs(place: _first, places: samplePlaces));
+    final cards = tester.widgetList<ReorderTile>(find.byType(ReorderTile));
+    expect(
+      [for (final c in cards) (c.summary, (c.photo as SampleDrink).name)],
+      [
+        ('아메리카노 외\u00A02개, 9,300원', 'coffee_iced'),
+        ('콘파냐 2개, 7,800원', 'coffee_cream'),
+        ('레몬티 1개, 5,500원', 'fruit_tea'),
+        ('크림라떼 외\u00A03개, 21,000원', 'coffee_cream'),
+        ('콜드브루 1개, 4,900원', 'coffee_black'),
+      ],
+    );
   });
 
   testWidgets('재주문 카드 5개를 넘기면 다음 카드가 맨 앞에 멈춘다', (tester) async {

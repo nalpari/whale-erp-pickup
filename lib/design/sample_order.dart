@@ -1,4 +1,4 @@
-/// 주문 완료 · 주문내역 · 주문상세의 예시 값. 모두 가짜다.
+/// 주문 완료 · 주문내역 · 주문상세 · 홈의 재주문 카드의 예시 값. 모두 가짜다.
 library;
 
 import 'dart:math' show min;
@@ -37,6 +37,8 @@ class SampleOrder {
   /// 픽업번호. 앞자리 0 없이 보인다(ORD-16).
   final int number;
   final String store;
+
+  /// 대표 메뉴의 사진.
   final String photo;
   final List<SampleCartLine> lines;
 
@@ -64,20 +66,16 @@ class SampleOrder {
   /// 픽업 예정 시각 = 결제 시각 + 고른 분(ORD-17).
   DateTime get pickupAt => paidAt.add(Duration(minutes: minutes));
 
-  /// 대표 메뉴. 주문의 첫 상품이다.
-  String get menu => lines.first.name;
-
   /// 전체 수량의 합.
-  int get count => lines.fold(0, (sum, line) => sum + line.count);
+  int get count => _count(lines);
+
+  String get summary => orderSummary(lines);
 
   /// 주문 금액.
   int get amount => _sum(lines);
 
   /// 결제 금액.
   int get paid => amount - discount;
-
-  static int _sum(Iterable<SampleCartLine> lines) =>
-      lines.fold(0, (sum, line) => sum + lineTotal(line, line.count));
 
   /// 과세 금액 + 부가세 + 면세 금액 = 결제 금액. 실제 값은 서버가 계산해 저장한다(ORD-20).
   ({int supply, int vat, int free}) get tax {
@@ -108,6 +106,27 @@ class SampleOrder {
     '${number - 899}'.padLeft(4, '0'),
   ].join();
 }
+
+int _count(Iterable<SampleCartLine> lines) =>
+    lines.fold(0, (sum, line) => sum + line.count);
+
+int _sum(Iterable<SampleCartLine> lines) =>
+    lines.fold(0, (sum, line) => sum + lineTotal(line, line.count));
+
+/// 상품 요약(2026-12-29 오너 결정). 홈 · 주문 완료 · 주문내역이 함께 쓴다.
+/// 한 가지 메뉴면 「아메리카노 3개」, 서로 다른 메뉴가 있으면 「아메리카노 외 2개」이고
+/// N 은 전체 수량 − 1 이다(F-ORDLST). 「외 N개」 사이에서는 줄이 바뀌지 않는다.
+String orderSummary(List<SampleCartLine> lines) {
+  final menu = lines.first.name;
+  final count = _count(lines);
+  return lines.every((line) => line.name == menu)
+      ? '$menu $count개'
+      : '$menu 외\u00A0${count - 1}개';
+}
+
+/// 재주문 카드의 상품 요약과 결제 금액. 「아메리카노 외 2개, 9,300원」.
+String reorderSummary(List<SampleCartLine> lines) =>
+    '${orderSummary(lines)}, ${won(_sum(lines))}';
 
 /// 점포의 기본 번호대(900 ~ 999) 안의 번호.
 const sampleOrderNumber = 928;
@@ -184,6 +203,18 @@ final sampleOrders = <SampleOrder>[
     ],
     minutes: 15,
     note: '연하게 해주세요.',
+  ),
+  // 서로 다른 메뉴를 함께 주문했다.
+  SampleOrder(
+    number: 925,
+    store: _jongno,
+    photo: 'coffee_latte',
+    lines: [
+      _line(_matcha, 6000, 1, [_ice, _regular]),
+      _line('아메리카노', 3500, 2, [_ice]),
+    ],
+    times: [DateTime(2026, 11, 4, 9, 12, 41), DateTime(2026, 11, 4, 9, 14)],
+    minutes: 20,
   ),
   SampleOrder(
     number: 942,
@@ -270,6 +301,52 @@ final sampleOrders = <SampleOrder>[
   ),
 ];
 
+/// 재주문 카드. [photo] 는 첫 번째 메뉴의 사진이다.
+typedef SampleReorder = ({
+  String name,
+  List<SampleCartLine> lines,
+  bool open,
+  String photo,
+});
+
+/// 최근 주문 5건. 같은 점포는 하나만 보인다(F-REORDR).
+final sampleReorders = <SampleReorder>[
+  (
+    name: '힘이나는커피생활 본점',
+    lines: [
+      _line('아메리카노', 3500, 1),
+      _line('마들렌', 3000, 1),
+      _line('쿠키', 2800, 1),
+    ],
+    open: true,
+    photo: 'coffee_iced',
+  ),
+  (
+    name: '파도에스프레소 명동점',
+    lines: [_line('콘파냐', 3900, 2)],
+    open: false,
+    photo: 'coffee_cream',
+  ),
+  (
+    name: '초록찻집 을지로점',
+    lines: [_line('레몬티', 5500, 1)],
+    open: true,
+    photo: 'fruit_tea',
+  ),
+  (
+    name: '달빛로스터스 광화문점',
+    lines: [_line('크림라떼', 6000, 2), _line('아메리카노', 4500, 2)],
+    open: true,
+    photo: 'coffee_cream',
+  ),
+  (
+    name: '고래커피 시청점',
+    lines: [_line('콜드브루', 4900, 1)],
+    open: true,
+    photo: 'coffee_black',
+  ),
+];
+
 /// 메뉴 줄의 단가 · 수량 · 금액(S-ODVIEW).
 List<String> linePrices(SampleCartLine line) => [
   won(line.price),
@@ -291,10 +368,6 @@ List<String> pickedPrices(SamplePicked option, int count) => [
     '+${won(option.price * count)}',
   ],
 ];
-
-/// 「아메리카노 외 2건」. N 은 전체 수량 − 1 이고 1개면 메뉴 이름만 보인다(S-OCDONE).
-String orderSummary(String menu, int count) =>
-    count > 1 ? '$menu 외 ${count - 1}건' : menu;
 
 /// 시안의 문구다(2026-12-28 오너 결정). 명세(S-PRTIME)는 「5분 후 픽업합니다.」이고 「지금」이 없다.
 String pickupNotice(int minutes) =>
