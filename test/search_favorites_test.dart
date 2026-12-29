@@ -776,7 +776,7 @@ void main() {
     expect(find.text('준비중'), findsNothing);
   });
 
-  testWidgets('사진을 읽지 못해도 로그에 사진 주소를 찍지 않는다', (tester) async {
+  testWidgets('사진을 읽지 못해도 로그에 사진 주소를 기록하지 않는다', (tester) async {
     final logs = <String>[];
     final print = debugPrint;
     debugPrint = (m, {wrapWidth}) => logs.add('$m');
