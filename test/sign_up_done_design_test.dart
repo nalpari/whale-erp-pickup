@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.text('홈 화면으로 이동'));
     await tester.pumpAndSettle();
     expect(find.byType(SignUpDoneSampleScreen), findsNothing);
-    expect(find.text('디자인 가이드'), findsOneWidget);
+    expect(find.text('화면 목록'), findsOneWidget);
   });
 
   testWidgets('[회원가입] 은 입력한 값으로 완료 화면을 열고 뒤로 가면 목록이다', (tester) async {
@@ -150,13 +150,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SignUpDoneSampleScreen), findsNothing);
     expect(find.byType(SignUpSampleScreen), findsNothing);
-    expect(find.text('디자인 가이드'), findsOneWidget);
+    expect(find.text('화면 목록'), findsOneWidget);
   });
 
   testWidgets('이어진 완료 화면의 [홈 화면으로 이동] 도 목록으로 간다', (tester) async {
     await _signUp(tester);
     await tester.tap(find.text('홈 화면으로 이동'));
     await tester.pumpAndSettle();
-    expect(find.text('디자인 가이드'), findsOneWidget);
+    expect(find.text('화면 목록'), findsOneWidget);
   });
 }

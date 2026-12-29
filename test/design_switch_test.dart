@@ -11,7 +11,7 @@ import 'package:pickup/navigation/screens.dart';
 
 final _toDesign = find.bySemanticsLabel('디자인 가이드 열기');
 final _toApp = find.bySemanticsLabel('고객 앱으로 돌아가기');
-final _list = find.text('디자인 가이드');
+final _list = find.text('화면 목록');
 
 /// 고객 앱의 하위 화면 대신 입력칸과 긴 목록을 보인다.
 class _Page extends StatefulWidget {

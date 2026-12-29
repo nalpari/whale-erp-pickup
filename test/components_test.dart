@@ -90,7 +90,7 @@ void main() {
     // 목록이 모두 보이는 높이.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(375, 2640);
+      ..physicalSize = const Size(375, 2700);
     addTearDown(tester.view.reset);
     runApp(const DesignApp());
     await tester.pumpAndSettle();
@@ -99,6 +99,7 @@ void main() {
           .widgetList<ListTile>(find.byType(ListTile))
           .map((e) => (e.title! as Text).data),
       [
+        '디자인 가이드',
         '스플래시',
         '컴포넌트',
         '로그인',
@@ -146,7 +147,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(ComponentsPage), findsNothing);
-    expect(find.text('디자인 가이드'), findsOneWidget);
+    expect(find.text('화면 목록'), findsOneWidget);
   });
 
   testWidgets('모든 컴포넌트가 한 화면에 있다', (tester) async {

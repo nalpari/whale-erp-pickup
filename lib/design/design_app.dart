@@ -10,6 +10,7 @@ import 'screens/cart_screen.dart';
 import 'screens/components.dart';
 import 'screens/edit_info_screen.dart';
 import 'screens/find_account_screen.dart';
+import 'screens/guide_screen.dart';
 import 'screens/home_screen.dart' show HomeSheet;
 import 'screens/home_tabs.dart';
 import 'screens/leave_screen.dart';
@@ -37,6 +38,7 @@ const _designs = <(String?, List<(String, Widget)>)>[
   (
     null,
     [
+      ('디자인 가이드', GuideScreen()),
       ('스플래시', BackScope(screen: AppScreen.search, child: SplashScreen())),
       ('컴포넌트', ComponentsPage()),
     ],
@@ -321,7 +323,7 @@ class _DesignList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScreenFrame(
     screen: AppScreen.home,
-    title: '디자인 가이드',
+    title: '화면 목록',
     child: ListView(
       children: [
         for (final (group, designs) in _designs) ...[

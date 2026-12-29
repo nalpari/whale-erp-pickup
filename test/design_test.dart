@@ -18,7 +18,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(SplashScreen), findsNothing);
-    expect(find.text('디자인 가이드'), findsOneWidget);
+    expect(find.text('화면 목록'), findsOneWidget);
   });
 
   testWidgets('스플래시 로고는 폰 크기가 달라도 같은 자리에 온다', (tester) async {
