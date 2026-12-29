@@ -57,6 +57,10 @@ abstract final class AppColors {
   /// 주문상세(Figma 44:1896)의 예상 픽업 시각.
   static const pickupTime = Color(0xFFE6854A);
 
+  /// 마이페이지(Figma 45:2426) 회원 카드의 위쪽 색과 아래쪽 색. 사람 아이콘은 위쪽 색이다.
+  static const member = Color(0xFF0C3579);
+  static const memberEnd = Color(0xFF152D5C);
+
   /// 사진 위에 겹친 아이콘 바탕.
   static const shade = Color(0x59000000);
 
