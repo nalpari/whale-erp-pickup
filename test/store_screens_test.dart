@@ -174,7 +174,6 @@ Future<void> _open(WidgetTester tester, AppScreen s, {int? productId}) async {
   addTearDown(tester.view.reset);
   api = ApiClient(
     'http://t',
-    customerId: null,
     client: MockClient((req) async {
       final body = _routes[req.url.path];
       return body == null
@@ -487,7 +486,6 @@ void main() {
     final slow = Completer<void>();
     api = ApiClient(
       'http://t',
-      customerId: null,
       client: MockClient((req) async {
         // 아래에 깔린 홈의 점포 목록은 세지 않는다.
         if (req.url.path == '/pickup/stores') {

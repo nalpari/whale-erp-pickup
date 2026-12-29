@@ -155,6 +155,8 @@ Future<http.Response> _serve(http.Request req) async {
   return _json({'message': '없음'}, 404);
 }
 
+Future<String?> _token({String? expired}) async => 'tok';
+
 Future<void> _start(WidgetTester tester, {bool member = true}) async {
   tester.view
     ..physicalSize = const Size(1170, 2532)
@@ -163,7 +165,7 @@ Future<void> _start(WidgetTester tester, {bool member = true}) async {
   _calls.clear();
   api = ApiClient(
     'http://t',
-    customerId: member ? 7 : null,
+    accessToken: member ? _token : null,
     client: MockClient(_serve),
   );
   await tester.pumpWidget(member ? memberApp() : guestApp());
@@ -443,8 +445,12 @@ void main() {
       await _start(tester, member: false);
       appNav.goTab(AppScreen.home);
       await tester.pumpAndSettle();
-      // 서버의 찜 API 는 아직 가상 고객 번호로 회원을 가린다.
-      api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+      // 로그인한 회원의 토큰을 싣는다.
+      api = ApiClient(
+        'http://t',
+        accessToken: _token,
+        client: MockClient(_serve),
+      );
       await tester.tap(find.text('찜'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -612,7 +618,11 @@ void main() {
     testWidgets('보일 카드가 모두 있으면 [다시 시도]를 거둔다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
       _closed = {2};
-      api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+      api = ApiClient(
+        'http://t',
+        accessToken: _token,
+        client: MockClient(_serve),
+      );
       await storeCards.fetch([1]);
       _failCards = {2};
       await _start(tester);
@@ -796,7 +806,7 @@ void main() {
   test('숨김으로 받은 점포도 4분이 지나면 다시 받는다', () async {
     var now = DateTime(2026, 12, 24, 12);
     storeCards.now = () => now;
-    api = ApiClient('http://t', customerId: null, client: MockClient(_serve));
+    api = ApiClient('http://t', client: MockClient(_serve));
     _hiddenCards = {1};
     await storeCards.fetch([1]);
     expect(storeCards.hidden(1), isTrue);
@@ -807,7 +817,11 @@ void main() {
   });
 
   test('전송이 끝나기 전에 출발한 조회의 응답은 쓰지 않는다', () async {
-    api = ApiClient('http://t', customerId: 7, client: MockClient(_serve));
+    api = ApiClient(
+      'http://t',
+      accessToken: _token,
+      client: MockClient(_serve),
+    );
     favorites.seen([(id: 1, count: 28, fav: false)], since: favorites.version);
     _hold = Completer();
     favorites.toggle(1);
@@ -822,7 +836,7 @@ void main() {
   });
 
   test('카드는 20곳씩 나눠 받는다', () async {
-    api = ApiClient('http://t', customerId: null, client: MockClient(_serve));
+    api = ApiClient('http://t', client: MockClient(_serve));
     _calls.clear();
     await storeCards.fetch(List.generate(25, (i) => i + 1));
     expect(_calls, hasLength(2));

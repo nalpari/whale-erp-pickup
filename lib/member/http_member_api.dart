@@ -57,6 +57,9 @@ class HttpMemberApi implements MemberApi {
   void Function()? onSignedOut;
 
   String? _access;
+
+  /// 지금 로그인에서 마지막 갱신으로 바뀌기 전 토큰. 다른 요청이 이미 갱신했는지 가린다.
+  String? _replaced;
   Future<void>? _refreshing;
 
   /// 로그인하거나 로그아웃할 때마다 바뀐다. 앞 로그인의 늦은 답을 가려낸다.
@@ -127,6 +130,7 @@ class HttpMemberApi implements MemberApi {
     // 기다리는 요청이 만료 답을 받아도 만료 안내를 보이지 않게 먼저 바꾼다.
     _login++;
     _access = null;
+    _replaced = null;
     String? refresh;
     try {
       refresh = _field<String?>(await _saved(), 'refreshToken');
@@ -288,6 +292,7 @@ class HttpMemberApi implements MemberApi {
     final expiresAt = _field<String>(json, 'refreshTokenExpiresAt');
     _login++;
     _access = access;
+    _replaced = null;
     _session = null;
     await _save({
       'refreshToken': refresh,
@@ -330,6 +335,7 @@ class HttpMemberApi implements MemberApi {
   Future<void> _clear() async {
     _login++;
     _access = null;
+    _replaced = null;
     _session = null;
     await _store.write(_sessionKey, null);
   }
@@ -383,6 +389,23 @@ class HttpMemberApi implements MemberApi {
     }
   }
 
+  @override
+  Future<String?> accessToken({String? expired}) async {
+    if (await _saved() == null) return null;
+    // 다른 회원의 토큰이 거절됐으면(그사이 로그아웃 · 다시 로그인) 지금 회원의 토큰으로 다시 보내지 않는다.
+    if (expired != null && expired != _access && expired != _replaced) {
+      return null;
+    }
+    try {
+      if (_access == null || _access == expired) await _refresh();
+    } on MemberError catch (e) {
+      // 접속이 끝났으면 _refresh 가 로그아웃시켰다. 비회원으로 부른다.
+      if (e == MemberError.signedOut) return null;
+      rethrow;
+    }
+    return _access;
+  }
+
   /// 동시에 여러 요청이 만료를 만나도 갱신은 한 번만 한다.
   Future<void> _refresh() {
     final running = _refreshing;
@@ -403,6 +426,7 @@ class HttpMemberApi implements MemberApi {
       final access = _field<String>(json, 'accessToken');
       final expiresAt = _field<String>(json, 'refreshTokenExpiresAt');
       if (login != _login) return;
+      _replaced = _access;
       _access = access;
       await _save({'expiresAt': expiresAt});
     } on MemberError catch (e) {

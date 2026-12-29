@@ -113,6 +113,10 @@ abstract interface class MemberApi {
 
   /// 저장된 로그인이 유효하면 회원을, 아니면 null 을 준다(MBR-20).
   Future<Member?> restore();
+
+  /// 점포 · 찜 같은 다른 서버 호출에 실을 액세스 토큰. 비회원이거나 접속이 끝났으면 null.
+  /// [expired] 를 주면 서버가 그 토큰을 거절한 것이라 갱신한다(다른 요청이 이미 갱신했으면 그 토큰을 준다).
+  Future<String?> accessToken({String? expired});
   Future<Member> login(String email, String password, {required bool keep});
   Future<void> logout();
 
