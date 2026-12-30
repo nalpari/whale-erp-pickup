@@ -6,7 +6,6 @@ import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/layer_sheet.dart';
-import '../widgets/small_button.dart';
 import 'sample_stores.dart';
 import 'screens/address_screen.dart';
 import 'store_parts.dart';
@@ -106,8 +105,6 @@ class _PlaceSheet extends StatelessWidget {
     final saved = this.saved;
     return LayerSheet(
       title: '위치 설정',
-      // 수정 화면은 시안이 아직 없다.
-      action: saved == null ? null : const SmallButton.line('수정', onTap: noop),
       bottom: Row(
         spacing: AppSpace.buttons,
         children: [

@@ -231,9 +231,8 @@ void main() {
     expect(find.byType(PlaceRow), findsOneWidget);
     expect(color(), AppColors.sub);
 
-    // 수정 화면은 아직 없어 눌러도 그대로다.
-    await _tap(tester, '수정');
-    expect(find.byType(LayerSheet), findsOneWidget);
+    // 주소가 하나라 [주소 검색]으로 바꾼다. 시안의 [수정]은 없다.
+    expect(_inSheet('수정'), findsNothing);
 
     await _tap(tester, _first);
     expect(find.byType(LayerSheet), findsNothing);
@@ -247,7 +246,6 @@ void main() {
     await _show(tester, const HomeSampleTabs());
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
     await _tap(tester, '설정한 위치가 없습니다');
-    expect(_inSheet('수정'), findsNothing);
     await _tap(tester, '주소 검색');
     expect(find.byType(LayerSheet), findsNothing);
     expect(find.byType(AddressSampleScreen), findsOneWidget);
