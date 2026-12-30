@@ -144,9 +144,9 @@ class _MapSheetState extends State<_MapSheet> {
   }
 
   @override
+  // 아래 여백은 기본값(홈 표시줄 자리 포함) — 시안 시트에는 없던 [카카오맵에서 보기]가 홈 표시줄에 닿지 않게 한다.
   Widget build(BuildContext context) => SheetBase(
     side: 12,
-    bottom: 12,
     children: [
       const SizedBox(height: 12),
       Flexible(
