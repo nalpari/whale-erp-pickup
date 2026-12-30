@@ -677,6 +677,19 @@ void main() {
     });
   }
 
+  testWidgets('같은 프레임에 두 번 눌러도 점포 정보는 하나만 열린다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    final at = tester.getCenter(find.text('매장정보'));
+    await tester.tapAt(at);
+    await tester.tapAt(at);
+    await tester.pumpAndSettle();
+    await tester.pump(AppNav.settle);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.pump(AppNav.settle);
+    expect(find.textContaining('주문수'), findsOneWidget);
+  });
+
   testWidgets('[전체 카테고리]를 빠르게 두 번 눌러도 시트는 하나, 줄을 두 번 눌러도 한 번 닫힌다', (
     tester,
   ) async {
