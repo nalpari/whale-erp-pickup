@@ -16,15 +16,18 @@ class _FakeMap {
   final pages = <Uri>[];
   VoidCallback? ready;
   VoidCallback? fail;
+  VoidCallback? gone;
 
   Widget build(
     Uri page, {
     required VoidCallback onReady,
     required VoidCallback onFail,
+    required VoidCallback onGone,
   }) {
     pages.add(page);
     ready = onReady;
     fail = onFail;
+    gone = onGone;
     return const ColoredBox(color: Colors.green, key: Key('map'));
   }
 }
@@ -121,6 +124,21 @@ void main() {
     _map.ready!();
     await tester.pump();
     expect(find.text(mapFailedText), findsOneWidget);
+  });
+
+  testWidgets('다 그린 뒤 웹뷰 프로세스가 끝나면 실패 안내로 바꾼다', (tester) async {
+    await _openSheet(tester, _info());
+    _map.ready!();
+    await tester.pump();
+    _map.fail!(); // 다른 늦은 오류는 그대로 무시한다
+    await tester.pump();
+    expect(find.text(mapFailedText), findsNothing);
+    _map.gone!();
+    await tester.pump();
+    expect(find.text(mapFailedText), findsOneWidget);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('[다시 시도] 뒤에는 앞 지도가 늦게 보낸 알림을 보지 않는다', (tester) async {

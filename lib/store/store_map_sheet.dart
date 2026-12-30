@@ -34,10 +34,12 @@ Future<void> showStoreMap(StoreMapTarget store) =>
     appNav.layerSheet<void>(_MapSheet(store));
 
 /// 지도 칸. 위젯 테스트에서는 웹뷰가 돌지 않아 바꿔 끼운다.
+/// onGone — 웹뷰 프로세스가 끝나 지도가 사라졌다(iOS). 다 그린 뒤에도 실패로 본다.
 typedef StoreMapView = Widget Function(
   Uri page, {
   required VoidCallback onReady,
   required VoidCallback onFail,
+  required VoidCallback onGone,
 });
 
 StoreMapView storeMapView = _KakaoWebMap.new;
@@ -144,6 +146,14 @@ class _MapSheetState extends State<_MapSheet> {
     }
   }
 
+  /// 웹뷰 프로세스가 끝나면 빈 칸만 보이므로 다 그린 뒤라도 실패 안내로 바꾼다.
+  void _gone() {
+    _timeout?.cancel();
+    if (mounted && _state != _MapState.failed) {
+      setState(() => _state = _MapState.failed);
+    }
+  }
+
   void _retry() {
     setState(() {
       _attempt++;
@@ -199,6 +209,9 @@ class _MapSheetState extends State<_MapSheet> {
           onFail: () {
             if (attempt == _attempt) _fail();
           },
+          onGone: () {
+            if (attempt == _attempt) _gone();
+          },
         ),
         if (_state == _MapState.loading)
           const ColoredBox(
@@ -244,11 +257,17 @@ class _Notice extends StatelessWidget {
 
 /// 카카오 지도 페이지를 띄운 웹뷰. 세로 끌기는 시트가 받도록 gestureRecognizers 를 기본(없음)으로 쓴다.
 class _KakaoWebMap extends StatefulWidget {
-  const _KakaoWebMap(this.page, {required this.onReady, required this.onFail});
+  const _KakaoWebMap(
+    this.page, {
+    required this.onReady,
+    required this.onFail,
+    required this.onGone,
+  });
 
   final Uri page;
   final VoidCallback onReady;
   final VoidCallback onFail;
+  final VoidCallback onGone;
 
   @override
   State<_KakaoWebMap> createState() => _KakaoWebMapState();
@@ -283,7 +302,12 @@ class _KakaoWebMapState extends State<_KakaoWebMap> {
           }
         },
         onWebResourceError: (e) {
-          if (mounted && (e.isForMainFrame ?? true)) widget.onFail();
+          if (!mounted) return;
+          if (e.errorType == WebResourceErrorType.webContentProcessTerminated) {
+            widget.onGone();
+          } else if (e.isForMainFrame ?? true) {
+            widget.onFail();
+          }
         },
       ),
     )
