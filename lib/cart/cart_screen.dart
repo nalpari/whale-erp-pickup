@@ -201,11 +201,16 @@ class _CartScreenState extends State<CartScreen> {
     final note = await chooseNote(
       [for (final r in recent) r.note],
       selected: _note,
-      onDelete: (text) {
+      // 서버에서 삭제한 뒤에만 시트에서 뺀다. 실패하면 그대로 두고 알린다.
+      onDelete: (text) async {
         final id = recent.firstWhere((r) => r.note == text).requestNoteId;
-        OrderApi.deleteNote(id).catchError((Object e) {
-          appNav.toast(e is ApiException ? e.message : ApiClient.failMessage);
-        });
+        try {
+          await OrderApi.deleteNote(id);
+          return true;
+        } on ApiException catch (e) {
+          appNav.toast(e.message);
+          return false;
+        }
       },
     );
     if (note != null && mounted) setState(() => _note = note);
@@ -225,6 +230,8 @@ class _CartScreenState extends State<CartScreen> {
 
   /// [결제하기](S-PYCHCK) — 앱이 먼저 선택을 확인하고, 서버가 점포 · 메뉴 · 가격을 다시 확인한 뒤 취소 제한 동의를 받는다.
   Future<void> _pay() async {
+    // 확인을 기다리는 동안 다시 눌러도 한 번만 보낸다(다음 단계에서는 주문을 만든다).
+    if (_busy) return;
     if (_minutes == null) {
       return _ask('예상 픽업시간이 선택되지 않았습니다.', _timeKey);
     }
@@ -251,8 +258,9 @@ class _CartScreenState extends State<CartScreen> {
         var notices = const <String>[];
         try {
           notices = (await cart.open()).notices;
-        } on ApiException {
+        } on Object catch (e, st) {
           // 다음에 열 때 다시 바로잡는다.
+          if (e is! ApiException) _report(e, st);
         }
         if (!mounted) return;
         // 다시 열면 장바구니가 바뀌어 표시가 지워지므로 그 뒤에 붙인다.
@@ -272,7 +280,11 @@ class _CartScreenState extends State<CartScreen> {
         await appNav.alert(messages.join('\n'));
         return;
       }
-      setState(() => _busy = false);
+      // 통과했으니 앞 확인이 붙인 표시는 지운다.
+      setState(() {
+        _busy = false;
+        _checked = const {};
+      });
       final agreed = await appNav.popup(
         title: '점포가 접수하면 앱에서 취소할 수 없습니다',
         ok: '동의하고 결제',
@@ -334,34 +346,43 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _body(Cart c) => ListView(
-    children: [
-      // 점포가 바뀐 뒤 새 점포 정보를 받기 전에는 점포 줄을 빼 둔다.
-      if (_info case (:final id, :final info) when id == c.storeId)
-        _store(id, info),
-      const SizedBox(height: 10),
-      CartSection(
-        title: '주문 상품정보',
-        trailing: '테이크아웃',
-        line: true,
-        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 32),
-        children: [
-          for (final (i, line) in c.lines.indexed)
-            _line(c, line, last: i == c.lines.length - 1),
-          const SizedBox(height: 16),
-          AddMenuButton(
-            onTap: () => appNav.push<void>(
-              AppScreen.storeMain,
-              args: (storeId: c.storeId!, productId: null),
-            ),
+  // 줄은 20줄까지라 한 번에 다 그린다 — 안내 뒤 화면 밖의 픽업시간 · 결제수단 영역으로도 옮길 수 있게.
+  Widget _body(Cart c) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 점포가 바뀐 뒤 새 점포 정보를 받기 전에는 점포 줄을 빼 둔다.
+        if (_info case (:final id, :final info) when id == c.storeId)
+          _store(id, info),
+        const SizedBox(height: 10),
+        CartSection(
+          title: '주문 상품정보',
+          trailing: '테이크아웃',
+          line: true,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            0,
+            AppSpace.edge,
+            32,
           ),
-        ],
-      ),
-      _pickup(c.storeId!),
-      _payment(),
-      _notice(),
-      const SizedBox(height: 24),
-    ],
+          children: [
+            for (final (i, line) in c.lines.indexed)
+              _line(c, line, last: i == c.lines.length - 1),
+            const SizedBox(height: 16),
+            AddMenuButton(
+              onTap: () => appNav.push<void>(
+                AppScreen.storeMain,
+                args: (storeId: c.storeId!, productId: null),
+              ),
+            ),
+          ],
+        ),
+        _pickup(c.storeId!),
+        _payment(),
+        _notice(),
+        const SizedBox(height: 24),
+      ],
+    ),
   );
 
   Widget _pickup(int storeId) {

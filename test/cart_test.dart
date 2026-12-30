@@ -592,9 +592,7 @@ void main() {
       expect(find.text('지금'), findsNothing);
       expect(find.text('5분'), findsNothing);
       expect(find.text('10분'), findsOneWidget);
-      // 맨 위 메뉴 줄로 올라가 표시를 본다.
-      await tester.fling(find.byType(ListView), const Offset(0, 3000), 3000);
-      await tester.pumpAndSettle();
+      // 줄은 한 번에 다 그려져 화면 밖이어도 찾는다.
       expect(find.text('일시품절'), findsOneWidget);
       // 다시 누르면 픽업시간부터 묻는다.
       await tap(tester, '결제하기');

@@ -13,12 +13,12 @@ import 'small_button.dart';
 import 'store_list.dart' show itemTrim;
 
 /// 요청사항 시트를 띄운다(S-PRNOTE). 선택하거나 입력한 글을 주고, 그냥 닫으면 null 이다.
-/// [삭제]한 글은 [notes] 에서 바로 없애고 [onDelete] 를 부른다. [write] 면 직접 입력 시트까지 연다.
+/// [삭제]하면 [onDelete] 가 true 를 줄 때만 [notes] 에서 없앤다([onDelete] 가 없으면 바로 없앤다). [write] 면 직접 입력 시트까지 연다.
 Future<String?> chooseNote(
   List<String> notes, {
   String? selected,
   bool write = false,
-  void Function(String note)? onDelete,
+  Future<bool> Function(String note)? onDelete,
 }) => appNav.layerSheet<String>(
   _NoteSheet(
     notes: notes,
@@ -45,7 +45,7 @@ class _NoteSheet extends StatefulWidget {
   final List<String> notes;
   final String? selected;
   final bool write;
-  final void Function(String note)? onDelete;
+  final Future<bool> Function(String note)? onDelete;
 
   @override
   State<_NoteSheet> createState() => _NoteSheetState();
@@ -148,9 +148,10 @@ class _NoteSheetState extends State<_NoteSheet> {
           ),
           SmallButton(
             '삭제',
-            onTap: () {
-              setState(() => widget.notes.remove(note));
-              widget.onDelete?.call(note);
+            onTap: () async {
+              final ok =
+                  await (widget.onDelete?.call(note) ?? Future.value(true));
+              if (ok && mounted) setState(() => widget.notes.remove(note));
             },
             color: AppColors.hint,
             border: AppColors.soft,
