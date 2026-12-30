@@ -25,10 +25,10 @@ const otherStoreMessage =
 /// [장바구니 담기] 결과. [otherStore] 면 다른 점포 메뉴가 있어 담지 않았다 — 물은 뒤 `replaceOtherStore` 로 다시 부른다.
 typedef AddOutcome = ({bool otherStore, List<String> notices});
 
-/// 장바구니(F-CRTEDT). 비회원은 기기에, 회원은 서버에 담는다.
+/// 장바구니(F-CRTEDT). 비회원은 기기에, 회원은 서버에 저장한다.
 ///
-/// 비회원 줄은 줄 번호가 없어 화면에 보인 순서(= 기기에 저장한 순서)로 가른다. 기기 장바구니는 서버가 정리한 줄로 다시 저장해
-/// 두 순서를 맞춘다.
+/// 열기 · 담기 · 고치기 · 회원 바뀜은 한 줄로 차례차례 처리한다 — 겹치면 늦게 온 응답이 기기 장바구니를 덮거나, 로그아웃한
+/// 뒤에 앞 회원의 장바구니가 들어온다. 줄은 순서가 아니라 줄 자체로 가른다(회원은 줄 번호, 비회원은 메뉴 · 옵션).
 class CartState extends ChangeNotifier {
   Cart _cart = Cart.empty;
   bool _member = false;
@@ -36,28 +36,40 @@ class CartState extends ChangeNotifier {
   /// 장바구니를 열 때 보일 알림. 숫자만 받으려고 열었어도 서버는 한 번만 알리므로 모아 둔다. 같은 문구는 한 번만 보인다.
   final _pending = <String>{};
 
-  /// 바꿀 때마다 올린다. 그사이 바뀌었으면 앞서 보낸 열기의 결과로 기기 장바구니를 덮지 않는다.
-  int _version = 0;
-  Future<List<String>>? _moving;
+  /// 하고 있는 마지막 작업. 끝나면 null 이다 — 미리 만든 빈 Future 에 이어 붙이지 않는다(다른 Zone 에서 만든 Future 는
+  /// 위젯 시험의 가짜 시계에서 끝나지 않는다).
+  Future<void>? _tail;
 
   Cart get value => _cart;
   int get count => _cart.count;
 
-  /// 앱을 시작했다. 숫자만 받고 실패는 넘긴다(장바구니를 열 때 다시 부른다).
-  Future<void> start({required bool member}) async {
-    _member = member;
-    try {
-      await _open();
-    } on ApiException {
-      if (!member) _set(await _readDevice());
-    }
+  Future<T> _serial<T>(Future<T> Function() task) {
+    final before = _tail;
+    final run = before == null ? task() : before.then((_) => task());
+    final tail = run.then<void>((_) {}, onError: (Object _) {});
+    _tail = tail;
+    tail.whenComplete(() {
+      if (identical(_tail, tail)) _tail = null;
+    });
+    return run;
   }
 
+  /// 앱을 시작했다. 숫자만 받고 실패는 넘긴다(장바구니를 열 때 다시 부른다).
+  Future<void> start({required bool member}) => _serial(() async {
+    _member = member;
+    try {
+      await _move();
+      await _open();
+    } on Object catch (e, st) {
+      if (e is! ApiException) _report(e, st);
+      if (!member) _set(await _readDevice());
+    }
+  });
+
   /// 로그인 · 로그아웃 · 탈퇴로 회원이 바뀌었다.
-  Future<void> memberChanged({required bool member}) async {
+  Future<void> memberChanged({required bool member}) => _serial(() async {
     if (member == _member) return;
     _member = member;
-    _version++;
     _pending.clear();
     _set(Cart.empty);
     if (!member) {
@@ -65,47 +77,54 @@ class CartState extends ChangeNotifier {
       await _clearDevice();
       return;
     }
+    List<String> moved = const [];
     try {
-      final notices = await _move();
-      await _open();
-      if (notices.isNotEmpty && appNav.isReady) {
-        _pending.removeWhere(notices.contains);
-        unawaited(appNav.alert(notices.join('\n')));
-      }
+      moved = await _move();
     } on ApiException {
-      // 옮기지 못했으면 기기에 유지하고 장바구니를 열 때 다시 옮긴다.
+      // 옮기지 못했으면 기기에 유지하고, 장바구니를 열거나 담을 때 다시 옮긴다.
     }
-  }
+    try {
+      await _open();
+    } on ApiException {
+      // 숫자는 장바구니를 열 때 다시 받는다.
+    }
+    if (moved.isEmpty) return;
+    if (appNav.isReady) {
+      unawaited(appNav.alert(moved.join('\n')));
+    } else {
+      _pending.addAll(moved);
+    }
+  });
 
   /// 장바구니 화면을 열었다. 정리하고 알릴 문구까지 준다.
-  Future<Cart> open() async {
-    final notices = await _move();
+  Future<Cart> open() => _serial(() async {
+    final moved = await _move();
     final opened = await _open();
-    final all = {...notices, ..._pending}.toList();
+    final all = {...moved, ..._pending, ...opened.notices}.toList();
     _pending.clear();
-    return Cart(
-      storeId: opened.storeId,
-      lines: opened.lines,
-      totalAmount: opened.totalAmount,
-      notices: all,
-    );
-  }
+    return opened.withNotices(all);
+  });
 
+  /// 서버에 묻고 [_cart] 를 바꾼다. 서버가 정리하며 보낸 알림은 돌려주고, 장바구니를 열 때 보이도록 [_pending] 에도 넣는다.
   Future<Cart> _open() async {
-    if (_member) return _setServer(await api.get('/pickup/me/cart'));
+    if (_member) {
+      final c = _parse(await api.get('/pickup/me/cart'));
+      _pending.addAll(c.notices);
+      _set(c.quiet);
+      return c;
+    }
     final device = await _readDevice();
     if (device.isEmpty) return _set(Cart.empty);
-    final since = _version;
     final checked = _parse(
       await api.post('/pickup/cart/check', device.toDevice()),
     );
     _pending.addAll(checked.notices);
-    // 그사이 담았으면 덮지 않는다 — 담은 쪽이 다시 묻는다.
-    if (since == _version) await _writeDevice(checked, touch: false);
-    return _set(checked.quiet);
+    await _writeDevice(checked, touch: false);
+    _set(checked.quiet);
+    return checked;
   }
 
-  /// [장바구니 담기](S-MDCART).
+  /// [장바구니 담기](S-MDCART). 알림(합친 수량이 20을 넘음 등)은 돌려주기만 하고 장바구니를 열 때 다시 보이지 않는다.
   Future<AddOutcome> add({
     required int storeId,
     required int productId,
@@ -113,19 +132,22 @@ class CartState extends ChangeNotifier {
     required int quantity,
     required List<CartOption> options,
     bool replaceOtherStore = false,
-  }) async {
-    _version++;
+  }) => _serial(() async {
     if (_member) {
+      // 옮기지 못한 기기 장바구니가 있으면 먼저 옮긴다 — 담은 뒤에 옮기면 서버가 기기 장바구니로 바꿔 담은 메뉴가 없어진다.
+      await _move();
       try {
-        final res = await api.post('/pickup/me/cart/items', {
-          'storeId': storeId,
-          'productId': productId,
-          'quantity': quantity,
-          'options': [for (final o in options) o.toInput()],
-          if (replaceOtherStore) 'replaceOtherStore': true,
-        });
-        final added = _setServer(res);
-        return (otherStore: false, notices: added.notices);
+        final c = _parse(
+          await api.post('/pickup/me/cart/items', {
+            'storeId': storeId,
+            'productId': productId,
+            'quantity': quantity,
+            'options': [for (final o in options) o.toInput()],
+            if (replaceOtherStore) 'replaceOtherStore': true,
+          }),
+        );
+        _set(c.quiet);
+        return (otherStore: false, notices: c.notices);
       } on ApiException catch (e) {
         if (e.code != 'CART_OTHER_STORE') rethrow;
         return (otherStore: true, notices: const <String>[]);
@@ -154,7 +176,7 @@ class CartState extends ChangeNotifier {
         CartLine(
           productId: productId,
           productName: productName,
-          quantity: quantity,
+          quantity: quantity.clamp(1, maxLineQuantity),
           options: options,
         ),
       );
@@ -162,110 +184,106 @@ class CartState extends ChangeNotifier {
     final next = Cart(storeId: storeId, lines: lines);
     await _writeDevice(next);
     _set(next);
-    await _priceQuietly();
+    // 가격을 채운다. 실패해도 담은 것은 저장돼 있어 넘긴다.
+    try {
+      await _open();
+    } on ApiException {
+      // 장바구니를 열 때 다시 묻는다.
+    }
     return (
       otherStore: false,
       notices: capped ? const [cappedMessage] : const <String>[],
     );
-  }
+  });
 
   /// 수량 −/+(S-CEQTYD).
-  Future<Cart> changeQuantity(int index, int quantity) => _change(
-    index,
+  Future<Cart> changeQuantity(CartLine line, int quantity) => _change(
+    line,
     member: (id) =>
         api.patch('/pickup/me/cart/items/$id', {'quantity': quantity}),
-    device: (lines) => lines[index] = lines[index].withQuantity(quantity),
-  );
-
-  /// [옵션변경](S-CEOPTC). 다른 줄과 메뉴 · 옵션이 같아지면 이 줄로 합친다(20까지).
-  Future<Cart> changeOptions(int index, List<CartOption> options) => _change(
-    index,
-    member: (id) => api.put('/pickup/me/cart/items/$id/options', {
-      'options': [for (final o in options) o.toInput()],
-    }),
-    device: (lines) {
-      final line = lines[index];
-      final same = lines.indexWhere(
-        (l) => l != line && l.sameAs(line.productId, options),
-      );
-      final sum = line.quantity + (same >= 0 ? lines[same].quantity : 0);
-      lines[index] = CartLine(
-        productId: line.productId,
-        productName: line.productName,
-        quantity: sum.clamp(1, maxLineQuantity),
-        options: options,
-      );
-      if (same >= 0) lines.removeAt(same);
-      return sum > maxLineQuantity ? cappedMessage : null;
+    device: (lines, i) {
+      lines[i] = lines[i].withQuantity(quantity.clamp(1, maxLineQuantity));
+      return null;
     },
   );
 
+  /// [옵션변경](S-CEOPTC). 다른 줄과 메뉴 · 옵션이 같아지면 이 줄로 합친다(20까지).
+  Future<Cart> changeOptions(CartLine line, List<CartOption> options) =>
+      _change(
+        line,
+        member: (id) => api.put('/pickup/me/cart/items/$id/options', {
+          'options': [for (final o in options) o.toInput()],
+        }),
+        device: (lines, i) {
+          final mine = lines[i];
+          final same = lines.indexWhere(
+            (l) => !identical(l, mine) && l.sameAs(mine.productId, options),
+          );
+          final sum = mine.quantity + (same >= 0 ? lines[same].quantity : 0);
+          lines[i] = CartLine(
+            productId: mine.productId,
+            productName: mine.productName,
+            quantity: sum.clamp(1, maxLineQuantity),
+            options: options,
+          );
+          if (same >= 0) lines.removeAt(same);
+          return sum > maxLineQuantity ? cappedMessage : null;
+        },
+      );
+
   /// [삭제]. 바로 삭제한다(F-CRTEDT).
-  Future<Cart> remove(int index) => _change(
-    index,
+  Future<Cart> remove(CartLine line) => _change(
+    line,
     member: (id) => api.delete('/pickup/me/cart/items/$id'),
-    device: (lines) => lines.removeAt(index),
+    device: (lines, i) {
+      lines.removeAt(i);
+      return null;
+    },
   );
 
+  /// [line] 은 화면에 보인 줄이다. 그사이 그 줄이 없어졌으면(다른 곳에서 삭제 · 합침) 바꾸지 않고 지금 장바구니를 준다.
   Future<Cart> _change(
-    int index, {
+    CartLine line, {
     required Future<Object?> Function(int cartItemId) member,
-    required Object? Function(List<CartLine> lines) device,
-  }) async {
-    _version++;
+    required String? Function(List<CartLine> lines, int index) device,
+  }) => _serial(() async {
     if (_member) {
-      final res = await member(_cart.lines[index].cartItemId!);
-      return _setServer(res);
+      final id = line.cartItemId;
+      if (id == null) return _open();
+      final c = _parse(await member(id));
+      _set(c.quiet);
+      return c;
     }
     final saved = await _readDevice();
     final lines = [...saved.lines];
-    final notice = device(lines);
+    final i = lines.indexWhere((l) => l.sameAs(line.productId, line.options));
+    if (i < 0) return _open();
+    final notice = device(lines, i);
     final next = Cart(storeId: saved.storeId, lines: lines);
     await _writeDevice(next);
     _set(next);
     if (next.isEmpty) return Cart.empty;
     final priced = await _open();
-    return Cart(
-      storeId: priced.storeId,
-      lines: priced.lines,
-      totalAmount: priced.totalAmount,
-      notices: [if (notice is String) notice],
-    );
-  }
-
-  /// 기기에 담은 뒤 가격을 채운다. 실패해도 담은 것은 저장돼 있어 넘긴다.
-  Future<void> _priceQuietly() async {
-    try {
-      await _open();
-    } on ApiException {
-      return;
-    }
-  }
+    _pending.removeAll(priced.notices);
+    return priced.withNotices([?notice, ...priced.notices]);
+  });
 
   /// 로그인한 회원에게 기기 장바구니를 옮긴다. 옮긴 뒤에만 기기 장바구니를 삭제한다(F-CRTEDT).
-  Future<List<String>> _move() {
-    if (!_member) return Future.value(const []);
-    return _moving ??= () async {
-      try {
-        final device = await _readDevice();
-        if (device.isEmpty) return const <String>[];
-        try {
-          final res = _parse(
-            await api.put('/pickup/me/cart', device.toDevice()),
-          );
-          await _clearDevice();
-          _set(res.quiet);
-          return res.notices;
-        } on ApiException catch (e) {
-          // 서버가 받을 수 없는 기기 값(400 등)은 다시 보내도 같으니 버린다. 연결 실패 · 서버 오류는 유지하고 다시 옮긴다.
-          if (e.status == 0 || e.status >= 500 || e.status == 401) rethrow;
-          await _clearDevice();
-          return const <String>[];
-        }
-      } finally {
-        _moving = null;
-      }
-    }();
+  Future<List<String>> _move() async {
+    if (!_member) return const [];
+    final device = await _readDevice();
+    if (device.isEmpty) return const [];
+    try {
+      final c = _parse(await api.put('/pickup/me/cart', device.toDevice()));
+      await _clearDevice();
+      _set(c.quiet);
+      return c.notices;
+    } on ApiException catch (e) {
+      // 서버가 받지 않는 기기 값(400 요청 검사)은 다시 보내도 같으니 버린다. 그 밖의 실패는 유지하고 다시 옮긴다.
+      if (e.status != 400) rethrow;
+      await _clearDevice();
+      return const [];
+    }
   }
 
   /// 응답 모양이 다르면 연결 실패처럼 다시 시도하게 하고 원인을 보고한다(StoreApi 와 같다).
@@ -273,19 +291,14 @@ class CartState extends ChangeNotifier {
     try {
       return Cart.fromJson(res! as Json);
     } catch (e, st) {
-      FlutterError.reportError(
-        FlutterErrorDetails(exception: e, stack: st, library: 'CartState'),
-      );
+      _report(e, st);
       throw const ApiException(0, ApiClient.failMessage);
     }
   }
 
-  Cart _setServer(Object? res) {
-    final c = _parse(res);
-    _pending.addAll(c.notices);
-    _set(c.quiet);
-    return c;
-  }
+  static void _report(Object e, StackTrace st) => FlutterError.reportError(
+    FlutterErrorDetails(exception: e, stack: st, library: 'CartState'),
+  );
 
   Cart _set(Cart c) {
     _cart = c;
@@ -353,7 +366,6 @@ class CartState extends ChangeNotifier {
     _cart = Cart.empty;
     _member = false;
     _pending.clear();
-    _version++;
-    _moving = null;
+    _tail = null;
   }
 }

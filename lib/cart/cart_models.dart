@@ -168,9 +168,19 @@ class Cart {
   /// 머리줄 장바구니 숫자 · [장바구니 보기]의 수량 — 담긴 메뉴 수량의 합.
   int get count => lines.fold(0, (sum, l) => sum + l.quantity);
 
+  /// 알릴 것을 바꾼 같은 장바구니.
+  Cart withNotices(List<String> notices) => Cart(
+    storeId: storeId,
+    lines: lines,
+    totalAmount: totalAmount,
+    notices: notices,
+  );
+
   /// 알린 뒤의 같은 장바구니.
-  Cart get quiet =>
-      Cart(storeId: storeId, lines: lines, totalAmount: totalAmount);
+  Cart get quiet => withNotices(const []);
+
+  /// 가격을 아직 받지 못한 줄이 있다(기기 값, 연결 실패).
+  bool get unpriced => lines.any((l) => l.priceAmount == null);
 
   /// 기기 장바구니로 저장할 값과 서버로 보낼 값(`DeviceCartDto`).
   Json toDevice() => {

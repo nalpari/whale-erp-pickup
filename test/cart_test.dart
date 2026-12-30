@@ -191,6 +191,56 @@ void main() {
       expect((await cart.open()).notices, isEmpty);
     });
 
+    test('수량 · 옵션 · 삭제는 화면에 보인 줄을 메뉴 · 옵션으로 찾아 고친다', () async {
+      const one = CartOption(productOptionId: 5, optionName: '샷', quantity: 1);
+      const two = CartOption(productOptionId: 5, optionName: '샷', quantity: 2);
+      await _add(1, options: [one], quantity: 15);
+      await _add(2);
+      final shown = (await cart.open()).lines;
+      // 화면을 연 뒤 다른 곳에서 새 줄을 담아 순서가 밀려도 보인 줄을 고친다.
+      await _add(3);
+      await cart.changeQuantity(shown.first, 3);
+      expect(cart.value.lines.map((l) => (l.productId, l.quantity)), [
+        (3, 1),
+        (2, 3),
+        (1, 15),
+      ]);
+      // 옵션을 바꿔 다른 줄과 같아지면 합치고 20까지만 담는다.
+      await _add(1, options: [two], quantity: 10);
+      final merged = await cart.changeOptions(
+        cart.value.lines.firstWhere(
+          (l) => l.productId == 1 && l.options.single.quantity == 1,
+        ),
+        const [two],
+      );
+      expect(merged.notices, [cappedMessage]);
+      expect(
+        cart.value.lines.where((l) => l.productId == 1).map((l) => l.quantity),
+        [20],
+      );
+      await cart.remove(cart.value.lines.firstWhere((l) => l.productId == 3));
+      expect(cart.value.lines.map((l) => l.productId), [2, 1]);
+      // 이미 없어진 줄이면 아무것도 바꾸지 않는다.
+      await cart.remove(
+        const CartLine(
+          productId: 9,
+          productName: '메뉴9',
+          quantity: 1,
+          options: [],
+        ),
+      );
+      expect(cart.value.lines.map((l) => l.productId), [2, 1]);
+    });
+
+    test('겹쳐 부른 열기 · 담기는 차례로 처리해 담은 줄이 덮이지 않는다', () async {
+      await _add(1);
+      final opening = cart.open();
+      final adding = _add(2);
+      await Future.wait([opening, adding]);
+      expect(cart.value.lines.map((l) => l.productId), [2, 1]);
+      expect(((await _device())!['lines']! as List), hasLength(2));
+    });
+
     test('마지막으로 바꾼 지 7일이 지난 기기 장바구니는 삭제한다', () async {
       SharedPreferences.setMockInitialValues({
         'cart.device': jsonEncode({
@@ -254,9 +304,9 @@ void main() {
       _routes['PUT /pickup/me/cart/items/11/options'] = (_) =>
           _cart(7, [_line(11, 1, '메뉴1', quantity: 2)]);
       _routes['DELETE /pickup/me/cart/items/11'] = (_) => _cart(null, []);
-      await cart.open();
-      expect((await cart.changeQuantity(0, 2)).count, 2);
-      await cart.changeOptions(0, const [
+      final line = (await cart.open()).lines.single;
+      expect((await cart.changeQuantity(line, 2)).count, 2);
+      await cart.changeOptions(line, const [
         CartOption(productOptionId: 5, optionName: '샷', quantity: 1),
       ]);
       expect(_bodies.last, {
@@ -264,7 +314,7 @@ void main() {
           {'productOptionId': 5, 'quantity': 1},
         ],
       });
-      expect((await cart.remove(0)).isEmpty, isTrue);
+      expect((await cart.remove(line)).isEmpty, isTrue);
       expect(cart.count, 0);
     });
   });
@@ -292,6 +342,36 @@ void main() {
       });
       expect(opened.notices, hasLength(1));
       expect(await _device(), isNull);
+      expect(cart.count, 2);
+    });
+
+    test('옮기기가 400 이면 기기 장바구니를 버리고, 그 밖의 실패는 유지한다', () async {
+      _routes['GET /pickup/me/cart'] = (_) => _cart(null, []);
+      await _add(1);
+      _routes['PUT /pickup/me/cart'] = (_) =>
+          (409, {'code': 'X', 'message': '처리하지 못했습니다.'});
+      await cart.memberChanged(member: true);
+      expect(await _device(), isNotNull);
+      _routes['PUT /pickup/me/cart'] = (_) => (
+        400,
+        {
+          'message': ['수량은 1~20입니다.'],
+        },
+      );
+      await cart.open();
+      expect(await _device(), isNull);
+    });
+
+    test('옮기지 못한 채 담으면 먼저 옮긴 뒤 담는다', () async {
+      await _add(1);
+      _routes['PUT /pickup/me/cart'] = (_) => (503, {'message': 'x'});
+      await cart.memberChanged(member: true);
+      _routes['PUT /pickup/me/cart'] = (_) => _cart(7, [_line(21, 1, '메뉴1')]);
+      _routes['POST /pickup/me/cart/items'] = (_) =>
+          _cart(7, [_line(22, 2, '메뉴2'), _line(21, 1, '메뉴1')]);
+      _calls.clear();
+      await _add(2);
+      expect(_calls, ['PUT /pickup/me/cart', 'POST /pickup/me/cart/items']);
       expect(cart.count, 2);
     });
 
@@ -393,6 +473,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('장바구니에 담은 메뉴가 없습니다.'), findsOneWidget);
       expect(find.text('점포 둘러보기'), findsOneWidget);
+    });
+
+    testWidgets('보는 사이 다른 곳에서 담으면 새 줄을 보이고, 누른 줄을 줄 번호로 고친다', (tester) async {
+      var lines = [_line(11, 1, '아메리카노')];
+      _routes.addAll(info);
+      _routes['GET /pickup/me/cart'] = (_) => _cart(7, lines);
+      _routes['POST /pickup/me/cart/items'] = (_) {
+        lines = [_line(12, 2, '라떼'), ...lines];
+        return _cart(7, lines);
+      };
+      _routes['DELETE /pickup/me/cart/items/11'] = (_) {
+        lines = [lines.first];
+        return _cart(7, lines);
+      };
+      await openCart(tester);
+      // [메뉴추가]로 점포에 가서 담고 돌아온 것과 같다.
+      await tester.runAsync(() => _add(2));
+      await tester.pumpAndSettle();
+      expect(find.text('라떼'), findsOneWidget);
+      // 아래 줄(아메리카노)의 [삭제]는 11번 줄을 지운다.
+      await tester.tap(find.text('삭제').last);
+      await tester.pumpAndSettle();
+      expect(_calls, contains('DELETE /pickup/me/cart/items/11'));
+      expect(find.text('아메리카노'), findsNothing);
+      expect(find.text('라떼'), findsOneWidget);
     });
   });
 }

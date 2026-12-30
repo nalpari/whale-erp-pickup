@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -29,7 +31,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  Cart? _cart;
+  /// 처음 열기를 마쳤는지. 그 뒤로는 늘 [cart] 의 지금 값을 그린다 — [메뉴추가]로 다녀와도 최신이다.
+  bool _opened = false;
   StoreInfo? _info;
   int? _infoOf;
   ApiException? _error;
@@ -38,33 +41,53 @@ class _CartScreenState extends State<CartScreen> {
   @override
   void initState() {
     super.initState();
+    cart.addListener(_onCart);
     _load();
+  }
+
+  @override
+  void dispose() {
+    cart.removeListener(_onCart);
+    super.dispose();
+  }
+
+  void _onCart() {
+    if (!mounted) return;
+    setState(() {});
+    unawaited(_loadInfo());
   }
 
   Future<void> _load() async {
     try {
       final c = await cart.open();
-      final info = await _infoFor(c);
       if (!mounted) return;
       setState(() {
-        _cart = c;
-        _info = info;
+        _opened = true;
         _error = null;
       });
+      await _loadInfo();
       await _tell(c.notices);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e);
+    } on Object catch (e, st) {
+      _report(e, st);
+      if (mounted) {
+        setState(() => _error = const ApiException(0, ApiClient.failMessage));
+      }
     }
   }
 
-  /// 점포가 바뀔 때만 점포 정보를 다시 읽는다.
-  Future<StoreInfo?> _infoFor(Cart c) async {
-    final id = c.storeId;
-    if (id == null) return null;
-    if (id == _infoOf && _info != null) return _info;
-    final info = await StoreApi.info(id);
+  /// 점포가 바뀔 때만 점포 정보를 다시 읽는다. 읽지 못하면 점포 줄만 빼고 장바구니는 그대로 보인다.
+  Future<void> _loadInfo() async {
+    final id = cart.value.storeId;
+    if (id == null || id == _infoOf) return;
     _infoOf = id;
-    return info;
+    try {
+      final info = await StoreApi.info(id);
+      if (mounted && cart.value.storeId == id) setState(() => _info = info);
+    } on ApiException {
+      if (_infoOf == id) _infoOf = null;
+    }
   }
 
   /// 정리한 것 · 합친 것을 한 번에 알린다(F-CRTEDT).
@@ -73,46 +96,49 @@ class _CartScreenState extends State<CartScreen> {
     await appNav.alert(notices.join('\n'));
   }
 
-  /// 고친 장바구니를 받아 다시 그린다. 실패하면 알리고 다시 연다.
+  /// 고친다. 실패하면 알리고 다시 연다.
   Future<void> _run(Future<Cart> Function() change) async {
     setState(() => _busy = true);
     try {
       final c = await change();
-      final info = await _infoFor(c);
-      if (!mounted) return;
-      setState(() {
-        _cart = c;
-        _info = info;
-      });
       await _tell(c.notices);
-    } on ApiException catch (e) {
+    } on Object catch (e, st) {
       if (!mounted) return;
-      await appNav.alert(e.message);
+      if (e is! ApiException) _report(e, st);
+      await appNav.alert(e is ApiException ? e.message : ApiClient.failMessage);
       await _load();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _changeOptions(int index, CartLine line) async {
+  static void _report(Object e, StackTrace st) => FlutterError.reportError(
+    FlutterErrorDetails(exception: e, stack: st, library: 'CartScreen'),
+  );
+
+  Future<void> _changeOptions(Cart c, CartLine line) async {
     final options = await appNav.push<List<CartOption>>(
       AppScreen.optionChange,
-      args: (storeId: _cart!.storeId!, line: line),
+      args: (storeId: c.storeId!, line: line),
     );
     if (options == null || !mounted) return;
-    await _run(() => cart.changeOptions(index, options));
+    await _run(() => cart.changeOptions(line, options));
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = _cart;
-    final total = c?.totalAmount;
+    final c = cart.value;
+    // 처음 열기 전이거나, 가격을 받지 못한 줄이 있으면(연결 실패) 불러오기 · 다시 시도를 보인다.
+    final shown = _opened && !c.unpriced ? c : null;
+    final total = c.totalAmount;
     return ScreenFrame(
       screen: AppScreen.cart,
       // 빈 장바구니는 홈 표시줄까지 흰 바탕이다.
-      background: c != null && c.isEmpty ? Colors.white : AppColors.page,
+      background: shown != null && shown.isEmpty
+          ? Colors.white
+          : AppColors.page,
       busy: _busy,
-      bottom: c == null || c.isEmpty
+      bottom: shown == null || shown.isEmpty
           ? null
           : Padding(
               padding: EdgeInsets.fromLTRB(
@@ -135,8 +161,10 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ),
       child: Loading<Cart>(
-        data: c,
-        error: _error,
+        data: shown,
+        error: shown == null && _opened && _error == null
+            ? const ApiException(0, ApiClient.offlineMessage)
+            : _error,
         onRetry: () {
           setState(() => _error = null);
           _load();
@@ -148,7 +176,9 @@ class _CartScreenState extends State<CartScreen> {
 
   Widget _body(Cart c) => ListView(
     children: [
-      if (_info case final info?) _store(c.storeId!, info),
+      // 점포가 바뀐 뒤 새 점포 정보를 받기 전에는 점포 줄을 빼 둔다.
+      if (_info case final info? when _infoOf == c.storeId)
+        _store(c.storeId!, info),
       const SizedBox(height: 10),
       CartSection(
         title: '주문 상품정보',
@@ -157,7 +187,7 @@ class _CartScreenState extends State<CartScreen> {
         padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 32),
         children: [
           for (final (i, line) in c.lines.indexed)
-            _line(i, line, last: i == c.lines.length - 1),
+            _line(c, line, last: i == c.lines.length - 1),
           const SizedBox(height: 16),
           AddMenuButton(
             onTap: () => appNav.push<void>(
@@ -205,7 +235,7 @@ class _CartScreenState extends State<CartScreen> {
     ),
   );
 
-  Widget _line(int index, CartLine line, {required bool last}) {
+  Widget _line(Cart c, CartLine line, {required bool last}) {
     final invalid = line.issues.contains(CartIssue.optionInvalid);
     return OrderTile(
       name: line.productName,
@@ -226,16 +256,16 @@ class _CartScreenState extends State<CartScreen> {
       total: line.lineAmount,
       count: line.quantity,
       onMinus: line.quantity > 1
-          ? () => _run(() => cart.changeQuantity(index, line.quantity - 1))
+          ? () => _run(() => cart.changeQuantity(line, line.quantity - 1))
           : null,
       onPlus: line.quantity < maxLineQuantity
-          ? () => _run(() => cart.changeQuantity(index, line.quantity + 1))
+          ? () => _run(() => cart.changeQuantity(line, line.quantity + 1))
           : null,
       // 옵션이 있는 메뉴만 — 옵션을 지워 필수 묶음이 빈 줄은 다시 선택해야 하니 보인다.
       onChangeOption: line.options.isEmpty && line.issues.isEmpty
           ? null
-          : () => _changeOptions(index, line),
-      onDelete: () => _run(() => cart.remove(index)),
+          : () => _changeOptions(c, line),
+      onDelete: () => _run(() => cart.remove(line)),
       line: !last,
     );
   }
