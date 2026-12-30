@@ -123,6 +123,22 @@ void main() {
     expect(find.text(mapFailedText), findsOneWidget);
   });
 
+  testWidgets('[다시 시도] 뒤에는 앞 지도가 늦게 보낸 알림을 보지 않는다', (tester) async {
+    await _openSheet(tester, _info());
+    final oldReady = _map.ready!, oldFail = _map.fail!;
+    await tester.pump(mapLoadTimeout);
+    await tester.tap(find.text('다시 시도'));
+    await tester.pump();
+    oldReady();
+    oldFail();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(mapFailedText), findsNothing);
+    _map.ready!();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('좌표가 없어도 [지도보기]가 보이고, 창은 안내와 주소를 보인다', (tester) async {
     await _openSheet(tester, _info(lat: null, lng: null));
     expect(find.text(mapNoCoordinateText), findsOneWidget);

@@ -103,6 +103,9 @@ class _MapSheetState extends State<_MapSheet> {
   var _state = _MapState.loading;
   Timer? _timeout;
 
+  /// [다시 시도]마다 늘린다. 앞 웹뷰가 늦게 보낸 알림이 새 시도를 바꾸지 않게 한다.
+  var _attempt = 0;
+
   bool get _hasPoint =>
       widget.store.latitude != null && widget.store.longitude != null;
 
@@ -139,7 +142,10 @@ class _MapSheetState extends State<_MapSheet> {
   }
 
   void _retry() {
-    setState(() => _state = _MapState.loading);
+    setState(() {
+      _attempt++;
+      _state = _MapState.loading;
+    });
     _startTimer();
   }
 
@@ -177,14 +183,19 @@ class _MapSheetState extends State<_MapSheet> {
         action: SmallButton.line('다시 시도', onTap: _retry),
       );
     }
+    final attempt = _attempt;
     return Stack(
       fit: StackFit.expand,
       children: [
         // 실패하면 이 칸이 빠지므로 [다시 시도]는 지도 칸을 새로 만든다.
         storeMapView(
           mapPageOf(widget.store.storeId),
-          onReady: _ready,
-          onFail: _fail,
+          onReady: () {
+            if (attempt == _attempt) _ready();
+          },
+          onFail: () {
+            if (attempt == _attempt) _fail();
+          },
         ),
         if (_state == _MapState.loading)
           const ColoredBox(
