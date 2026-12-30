@@ -31,8 +31,8 @@ void _openTab(SampleTab tab, [List<SampleOrder>? orders]) => appNav.reset(
     screen: AppScreen.search,
     child: HomeSampleTabs(
       tab: tab,
-      place: samplePlaces.first,
-      places: samplePlaces,
+      place: samplePlace,
+      saved: samplePlace,
       orders: orders,
     ),
   ),
@@ -45,7 +45,7 @@ class HomeSampleTabs extends StatefulWidget {
     super.key,
     this.tab = SampleTab.home,
     this.place,
-    this.places = const [],
+    this.saved,
     this.stores = sampleStores,
     this.sheet,
     this.query = '',
@@ -57,7 +57,9 @@ class HomeSampleTabs extends StatefulWidget {
 
   /// 기준 위치. 주소이거나 [currentPlace] 이고, 없으면 정한 적이 없는 상태다.
   final String? place;
-  final List<String> places;
+
+  /// 저장한 주소. 없으면 저장한 적이 없는 상태다.
+  final String? saved;
   final List<SampleStore> stores;
   final HomeSheet? sheet;
 
@@ -72,7 +74,7 @@ class HomeSampleTabs extends StatefulWidget {
 }
 
 class _HomeSampleTabsState extends State<HomeSampleTabs> {
-  late final _book = PlaceBook(widget.place, widget.places);
+  late final _book = PlaceBook(widget.place, widget.saved);
   late int _tab = widget.tab.index;
 
   /// 바로 전 탭.

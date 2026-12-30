@@ -198,8 +198,10 @@ class _SearchScreenState extends State<SearchScreen> {
         : s;
   }
 
-  /// 가까운 순(좌표가 없는 점포는 뒤로) · 인기순(주문 많은 순 > 찜 > 이름).
+  /// 영업중 먼저, 그다음 가까운 순(좌표가 없는 점포는 뒤로) · 인기순(주문 많은 순 > 찜 > 이름).
   int _compare(StoreSummary a, double? da, StoreSummary b, double? db) {
+    final open = openFirst(a, b);
+    if (open != 0) return open;
     final c = switch (_effectiveSort) {
       SearchSort.near =>
         da == null
