@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../navigation/app_nav.dart';
+import 'app_theme.dart';
+import 'buttons.dart';
+import 'input_box.dart';
+import 'input_text.dart';
+import 'keep_words.dart';
+import 'layer_sheet.dart';
+import 'motion.dart';
+import 'small_button.dart';
+import 'store_list.dart' show itemTrim;
+
+/// 요청사항 시트를 띄운다(S-PRNOTE). 선택하거나 입력한 글을 주고, 그냥 닫으면 null 이다.
+/// [삭제]한 글은 [notes] 에서 바로 없애고 [onDelete] 를 부른다. [write] 면 직접 입력 시트까지 연다.
+Future<String?> chooseNote(
+  List<String> notes, {
+  String? selected,
+  bool write = false,
+  void Function(String note)? onDelete,
+}) => appNav.layerSheet<String>(
+  _NoteSheet(
+    notes: notes,
+    selected: selected,
+    write: write,
+    onDelete: onDelete,
+  ),
+);
+
+/// 닫히는 동안 다시 눌러도 아래 화면이 닫히지 않게 한다.
+void _close(BuildContext context, [String? note]) {
+  if (ModalRoute.isCurrentOf(context) ?? true) appNav.close(note);
+}
+
+/// 최근 쓴 요청사항. 구성은 옛 시안(594:24568), 모양은 지금 시안의 시트를 따른다.
+class _NoteSheet extends StatefulWidget {
+  const _NoteSheet({
+    required this.notes,
+    required this.selected,
+    required this.write,
+    required this.onDelete,
+  });
+
+  final List<String> notes;
+  final String? selected;
+  final bool write;
+  final void Function(String note)? onDelete;
+
+  @override
+  State<_NoteSheet> createState() => _NoteSheetState();
+}
+
+class _NoteSheetState extends State<_NoteSheet> {
+  /// 화면에 있는 줄. 삭제한 글은 접힐 때까지 있다.
+  late final _shown = [...widget.notes];
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.write) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _write();
+    });
+  }
+
+  Future<void> _write() async {
+    final note = await appNav.layerSheet<String>(
+      const _WriteSheet(),
+      drag: false,
+    );
+    if (note != null && mounted) _close(context, note);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayerSheet(
+    title: '요청사항',
+    bottom: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppButton.look('+ 직접입력', ButtonLook.line, onTap: _write),
+        const SizedBox(height: 18 - itemTrim),
+        const KeepWordsText(
+          '※최근 사용한 요청사항이 5개까지 표시됩니다.',
+          style: AppText.itemSub,
+        ),
+      ],
+    ),
+    child: Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 14),
+      child: _shown.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32 - itemTrim),
+              child: KeepWordsText(
+                '저장된 요청사항이 없습니다.',
+                textAlign: TextAlign.center,
+                style: AppText.item.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.sub,
+                ),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final note in _shown)
+                  Reveal(
+                    key: ValueKey(note),
+                    visible: widget.notes.contains(note),
+                    onHidden: () => setState(() => _shown.remove(note)),
+                    child: _row(note),
+                  ),
+              ],
+            ),
+    ),
+  );
+
+  Widget _row(String note) {
+    final selected = note == widget.selected;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: note == widget.notes.lastOrNull
+              ? BorderSide.none
+              : const BorderSide(color: AppColors.sheetLine),
+        ),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Tappable(
+              onTap: () => _close(context, note),
+              selected: selected,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                alignment: Alignment.centerLeft,
+                child: KeepWordsText(
+                  note,
+                  style: AppText.item.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: selected ? AppColors.primary : AppColors.sub,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SmallButton(
+            '삭제',
+            onTap: () {
+              setState(() => widget.notes.remove(note));
+              widget.onDelete?.call(note);
+            },
+            color: AppColors.hint,
+            border: AppColors.soft,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 요청사항 직접 입력. 구성은 옛 시안(594:24650)을 따른다.
+class _WriteSheet extends StatefulWidget {
+  const _WriteSheet();
+
+  @override
+  State<_WriteSheet> createState() => _WriteSheetState();
+}
+
+class _WriteSheetState extends State<_WriteSheet> {
+  static const _max = 80;
+  static const _none = '입력된 요청사항이 없습니다.';
+
+  final _text = TextEditingController();
+  bool _missing = false;
+
+  String get _note => _text.text.trim();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _enter() {
+    if (_note.isEmpty) return setState(() => _missing = true);
+    _close(context, _note);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final length = _text.text.characters.length;
+    return BackScope(
+      dirty: _note.isNotEmpty,
+      child: LayerSheet(
+        title: '요청사항 직접 입력',
+        bottom: Row(
+          spacing: AppSpace.buttons,
+          children: [
+            Expanded(
+              child: AppButton.look(
+                '취소',
+                ButtonLook.line,
+                onTap: () => _close(context),
+              ),
+            ),
+            Expanded(
+              child: AppButton.look('입력', ButtonLook.active, onTap: _enter),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 24, bottom: 34 - itemTrim),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16 - itemTrim,
+            children: [
+              InputBox(
+                label: '요청사항',
+                hint: '요청사항 ($_max자까지)',
+                controller: _text,
+                lines: 5,
+                error: _missing ? _none : null,
+                // 주문서에 한 줄로 보이므로 줄을 바꾸지 않는다.
+                keyboardType: TextInputType.text,
+                inputAction: TextInputAction.done,
+                inputFormatters: [
+                  FilteringTextInputFormatter.singleLineFormatter,
+                  LengthLimitingTextInputFormatter(
+                    _max,
+                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                  ),
+                ],
+                onChanged: (_) => setState(() => _missing = false),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 18,
+                children: [
+                  Expanded(
+                    child: ExcludeSemantics(
+                      excluding: !_missing,
+                      child: InputNote(_none, error: true, visible: _missing),
+                    ),
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$length',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const TextSpan(text: '/$_max'),
+                      ],
+                    ),
+                    semanticsLabel: '$_max자 중 $length자',
+                    style: AppText.itemSub,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

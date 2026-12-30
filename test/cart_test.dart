@@ -495,4 +495,153 @@ void main() {
       expect(find.text('라떼'), findsOneWidget);
     });
   });
+  group('결제하기', () {
+    Future<void> openCart(WidgetTester tester, {bool guest = false}) async {
+      tester.view
+        ..physicalSize = const Size(1170, 2532)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(guest ? guestApp() : memberApp());
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, String text) async {
+      final f = find.text(text).last;
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    J check({
+      List<String> issues = const [],
+      int min = 0,
+      List<String> lineIssues = const [],
+    }) => {
+      'isOrderable': issues.isEmpty && lineIssues.isEmpty,
+      'issues': issues,
+      'minPickupMinutes': min,
+      'paymentAmount': 4000,
+      'lines': [
+        {'productId': 1, 'issues': lineIssues, 'lineAmount': 4000},
+      ],
+    };
+
+    setUp(() {
+      _routes['GET /pickup/me/cart'] = (_) => _cart(7, [_line(11, 1, '아메리카노')]);
+    });
+
+    testWidgets('픽업시간 · 결제수단을 선택하지 않았으면 알리고, 통과하면 취소 제한에 동의를 받는다', (
+      tester,
+    ) async {
+      _routes['POST /pickup/me/orders/check'] = (_) => check();
+      await openCart(tester);
+      // 처음에는 아무것도 선택돼 있지 않다.
+      await tap(tester, '결제하기');
+      expect(find.text('예상 픽업시간이 선택되지 않았습니다.'), findsOneWidget);
+      await tap(tester, '확인');
+      for (final t in ['지금', '5분', '10분', '15분', '20분', '30분']) {
+        expect(find.text(t), findsOneWidget);
+      }
+      await tap(tester, '5분');
+      await tap(tester, '결제하기');
+      expect(find.text('결제수단이 선택되지 않았습니다.'), findsOneWidget);
+      await tap(tester, '확인');
+      await tap(tester, '카카오페이');
+      await tap(tester, '결제하기');
+      expect(_bodies[_calls.lastIndexOf('POST /pickup/me/orders/check')], {
+        'storeId': 7,
+        'pickupMinutes': 5,
+        'requestNote': null,
+        'lines': [
+          {
+            'productId': 1,
+            'quantity': 1,
+            'options': <Object>[],
+            'shownLineAmount': 4000,
+          },
+        ],
+      });
+      expect(find.text('점포가 접수하면 앱에서 취소할 수 없습니다'), findsOneWidget);
+      await tap(tester, '동의하고 결제');
+      expect(find.text('결제는 준비 중입니다.'), findsOneWidget);
+    });
+
+    testWidgets('결제 전 확인에 걸리면 모두 한 번에 알리고, 짧아진 픽업시간은 풀고 줄에 표시한다', (
+      tester,
+    ) async {
+      _routes['POST /pickup/me/orders/check'] = (_) => check(
+        issues: ['PICKUP_MINUTES_UNAVAILABLE'],
+        min: 10,
+        lineIssues: ['SOLD_OUT'],
+      );
+      await openCart(tester);
+      await tap(tester, '5분');
+      await tap(tester, '신용/체크카드');
+      await tap(tester, '결제하기');
+      expect(
+        find.text(
+          '일시품절된 메뉴가 있습니다.\n선택한 예상 픽업시간은 지금 고를 수 없습니다.',
+        ), // wording-check-ignore 명세 원문
+        findsOneWidget,
+      );
+      await tap(tester, '확인');
+      // 점포의 도착 최소 시간(10분) 이상만 보인다.
+      expect(find.text('지금'), findsNothing);
+      expect(find.text('5분'), findsNothing);
+      expect(find.text('10분'), findsOneWidget);
+      // 맨 위 메뉴 줄로 올라가 표시를 본다.
+      await tester.fling(find.byType(ListView), const Offset(0, 3000), 3000);
+      await tester.pumpAndSettle();
+      expect(find.text('일시품절'), findsOneWidget);
+      // 다시 누르면 픽업시간부터 묻는다.
+      await tap(tester, '결제하기');
+      expect(find.text('예상 픽업시간이 선택되지 않았습니다.'), findsOneWidget);
+    });
+
+    testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {
+      await tester.runAsync(() => _add(1, storeId: 7));
+      _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
+        'storeId': 7,
+        'name': '테스트 강남점',
+        'address': null,
+        'latitude': null,
+        'longitude': null,
+        'phone': null,
+        'businessHours': <Object>[],
+        'breakTimes': {'weekday': null, 'weekend': null},
+        'introduction': null,
+        'notice': null,
+        'amenities': <Object>[],
+        'snsUrl': null,
+      };
+      await openCart(tester, guest: true);
+      await tap(tester, '지금');
+      await tap(tester, '토스페이');
+      await tap(tester, '결제하기');
+      expect(_calls, isNot(contains('POST /pickup/me/orders/check')));
+      expect(find.text('로그인'), findsWidgets);
+    });
+
+    testWidgets('요청사항은 최근 목록에서 선택하고, [삭제]하면 서버에서도 삭제한다', (tester) async {
+      _routes['GET /pickup/me/request-notes'] = (_) => {
+        'items': [
+          {'requestNoteId': 3, 'note': '얼음 적게'},
+          {'requestNoteId': 2, 'note': '연하게'},
+        ],
+      };
+      _routes['DELETE /pickup/me/request-notes/2'] = (_) => null;
+      await openCart(tester);
+      await tap(tester, '요청사항 선택');
+      expect(find.text('얼음 적게'), findsOneWidget);
+      await tester.tap(find.text('삭제').last);
+      await tester.pumpAndSettle();
+      expect(_calls, contains('DELETE /pickup/me/request-notes/2'));
+      await tap(tester, '얼음 적게');
+      expect(find.text('얼음 적게'), findsOneWidget);
+      expect(find.text('요청사항 선택'), findsNothing);
+    });
+  });
 }
