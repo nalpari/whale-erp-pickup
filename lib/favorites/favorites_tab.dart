@@ -11,6 +11,8 @@ import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
 import '../store/store_widgets.dart' show Loading;
 import '../widgets/app_theme.dart';
+import '../widgets/small_button.dart';
+import '../widgets/store_list.dart';
 import 'favorite_state.dart';
 
 enum FavoriteSort {
@@ -77,8 +79,11 @@ class _FavoritesTabState extends State<FavoritesTab> {
     });
   }
 
+  final _deleteHold = DeleteHold();
+
   @override
   void dispose() {
+    _deleteHold.dispose();
     _life.dispose();
     appNav.tab.removeListener(_onTab);
     homeLocation.removeListener(_onLocation);
@@ -227,18 +232,13 @@ class _FavoritesTabState extends State<FavoritesTab> {
   }
 
   Future<void> _openSort() async {
-    final s = await appNav.sheet<FavoriteSort>(
-      SortSheet(
-        values: FavoriteSort.values,
-        current: _effectiveSort,
-        label: (s) => s.label,
-      ),
-      drag: true,
-    );
+    final s = await openSortSheet({
+      for (final s in FavoriteSort.values) s: s.label,
+    }, _effectiveSort);
     if (s == null) return;
     // 위치 없이 가까운 순을 선택하면 위치부터 정한다. 정하지 않고 닫으면 정렬은 그대로다(FAV-10).
     if (s == FavoriteSort.near && homeLocation.place == null) {
-      await homeLocation.open();
+      await homeLocation.open(late: true);
       if (!mounted || homeLocation.place == null) return;
     }
     _changed(() => _sort = s);
@@ -254,6 +254,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
   }
 
   bool _onScroll(ScrollNotification n) {
+    hideKeyboardOnDrag(n);
     if (n.metrics.axis == Axis.vertical &&
         n.metrics.extentAfter < 300 &&
         !_cardsLoading &&
@@ -282,70 +283,79 @@ class _FavoritesTabState extends State<FavoritesTab> {
         slivers: [
           SliverToBoxAdapter(child: _controls()),
           // 탭을 처음 열기 전에는 아무것도 보이지 않는다(숨은 탭에서 로딩 표시가 돌지 않게).
-          if (_seq == 0)
-            const SliverToBoxAdapter()
-          else if (_items == null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _error != null
-                  ? Loading<Object>(
-                      data: null,
-                      error: _error,
-                      onRetry: _load,
-                      builder: (_) => const SizedBox(),
-                    )
-                  : const Center(child: CircularProgressIndicator()),
-            )
-          else if (rows.isEmpty)
-            SliverFillRemaining(hasScrollBody: false, child: _empty())
-          else ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.side,
-                  20,
-                  AppSpace.side,
-                  4,
-                ),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      const TextSpan(text: '검색 결과 '),
-                      TextSpan(
-                        text: '${rows.length}',
-                        style: const TextStyle(color: AppColors.primary),
-                      ),
-                      const TextSpan(text: '곳'),
-                    ],
-                  ),
-                  style: AppText.body,
-                ),
+          if (_seq != 0) ...[
+            // 묶음 사이의 회색 띠.
+            const SliverToBoxAdapter(
+              child: ColoredBox(
+                color: AppColors.page,
+                child: SizedBox(height: 10),
               ),
             ),
-            SliverList.list(
-              children: [
-                for (final (r, c) in visible)
-                  StoreRow(r.$1, r.$2, c, below: _RemoveButton(r.$1.id)),
-              ],
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: _cardsFailed
+            if (_items == null || rows.isEmpty)
+              SliverToBoxAdapter(
+                child: StoreSection(
+                  border: false,
+                  bottom: 0,
+                  children: [
+                    if (_items == null)
+                      _error != null
+                          ? Loading<Object>(
+                              data: null,
+                              error: _error,
+                              onRetry: _load,
+                              builder: (_) => const SizedBox(),
+                            )
+                          : const Padding(
+                              padding: EdgeInsets.only(top: 18, bottom: 40),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                    else
+                      ..._empty(),
+                  ],
+                ),
+              )
+            else ...[
+              SliverToBoxAdapter(
+                child: StoreSection(
+                  border: false,
+                  bottom: 22,
+                  children: [ResultCount(rows.length, '곳')],
+                ),
+              ),
+              ...storeCardSlivers(
+                [
+                  for (final (r, c) in visible)
+                    Padding(
+                      key: ValueKey(r.$1.id),
+                      // 줄 시작 간격은 시안과 같다([찜 삭제]가 있어 7).
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: StoreCardTile(
+                        r.$1,
+                        r.$2,
+                        c,
+                        menuCount: 2,
+                        // 확인창 없이 바로 뺀다(FAV-02).
+                        onUnfavorite: () {
+                          if (_deleteHold.take()) favorites.toggle(r.$1.id);
+                        },
+                      ),
+                    ),
+                ],
+                footer: _cardsFailed
                     ? Center(
-                        child: TextButton(
-                          onPressed: () {
+                        child: SmallButton.line(
+                          '다시 시도',
+                          onTap: () {
                             setState(() => _cardsFailed = false);
                             _fillCards();
                           },
-                          child: const Text('다시 시도'),
                         ),
                       )
                     : waiting
                     ? const Center(child: CircularProgressIndicator())
                     : const SizedBox(),
               ),
-            ),
+            ],
           ],
         ],
       ),
@@ -353,73 +363,47 @@ class _FavoritesTabState extends State<FavoritesTab> {
   }
 
   /// 빈 목록 문구 셋(FAV-11 · FAV-13 · FAV-17).
-  Widget _empty() {
-    final List<String> lines;
+  /// 보일 찜이 없을 때. 찜은 있는데 검색어 · [영업중]으로 가려졌으면 「검색 결과 0곳」도 보인다(가이드).
+  List<Widget> _empty() {
+    const count = [ResultCount(0, '곳'), SizedBox(height: 22)];
     if (_rows(openOnly: false).isNotEmpty) {
-      lines = ['영업중인 매장이 없습니다.'];
-    } else if (_q.isNotEmpty) {
-      lines = ['검색결과가 없습니다.'];
-    } else {
-      lines = ['즐겨찾는 매장이 없습니다', '매장 화면의 찜으로 즐겨찾기에 추가합니다'];
+      return const [...count, EmptyStores(EmptyStores.closed)];
     }
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(lines.first, style: AppText.body),
-          for (final l in lines.skip(1)) Text(l, style: AppText.small),
-        ],
+    if (_q.isNotEmpty) return const [...count, EmptyStores(EmptyStores.none)];
+    return const [
+      EmptyStores(
+        '즐겨찾는 매장이 없습니다',
+        icon: 'empty_favorite',
+        message: '매장 화면의 찜으로 즐겨찾기에 추가합니다',
       ),
-    );
+    ];
   }
 
-  Widget _controls() => ColoredBox(
-    color: Colors.white,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 16, AppSpace.side, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SearchInput(
-            controller: _query,
-            hint: '매장명이나 메뉴 이름으로 찾습니다.',
-            onSubmit: _load,
-            // 검색어를 모두 지우면 전체 목록으로 돌아간다.
-            onChanged: (t) {
-              if (t.trim().isEmpty && (_q.isNotEmpty || _asked.isNotEmpty)) {
-                _load();
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          FilterBar(
-            sortLabel: _effectiveSort.label,
-            onSort: _openSort,
-            openOnly: _openOnly,
-            onOpen: () => _changed(() => _openOnly = !_openOnly),
-            onReset: _reset,
-          ),
-        ],
+  /// 검색칸과 필터 줄 묶음.
+  Widget _controls() => StoreSection(
+    top: false,
+    children: [
+      SearchInput(
+        controller: _query,
+        label: '찜한 매장 검색어',
+        hint: '매장명이나 메뉴 이름으로 찾습니다.',
+        maxLength: 50,
+        onSearch: _load,
+        // 검색어를 모두 지우면 전체 목록으로 돌아간다.
+        onChanged: (t) {
+          if (t.trim().isEmpty && (_q.isNotEmpty || _asked.isNotEmpty)) {
+            _load();
+          }
+        },
       ),
-    ),
-  );
-}
-
-/// [★ 찜 삭제] — 확인창 없이 바로 뺀다(FAV-02).
-class _RemoveButton extends StatelessWidget {
-  const _RemoveButton(this.storeId);
-
-  final int storeId;
-
-  @override
-  Widget build(BuildContext context) => TextButton.icon(
-    onPressed: () => favorites.toggle(storeId),
-    style: TextButton.styleFrom(
-      foregroundColor: AppColors.primary,
-      textStyle: AppText.small.copyWith(fontFamily: AppText.family),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-    ),
-    icon: const Icon(Icons.star, size: 14),
-    label: const Text('찜 삭제'),
+      const SizedBox(height: 18),
+      FilterBar(
+        sort: _effectiveSort.label,
+        onSort: _openSort,
+        openOnly: _openOnly,
+        onOpenOnly: () => _changed(() => _openOnly = !_openOnly),
+        onReset: _reset,
+      ),
+    ],
   );
 }

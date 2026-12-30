@@ -12,6 +12,7 @@ import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
 import 'package:pickup/home/list_parts.dart';
 import 'package:pickup/home/location.dart';
+import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
 import 'package:pickup/member/member_scope.dart';
@@ -20,6 +21,7 @@ import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/search/search_screen.dart';
 import 'package:pickup/widgets/app_theme.dart';
 import 'package:pickup/widgets/photo.dart';
+import 'package:pickup/widgets/store_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
@@ -61,6 +63,9 @@ var _closed = <int>{};
 /// 카드 응답에서 뺄 점포(숨김)와, 요청에 들어 있으면 실패로 답할 점포.
 var _hiddenCards = <int>{};
 var _failCards = <int>{};
+
+/// 카드 응답에 사진 주소를 넣는다.
+var _photos = false;
 
 /// 찜 넣기 · 빼기를 붙잡는다. 시험이 complete 해야 응답한다.
 Completer<void>? _hold;
@@ -132,7 +137,7 @@ Future<http.Response> _serve(http.Request req) async {
               {
                 'storeId': int.parse(id),
                 'address': '서울 중구 무교로 $id (무교동)',
-                'imageUrl': null,
+                'imageUrl': _photos ? 'http://t/$id.jpg' : null,
                 'menuNames': ['아메리카노', '라떼', '쿠키'],
               },
         ],
@@ -218,6 +223,7 @@ void main() {
     _closed = {};
     _hiddenCards = {};
     _failCards = {};
+    _photos = false;
     _home = [_store(1, '무교점', orders: 34)];
     _searchStores = [];
     _searchMenus = [];
@@ -247,7 +253,7 @@ void main() {
       await _start(tester);
       await _openSearch(tester);
       expect(find.text('최근 검색어'), findsOneWidget);
-      await tester.tap(find.byTooltip('삭제').first);
+      await tester.tap(find.bySemanticsLabel('라떼 삭제'));
       await tester.pumpAndSettle();
       expect(find.text('라떼'), findsNothing);
       expect(find.text('커피'), findsOneWidget);
@@ -255,6 +261,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('최근 검색어'), findsNothing);
       expect(await RecentSearches.load(), isEmpty);
+    });
+
+    testWidgets('X 를 빠르게 두 번 눌러도 올라온 다음 줄은 삭제하지 않는다', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'search.recent': ['라떼', '커피', '쿠키'],
+      });
+      await _start(tester);
+      await _openSearch(tester);
+      final spot = tester.getCenter(find.bySemanticsLabel('라떼 삭제'));
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      // 그 자리에 「커피」 줄의 X 가 올라와 있다.
+      expect(tester.getCenter(find.bySemanticsLabel('커피 삭제')), spot);
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(find.text('커피'), findsOneWidget);
+      await tester.pump(DeleteHold.time);
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(find.text('커피'), findsNothing);
+      expect(await RecentSearches.load(), ['쿠키']);
     });
 
     testWidgets('최근 검색어를 누르면 그 말로 바로 찾는다', (tester) async {
@@ -537,7 +564,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('즐겨찾기'), findsOneWidget);
       expect(find.text('검색 결과 1곳'), findsOneWidget);
-      expect(find.textContaining(' 28  주문수'), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('찜 28')), findsOneWidget);
 
       await tester.tap(find.text('무교점').last);
       await tester.pumpAndSettle();
@@ -584,6 +611,28 @@ void main() {
   });
 
   group('즐겨찾기 목록', () {
+    testWidgets('[찜 삭제]를 빠르게 두 번 눌러도 올라온 다음 점포의 찜은 빼지 않는다', (tester) async {
+      _mine = {1: '2026-12-22T00:00:00Z', 2: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 2곳'), findsOneWidget);
+      final first = find.bySemanticsLabel(RegExp('찜 삭제')).first;
+      final spot = tester.getCenter(first);
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      // 그 자리에 다음 점포의 [찜 삭제]가 올라와 있다.
+      expect(
+        tester.getCenter(find.bySemanticsLabel(RegExp('찜 삭제')).first),
+        spot,
+      );
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(find.text('검색 결과 1곳'), findsOneWidget);
+      expect(favorites.isFav(2), isNot(false));
+    });
+
     testWidgets('누르기 전에 나간 목록 요청이 늦게 와도 뺀 찜이 돌아오지 않는다', (tester) async {
       _mine = {1: '2026-12-20T00:00:00Z', 2: '2026-12-21T00:00:00Z'};
       await _start(tester);
@@ -725,6 +774,8 @@ void main() {
       await tester.tap(find.text('찜'));
       await tester.pumpAndSettle();
       expect(find.text('최근 찜한 순'), findsOneWidget);
+      // 메뉴 이름은 2개다(S-FVLIST).
+      expect(find.text('아메리카노, 라떼'), findsNWidgets(2));
       // 최근에 찜한 시청점이 위.
       expect(
         tester.getTopLeft(find.text('시청점')).dy,
@@ -735,6 +786,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색 결과 0곳'), findsOneWidget);
       expect(_calls.last, 'GET /pickup/me/favorites');
 
       // [초기화]는 검색어도 지운다.
@@ -747,6 +799,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
       expect(find.text('매장 화면의 찜으로 즐겨찾기에 추가합니다'), findsOneWidget);
+      expect(find.textContaining('검색 결과'), findsNothing);
+    });
+
+    testWidgets('정렬 시트의 가까운 순을 빠르게 두 번 눌러도 [현재 위치 사용]이 눌리지 않는다', (
+      tester,
+    ) async {
+      _mine = {1: '2026-12-20T00:00:00Z'};
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('최근 찜한 순'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('가까운 순'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.text('현재 위치 사용'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('위치기반서비스 이용약관'), findsNothing);
+      await tester.pump(LocationSheet.answerWait);
+      await tester.tap(find.text('현재 위치 사용'));
+      await tester.pumpAndSettle();
+      expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
     });
 
     testWidgets('[영업중]을 켜서 보일 찜이 없으면 따로 알린다', (tester) async {
@@ -760,6 +835,82 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
     });
+  });
+
+  testWidgets('매장 카드는 화면 가까이 온 것만 사진을 받는다', (tester) async {
+    _photos = true;
+    _searchStores = [for (var i = 1; i <= 10; i++) _store(i, '$i호점')];
+    await _start(tester);
+    await _openSearch(tester);
+    await _search(tester, '점');
+    final photos = find.descendant(
+      of: find.byType(SnapCards),
+      matching: find.byType(AppPhoto),
+    );
+    // 보이는 두 장과 그 뒤 두 장.
+    expect(photos, findsNWidgets(4));
+    final cards = find.descendant(
+      of: find.byType(SnapCards),
+      matching: find.byType(Scrollable),
+    );
+    await tester.drag(cards.first, const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+    expect(photos, findsNWidgets(10));
+    // 되돌아가도 받은 사진은 그대로다.
+    await tester.drag(cards.first, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    expect(photos, findsNWidgets(10));
+  });
+
+  testWidgets('목록을 세로로 끌 때만 키보드를 내린다', (tester) async {
+    _searchStores = [for (var i = 1; i <= 8; i++) _store(i, '$i호점')];
+    _searchMenus = [
+      for (var i = 1; i <= 8; i++)
+        {
+          ..._store(i, '$i호점'),
+          'menu': {'name': '라떼', 'priceAmount': 4000},
+        },
+    ];
+    await _start(tester);
+    await _openSearch(tester);
+    await _search(tester, '점');
+    bool focused() => tester.testTextInput.isVisible;
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(focused(), isTrue);
+    final cards = find.descendant(
+      of: find.byType(SnapCards),
+      matching: find.byType(Scrollable),
+    );
+    await tester.drag(cards.first, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(focused(), isTrue);
+    await tester.drag(find.text('매장'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(focused(), isFalse);
+  });
+
+  testWidgets('가로로 넘긴 매장 카드는 앱으로 돌아와 같은 위치를 다시 읽어도 그 자리다', (tester) async {
+    _allowed();
+    _searchStores = [for (var i = 1; i <= 8; i++) _store(i, '$i호점')];
+    await _start(tester);
+    await _openSearch(tester);
+    await _search(tester, '점');
+    final cards = find.descendant(
+      of: find.byType(SnapCards),
+      matching: find.byType(Scrollable),
+    );
+    double offset() =>
+        tester.state<ScrollableState>(cards.first).position.pixels;
+    await tester.drag(cards.first, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    final moved = offset();
+    expect(moved, greaterThan(0));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(offset(), moved);
   });
 
   testWidgets('검색 화면에서 앱으로 돌아와도 4분이 지난 카드를 다시 받는다', (tester) async {
@@ -810,17 +961,102 @@ void main() {
     expect(cardCalls(), 2);
   });
 
+  testWidgets('너비 320 에서 글자를 2배로 키워도 검색 · 찜이 넘치지 않는다', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'search.recent': ['아주 긴 최근 검색어 아메리카노 라떼', '커피'],
+    });
+    _searchStores = [_store(1, '무교점'), _store(2, '시청점')];
+    _searchMenus = [
+      {
+        ..._store(2, '시청점'),
+        'menu': {'name': '더블샷 아메리카노', 'priceAmount': 3500},
+      },
+    ];
+    _mine = {1: '2026-12-20T00:00:00Z'};
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _start(tester);
+    tester.view
+      ..physicalSize = const Size(960, 1920)
+      ..devicePixelRatio = 3;
+    await tester.pumpAndSettle();
+    await _openSearch(tester);
+    expect(find.text('최근 검색어'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _search(tester, '점');
+    expect(tester.takeException(), isNull);
+    await tester.dragUntilVisible(
+      find.text('이 메뉴를 파는 매장'),
+      find.byType(CustomScrollView).last,
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await appNav.back();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('찜'));
+    await tester.pumpAndSettle();
+    expect(find.text('검색 결과 1곳'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('검색의 섹션 개수는 99를 넘으면 「99+」, 홈은 그대로다', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Column(
+          children: [
+            SectionTitle('매장', count: 120, capped: true),
+            SectionTitle('주변 점포', count: 120),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('99+'), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
+  });
+
   testWidgets('준비중 점포는 사진 위에 「준비중」, 사진이 없으면 글자만', (tester) async {
-    Future<void> show(StorePhoto p) =>
-        tester.pumpWidget(MaterialApp(home: Center(child: p)));
-    await show(const StorePhoto(false, 'http://t/a.jpg', size: 84));
+    Future<void> show({required bool open, String? image}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StoreCardTile(
+            StoreSummary(
+              id: 1,
+              name: '무교점',
+              isOpen: open,
+              orders: 0,
+              favorites: 0,
+            ),
+            null,
+            StoreCard.fromJson({
+              'storeId': 1,
+              'imageUrl': image,
+              'menuNames': <String>[],
+            }),
+          ),
+        ),
+      ),
+    );
+    await show(open: false, image: 'http://t/a.jpg');
     expect(find.text('준비중'), findsOneWidget);
     expect(find.byType(AppPhoto), findsOneWidget);
-    await show(const StorePhoto(false, null, size: 84));
+    await show(open: false);
     expect(find.text('준비중'), findsOneWidget);
     expect(find.byType(AppPhoto), findsNothing);
-    await show(const StorePhoto(true, 'http://t/a.jpg', size: 84));
+    await show(open: true, image: 'http://t/a.jpg');
     expect(find.text('준비중'), findsNothing);
+    expect(find.byType(AppPhoto), findsOneWidget);
+  });
+
+  testWidgets('검색어는 50자까지 들어간다', (tester) async {
+    await _start(tester);
+    await _openSearch(tester);
+    await _search(tester, '가' * 60);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '가' * 50,
+    );
+    expect(await RecentSearches.load(), ['가' * 50]);
   });
 
   testWidgets('사진을 읽지 못해도 로그에 사진 주소를 기록하지 않는다', (tester) async {

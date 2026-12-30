@@ -192,7 +192,9 @@ class SearchTile extends StatelessWidget {
 
   /// 검색어만 색을 바꾼 이름.
   final InlineSpan name;
-  final String address;
+
+  /// 모르면 그 줄을 보이지 않는다.
+  final String? address;
 
   /// 글자를 크게 쓰면 넓힌다.
   final double width;
@@ -220,12 +222,14 @@ class SearchTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 1),
-              KeepWordsText(
-                address,
-                textAlign: TextAlign.center,
-                style: AppText.itemSub,
-              ),
+              if (address case final a?) ...[
+                const SizedBox(height: 1),
+                KeepWordsText(
+                  a,
+                  textAlign: TextAlign.center,
+                  style: AppText.itemSub,
+                ),
+              ],
             ],
           ),
         ],

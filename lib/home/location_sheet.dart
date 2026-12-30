@@ -140,6 +140,7 @@ class LocationSheet extends StatefulWidget {
     required this.current,
     required this.agreed,
     required this.paused,
+    this.late = false,
   });
 
   final Place? saved;
@@ -149,8 +150,12 @@ class LocationSheet extends StatefulWidget {
   final bool agreed;
   final bool paused;
 
-  /// 약관 · 권한 안내 시트의 버튼은 [현재 위치 사용]과 같은 자리라, 시트가 올라오고(AppMotion.sheet)
-  /// 이만큼 지나야 누른 것을 받는다. 「동작 줄이기」로 올라오는 시간이 0이어도 같다.
+  /// 정렬 시트의 [가까운 순]에서 열었다. 그 줄 자리에 아래 버튼이나 [다시 켜기] · [일시 중지]가 올 수 있어
+  /// 시트 전체가 [answerWait] 뒤에 누른 것을 받는다.
+  final bool late;
+
+  /// 앞 시트에서 누른 자리에 뜨는 버튼은, 시트가 올라오고(AppMotion.sheet) 이만큼 지나야 누른 것을 받는다.
+  /// 빠르게 두 번 누르면 보지 못한 채 넘어가기 때문이다. 「동작 줄이기」로 올라오는 시간이 0이어도 같다.
   static const answerWait = Duration(milliseconds: 600);
 
   @override
@@ -222,75 +227,78 @@ class _LocationSheetState extends State<LocationSheet> {
         current != null &&
         !current.isCurrent &&
         current.address == saved.address;
-    return AbsorbPointer(
-      absorbing: _busy,
-      child: LayerSheet(
-        title: '위치 설정',
-        bottom: Row(
-          spacing: AppSpace.buttons,
-          children: [
-            Expanded(
-              child: AppButton.look(
-                _busy ? '현재 위치를 읽는 중' : '현재 위치 사용',
-                ButtonLook.dark,
-                onTap: _current,
-              ),
-            ),
-            Expanded(
-              child: AppButton.look(
-                '주소 검색',
-                ButtonLook.active,
-                onTap: () => appNav.close(LocationAction.search),
-              ),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: saved == null
-                  ? const EdgeInsets.symmetric(vertical: 42 - itemTrim)
-                  : const EdgeInsets.only(top: 24 - itemTrim),
-              child: KeepWordsText(
-                '선택한 위치에서 가까운 매장을 보여 줍니다.',
-                textAlign: saved == null ? TextAlign.center : null,
-                style: AppText.item.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.sub,
+    return _Late(
+      on: widget.late,
+      child: AbsorbPointer(
+        absorbing: _busy,
+        child: LayerSheet(
+          title: '위치 설정',
+          bottom: Row(
+            spacing: AppSpace.buttons,
+            children: [
+              Expanded(
+                child: AppButton.look(
+                  _busy ? '현재 위치를 읽는 중' : '현재 위치 사용',
+                  ButtonLook.dark,
+                  onTap: _current,
                 ),
               ),
-            ),
-            // 마지막에 정한 주소 하나(F-LOCSET).
-            if (saved != null)
-              PlaceRow(
-                saved.address!,
-                selected: picked,
-                above: PlaceBeside.text,
-                below: PlaceBeside.text,
-                onTap: () => appNav.close(saved),
+              Expanded(
+                child: AppButton.look(
+                  '주소 검색',
+                  ButtonLook.active,
+                  onTap: () => appNav.close(LocationAction.search),
+                ),
               ),
-            // 시안이 없어 제목 옆 [수정]과 같은 작은 버튼으로 보인다.
-            if (widget.agreed)
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(bottom: 34 - 24 + itemTrim),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
-                    SmallButton.line(
-                      widget.paused ? '다시 켜기' : '일시 중지',
-                      onTap: widget.paused ? _current : _pause,
-                    ),
-                    // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 놓는다.
-                    SmallButton.line('위치기반서비스 동의 철회', onTap: _withdraw),
-                  ],
+                padding: saved == null
+                    ? const EdgeInsets.symmetric(vertical: 42 - itemTrim)
+                    : const EdgeInsets.only(top: 24 - itemTrim),
+                child: KeepWordsText(
+                  '선택한 위치에서 가까운 매장을 보여 줍니다.',
+                  textAlign: saved == null ? TextAlign.center : null,
+                  style: AppText.item.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.sub,
+                  ),
                 ),
-              )
-            // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
-            else if (saved != null)
-              const SizedBox(height: 34 - 24 + itemTrim),
-          ],
+              ),
+              // 마지막에 정한 주소 하나(F-LOCSET).
+              if (saved != null)
+                PlaceRow(
+                  saved.address!,
+                  selected: picked,
+                  above: PlaceBeside.text,
+                  below: PlaceBeside.text,
+                  onTap: () => appNav.close(saved),
+                ),
+              // 시안이 없어 제목 옆 [수정]과 같은 작은 버튼으로 보인다.
+              if (widget.agreed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 34 - 24 + itemTrim),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
+                      SmallButton.line(
+                        widget.paused ? '다시 켜기' : '일시 중지',
+                        onTap: widget.paused ? _current : _pause,
+                      ),
+                      // 회원은 환경설정에서도 철회한다(F-APPSET). 비회원일 때 이 기기에서 동의했을 수 있어 여기에도 놓는다.
+                      SmallButton.line('위치기반서비스 동의 철회', onTap: _withdraw),
+                    ],
+                  ),
+                )
+              // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
+              else if (saved != null)
+                const SizedBox(height: 34 - 24 + itemTrim),
+            ],
+          ),
         ),
       ),
     );
@@ -304,7 +312,13 @@ class _TermsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayerSheet(
     title: '위치기반서비스 이용약관',
-    bottom: const _LateButton('동의'),
+    bottom: _Late(
+      child: AppButton.look(
+        '동의',
+        ButtonLook.active,
+        onTap: () => appNav.close(true),
+      ),
+    ),
     child: Padding(
       padding: const EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
       child: Column(
@@ -329,7 +343,13 @@ class _PermissionGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayerSheet(
     title: '위치 권한 안내',
-    bottom: const _LateButton('계속'),
+    bottom: _Late(
+      child: AppButton.look(
+        '계속',
+        ButtonLook.active,
+        onTap: () => appNav.close(true),
+      ),
+    ),
     child: const Padding(
       padding: EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
       child: KeepWordsText('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.', style: AppText.item),
@@ -337,27 +357,30 @@ class _PermissionGuide extends StatelessWidget {
   );
 }
 
-/// [LocationSheet.answerWait] 가 지나야 누른 것을 받는 버튼. 빠르게 두 번 누르면 약관 · 권한 안내를 보지 못한 채 넘어간다.
-class _LateButton extends StatefulWidget {
-  const _LateButton(this.label);
+/// [LocationSheet.answerWait] 가 지나야 누른 것을 받는다. [on] 이 아니면 바로 받는다.
+class _Late extends StatefulWidget {
+  const _Late({this.on = true, required this.child});
 
-  final String label;
+  final bool on;
+  final Widget child;
 
   @override
-  State<_LateButton> createState() => _LateButtonState();
+  State<_Late> createState() => _LateState();
 }
 
-class _LateButtonState extends State<_LateButton> {
-  var _ready = false;
+class _LateState extends State<_Late> {
+  late var _ready = !widget.on;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(
-      LocationSheet.answerWait,
-      () => setState(() => _ready = true),
-    );
+    if (!_ready) {
+      _timer = Timer(
+        LocationSheet.answerWait,
+        () => setState(() => _ready = true),
+      );
+    }
   }
 
   @override
@@ -367,12 +390,6 @@ class _LateButtonState extends State<_LateButton> {
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: !_ready,
-    child: AppButton.look(
-      widget.label,
-      ButtonLook.active,
-      onTap: () => appNav.close(true),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      IgnorePointer(ignoring: !_ready, child: widget.child);
 }

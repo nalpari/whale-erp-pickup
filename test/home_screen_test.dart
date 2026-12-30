@@ -13,6 +13,7 @@ import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/location.dart';
 import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/widgets/small_button.dart';
 import 'package:pickup/widgets/store_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -394,6 +395,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('정렬 시트의 가까운순을 빠르게 두 번 눌러도 [현재 위치 사용]이 눌리지 않는다', (tester) async {
+    await _start(tester);
+    await tester.tap(find.text('주문많은 순'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('가까운순'));
+    // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // 기기에서는 같은 자리에 올라온 [현재 위치 사용]을 곧바로 다시 누른다.
+    await tester.tap(find.text('현재 위치 사용'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsNothing);
+    await tester.pump(LocationSheet.answerWait);
+    await tester.tap(find.text('현재 위치 사용'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+  });
+
+  for (final paused in [true, false]) {
+    testWidgets('정렬 시트의 가까운순 자리를 빠르게 두 번 눌러도 위치 설정의 작은 버튼이 눌리지 않는다'
+        '(동의, ${paused ? '일시 중지' : '기준 위치 없음'}, 저장한 주소 없음)', (tester) async {
+      await _allowed();
+      SharedPreferences.setMockInitialValues({
+        'location.agreed': true,
+        'location.version': LocationStore.termsVersion,
+        'location.paused': paused,
+      });
+      // 일시 중지가 아니면 현재 위치를 읽지 못해 기준 위치가 없다.
+      _device.position = null;
+      await _start(tester);
+      await tester.tap(find.text('주문많은 순'));
+      await tester.pumpAndSettle();
+      // 글자 앞쪽을 누른다(기기에서 재현한 자리).
+      final row = tester.getRect(find.text('가까운순'));
+      final spot = Offset(row.left + 40, row.center.dy);
+      await tester.tapAt(spot);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // 그 자리에 [다시 켜기] 또는 [일시 중지]가 올라와 있다.
+      expect(
+        tester
+            .getRect(
+              find.ancestor(
+                of: find.text(paused ? '다시 켜기' : '일시 중지'),
+                matching: find.byType(SmallButton),
+              ),
+            )
+            .contains(spot),
+        isTrue,
+      );
+      final reads = _device.reads;
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(find.text('위치 설정'), findsOneWidget);
+      expect(_device.reads, reads);
+      expect(await LocationStore.paused(), paused);
+    });
+  }
 
   testWidgets('위치 없이 가까운순을 선택하면 위치 설정 바텀시트를 연다', (tester) async {
     await _start(tester);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../navigation/app_nav.dart';
@@ -66,10 +68,13 @@ class StoreSection extends StatelessWidget {
 
 /// 묶음 제목과 개수. 개수가 바뀌면 낭독기가 알린다.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.count});
+  const SectionTitle(this.text, {super.key, this.count, this.capped = false});
 
   final String text;
   final int? count;
+
+  /// 개수가 99를 넘으면 「99+」(검색하기, F-STRSCH).
+  final bool capped;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
@@ -80,7 +85,8 @@ class SectionTitle extends StatelessWidget {
         spacing: 6,
         children: [
           Flexible(child: KeepWordsText(text, style: AppText.headline)),
-          if (count case final count?) SectionCount(count, unit: '곳'),
+          if (count case final count?)
+            SectionCount(count, unit: '곳', capped: capped),
         ],
       ),
     ),
@@ -160,9 +166,13 @@ class SearchInput extends StatefulWidget {
     this.onChanged,
     this.outlined = false,
     this.autofocus = false,
+    this.maxLength,
   });
 
   final TextEditingController controller;
+
+  /// 넣을 수 있는 글자 수. 넘으면 더 들어가지 않는다.
+  final int? maxLength;
 
   /// 화면 낭독기가 읽는 이름.
   final String label;
@@ -210,6 +220,14 @@ class _SearchInputState extends State<SearchInput> {
         autofocus: widget.autofocus,
         autocorrect: false,
         textInputAction: TextInputAction.search,
+        // 낭독기도 글자 수 제한을 알도록 maxLength 로 넘긴다. 글자 수 표시는 보이지 않는다.
+        maxLength: widget.maxLength,
+        buildCounter: (
+          _, {
+          required currentLength,
+          required isFocused,
+          maxLength,
+        }) => null,
         onChanged: widget.onChanged,
         onSubmitted: (_) => widget.onSearch(),
         cursorColor: AppColors.primary,
@@ -554,4 +572,149 @@ class AddressRow extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// 옆으로 넘기는 카드. 온전히 들어가는 카드만 진하고 나머지는 시안처럼 흐리다.
+/// [width] 는 시안 너비다. 글자를 크게 쓰면 화면 너비까지 넓힌다.
+class SnapCards extends StatefulWidget {
+  const SnapCards({
+    super.key,
+    required this.width,
+    required this.gap,
+    required this.count,
+    required this.builder,
+    this.far,
+  });
+
+  final double width;
+  final double gap;
+  final int count;
+  final Widget Function(int index, double width) builder;
+
+  /// 아직 화면 가까이 오지 않은 카드. 크기는 [builder] 와 같고 사진만 받지 않는다.
+  /// 한번 가까이 온 카드는 [builder] 로 바꾼 뒤 되돌리지 않는다.
+  final Widget Function(int index, double width)? far;
+
+  @override
+  State<SnapCards> createState() => _SnapCardsState();
+}
+
+class _SnapCardsState extends State<SnapCards> {
+  static const _faded = 0.4;
+  final _scroll = ScrollController();
+
+  /// 한 칸 너비와 한 번에 보이는 카드 수(build 에서 정한다).
+  var _step = 1.0;
+  var _front = 1;
+
+  /// 가까이 온 마지막 카드. 보이는 카드 뒤 두 장까지 미리 [SnapCards.builder] 로 만든다.
+  var _reach = 0;
+
+  int get _near =>
+      (_scroll.hasClients ? _scroll.offset / _step : 0.0).ceil() + _front + 1;
+
+  void _onScroll() {
+    if (_near > _reach) setState(() => _reach = _near);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final gap = widget.gap;
+      final room = box.maxWidth - 44;
+      final width =
+          (MediaQuery.textScalerOf(context).scale(15) / 15 * widget.width)
+              .clamp(0.0, room);
+      final step = width + gap;
+      // 한 번에 온전히 들어가는 카드 수.
+      final front = ((room + gap) / step).floor().clamp(1, 9);
+      _step = step;
+      _front = front;
+      final reach = math.max(_reach, _near);
+      return SingleChildScrollView(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        physics: _CardSnap(step),
+        // 마지막 카드도 카드 자리에 맞춰 멈춘다.
+        padding: EdgeInsets.only(
+          left: AppSpace.edge,
+          right: AppSpace.edge + room - step * front + gap,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: gap,
+          children: [
+            for (var i = 0; i < widget.count; i++)
+              AnimatedBuilder(
+                animation: _scroll,
+                builder: (_, child) {
+                  final at = _scroll.hasClients ? _scroll.offset / step : 0.0;
+                  final away = (i < at ? at - i : i - at - front + 1).clamp(
+                    0.0,
+                    1.0,
+                  );
+                  return Opacity(
+                    opacity: 1 - (1 - _faded) * away,
+                    child: child,
+                  );
+                },
+                child: SizedBox(
+                  width: width,
+                  child: i <= reach || widget.far == null
+                      ? widget.builder(i, width)
+                      : widget.far!(i, width),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// 놓으면 가까운 카드에 맞춰 멈춘다.
+class _CardSnap extends ScrollPhysics {
+  const _CardSnap(this.step, {super.parent});
+
+  final double step;
+
+  @override
+  _CardSnap applyTo(ScrollPhysics? ancestor) =>
+      _CardSnap(step, parent: buildParent(ancestor));
+
+  /// 키보드 · 낭독기로 화면 밖 카드에 옮겨 가면 그 카드가 보이도록 스크롤한다.
+  @override
+  bool get allowImplicitScrolling => true;
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics p, double velocity) {
+    if (p.outOfRange) return super.createBallisticSimulation(p, velocity);
+    final tolerance = toleranceFor(p);
+    final push = velocity.abs() < tolerance.velocity ? 0 : velocity.sign / 2;
+    final target = ((p.pixels / step + push).round() * step).clamp(
+      p.minScrollExtent,
+      p.maxScrollExtent,
+    );
+    return (target - p.pixels).abs() < tolerance.distance
+        ? null
+        : ScrollSpringSimulation(
+            spring,
+            p.pixels,
+            target,
+            velocity,
+            tolerance: tolerance,
+          );
+  }
 }

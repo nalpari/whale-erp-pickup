@@ -87,9 +87,17 @@ class ClosedBadge extends StatelessWidget {
 
 /// 묶음 제목 옆의 개수.
 class SectionCount extends StatelessWidget {
-  const SectionCount(this.count, {super.key, this.unit = ''});
+  const SectionCount(
+    this.count, {
+    super.key,
+    this.unit = '',
+    this.capped = false,
+  });
 
   final int count;
+
+  /// 99를 넘으면 「99+」로 보인다(검색하기).
+  final bool capped;
 
   /// 화면 낭독기가 숫자 뒤에 읽는 단위.
   final String unit;
@@ -106,7 +114,7 @@ class SectionCount extends StatelessWidget {
       widthFactor: 1,
       heightFactor: 1,
       child: Text(
-        '$count',
+        capped && count > 99 ? '99+' : '$count',
         semanticsLabel: '$count$unit',
         style: AppText.itemName.copyWith(
           fontWeight: FontWeight.w700,
