@@ -37,7 +37,7 @@ class AppNav {
 
   /// 화면 · 바텀시트 · 팝업이 열리거나 닫히는 동안 앱 전체가 누른 것을 받지 않는다.
   /// 빠르게 두 번 누르면 두 번째가 같은 자리에 새로 뜬 것(점포 정보의 줄, 시트 뒤 어둠,
-  /// 다시 보인 화면의 ← 등)에 닿기 때문이다. 「동작 줄이기」면 움직임이 없어 [settle] 동안 받지 않는다.
+  /// 다시 보인 화면의 ← 등)에 닿기 때문이다. 「동작 줄이기」면 움직임이 없어 [settle] 동안 받지 않고, 움직임이 길어도 [settle] 까지만 막는다.
   static const settle = Duration(milliseconds: 300);
 
   final moving = ValueNotifier(false);
@@ -53,12 +53,13 @@ class AppNav {
   /// 지금 기다리는 이동. 새 이동이 오면 앞의 것은 그만 센다.
   int _move = 0;
 
-  /// 움직임 길이만큼 프레임으로 센다. 타이머가 아니라서 시험의 pumpAndSettle 도 끝날 때까지 기다린다.
+  /// 움직임 길이만큼(최대 [settle]) 프레임으로 센다. 타이머가 아니라서 시험의 pumpAndSettle 도 끝날 때까지 기다린다.
   void _hold(Route<dynamic> route, {required bool back}) {
     final d = route is TransitionRoute
         ? (back ? route.reverseTransitionDuration : route.transitionDuration)
         : Duration.zero;
-    final wait = d == Duration.zero ? settle : d;
+    // 페이지 이동(500ms)은 끝부분이 거의 멈춰 있고, 밀어서 닫으면 그보다 짧다. [settle] 을 넘겨 막지 않는다.
+    final wait = d == Duration.zero || d > settle ? settle : d;
     final move = ++_move;
     Duration? start;
     void tick(Duration now) {

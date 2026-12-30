@@ -12,8 +12,7 @@ import 'package:pickup/widgets/layer_sheet.dart';
 import 'package:pickup/widgets/motion.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/count_stepper.dart';
-import 'package:pickup/widgets/select_options.dart';
-import 'package:pickup/widgets/store_list.dart' show BottomBar, InfoButton;
+import 'package:pickup/widgets/store_list.dart' show InfoButton;
 import 'package:pickup/widgets/buttons.dart';
 
 import 'app.dart';
@@ -320,17 +319,17 @@ void main() {
     });
   }
 
-  testWidgets('메뉴 상세: 아래 버튼 아래 여백은 안전 영역(34)만큼, 겹치지 않는다', (tester) async {
+  testWidgets('메뉴 상세: 아래 버튼은 안전 영역(34) 위 8, 겹치지 않는다', (tester) async {
     tester.view.padding = const FakeViewPadding(bottom: 34 * 3);
     tester.view.viewPadding = const FakeViewPadding(bottom: 34 * 3);
     addTearDown(tester.view.resetPadding);
     addTearDown(tester.view.resetViewPadding);
     await _open(tester, AppScreen.menuDetail, productId: 10);
-    final button = find.descendant(
-      of: find.byType(BottomBar),
+    final button = find.ancestor(
+      of: find.textContaining('장바구니 담기'),
       matching: find.byType(AppButton),
     );
-    expect(844 - tester.getRect(button).bottom, closeTo(34, 0.5));
+    expect(844 - tester.getRect(button).bottom, closeTo(34 + 8, 0.5));
   });
 
   testWidgets('메뉴 상세: 필수를 선택하기 전에는 담기가 꺼지고, 선택하면 금액이 바뀐다', (tester) async {
@@ -376,8 +375,21 @@ void main() {
           matching: find.byType(Tappable),
         )
         .first;
+    // 아래 고정 버튼에 가리지 않게 먼저 보이게 한다.
+    await tester.ensureVisible(minus);
+    await tester.pumpAndSettle();
     await tester.tap(minus);
     await tester.pump();
+    expect(
+      tester
+          .widget<CountStepper>(
+            find.byWidgetPredicate(
+              (w) => w is CountStepper && w.label == '샷 추가',
+            ),
+          )
+          .count,
+      1,
+    );
     await tester.tap(minus, warnIfMissed: false);
     await tester.pump();
     final shot = tester.widget<CountStepper>(
@@ -385,9 +397,8 @@ void main() {
     );
     expect(shot.count, 1);
     expect(
-      tester
-          .widget<CheckOption>(find.widgetWithText(CheckOption, '샷 추가'))
-          .value,
+      // 추가 선택의 첫 체크박스가 샷 추가다.
+      tester.widgetList<Checkbox>(find.byType(Checkbox)).first.value,
       isTrue,
     );
   });
@@ -676,6 +687,43 @@ void main() {
       expect(find.textContaining('주문수'), findsOneWidget);
     });
   }
+
+  testWidgets('뒤로가기를 400ms 간격으로 두 번 누르면 두 화면이 닫힌다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    await _tap(tester, find.text('매장정보'));
+    await tester.pumpAndSettle();
+    await tester.pump(AppNav.settle);
+    await tester.binding.handlePopRoute();
+    // 기기처럼 16ms 마다 그린다. 한 번에 400ms 를 넘기면 그사이 프레임이 없다.
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.pump(AppNav.settle);
+    expect(find.textContaining('주문수'), findsNothing);
+  });
+
+  testWidgets('뒤로 나온 지 350ms 뒤에는 스크롤을 받는다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    await _tap(tester, find.text('매장정보'));
+    await tester.pumpAndSettle();
+    await tester.pump(AppNav.settle);
+    await tester.binding.handlePopRoute();
+    // 기기처럼 16ms 마다 그린다. 한 번에 350ms 를 넘기면 그사이 프레임이 없다.
+    for (var i = 0; i < 22; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final before = tester.getTopLeft(find.textContaining('주문수')).dy;
+    // 점포 정보를 열 때 [매장정보] 가 보이게 내려가 있어 위로 끌어 올린다.
+    await tester.dragFrom(const Offset(200, 400), const Offset(0, 200));
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.textContaining('주문수')).dy,
+      greaterThan(before),
+    );
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('같은 프레임에 두 번 눌러도 점포 정보는 하나만 열린다', (tester) async {
     await _open(tester, AppScreen.storeMain);

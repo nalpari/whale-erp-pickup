@@ -9,11 +9,7 @@ import '../widgets/badges.dart';
 import '../widgets/buttons.dart';
 import '../widgets/count_stepper.dart';
 import '../widgets/format.dart';
-import '../widgets/keep_words.dart';
 import '../widgets/photo.dart';
-import '../widgets/product_tiles.dart' show PriceLine;
-import '../widgets/select_options.dart';
-import '../widgets/store_list.dart' show BottomBar;
 import 'option_pick.dart';
 import 'store_models.dart';
 import 'store_widgets.dart';
@@ -80,209 +76,202 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
 
   Widget _body(MenuDetail m, OptionPick pick) => ListView(
     children: [
-      Container(
-        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 23),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.tabLine)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.side,
+          16,
+          AppSpace.side,
+          20,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 시안의 사진 칸(높이 327) 가운데에 정사각형으로 보인다. 누르면 화면 가득 본다(S-MDVIEW).
-            SizedBox(
-              height: 327,
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: Semantics(
-                    container: true,
-                    image: true,
-                    button: true,
-                    label: '${m.name} 사진 크게 보기',
-                    child: GestureDetector(
-                      onTap: () => appNav.photo(m.imageUrl),
-                      child: AppPhoto(m.imageUrl),
-                    ),
+            GestureDetector(
+              onTap: () => appNav.photo(m.imageUrl),
+              child: Semantics(
+                container: true,
+                image: true,
+                button: true,
+                label: '${m.name} 사진 크게 보기',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSpace.radius),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: AppPhoto(m.imageUrl),
                   ),
                 ),
               ),
             ),
-            if (m.badges.isNotEmpty) Badges(m.badges, tall: true),
-            const SizedBox(height: 9),
-            Semantics(
-              header: true,
-              child: KeepWordsText(m.name, style: AppText.nameLarge),
-            ),
-            if (m.description case final d?)
-              KeepWordsText(d, style: AppText.itemSub),
-            const SizedBox(height: 4),
-            PriceLine(
-              m.priceAmount,
-              m.listPriceAmount,
-              color: AppColors.ink,
-              strike: AppColors.sub,
-            ),
-            const SizedBox(height: 18),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CountStepper.filled(
-                count: pick.count,
-                onMinus: pick.count > 1
-                    ? () => _change(() => pick.count--)
-                    : null,
-                onPlus: pick.count < OptionPick.maxCount
-                    ? () => _change(() => pick.count++)
-                    : null,
-              ),
+            const SizedBox(height: 16),
+            if (m.badges.isNotEmpty) ...[
+              Badges(m.badges),
+              const SizedBox(height: 6),
+            ],
+            Text(m.name, style: AppText.section),
+            if (m.description != null) ...[
+              const SizedBox(height: 2),
+              Text(m.description!, style: AppText.small),
+            ],
+            const SizedBox(height: 6),
+            PriceText(m.priceAmount, m.listPriceAmount),
+            const SizedBox(height: 16),
+            CountStepper.filled(
+              count: pick.count,
+              onMinus: pick.count > 1
+                  ? () => _change(() => pick.count--)
+                  : null,
+              onPlus: pick.count < OptionPick.maxCount
+                  ? () => _change(() => pick.count++)
+                  : null,
             ),
           ],
         ),
       ),
       if (m.optionSets.isNotEmpty) ...[
-        Container(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.edge,
-            21,
-            AppSpace.edge,
-            15,
-          ),
-          decoration: const BoxDecoration(
-            border: Border.symmetric(
-              horizontal: BorderSide(color: AppColors.soft),
-            ),
-          ),
-          child: Semantics(
-            header: true,
-            child: const KeepWordsText('옵션 설정', style: AppText.headline),
-          ),
+        const SizedBox(height: 8, child: ColoredBox(color: AppColors.page)),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(AppSpace.side, 20, AppSpace.side, 4),
+          child: Text('옵션 설정', style: AppText.section),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.edge,
-            12,
-            AppSpace.edge,
-            20,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < m.optionSets.length; i++)
-                _SetView(pick, i, _change),
-            ],
-          ),
-        ),
+        for (var i = 0; i < m.optionSets.length; i++)
+          _SetView(pick, i, _change, last: i == m.optionSets.length - 1),
       ],
+      const SizedBox(height: 24),
     ],
   );
 }
 
 /// 옵션 SET 하나 — 필수선택 표시, 라디오 · 체크박스, 수량, 「+가격」(MNU-03 ~ 05 · 10).
 class _SetView extends StatelessWidget {
-  const _SetView(this.pick, this.index, this.change);
+  const _SetView(this.pick, this.index, this.change, {required this.last});
 
   final OptionPick pick;
   final int index;
   final void Function(VoidCallback) change;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final set = pick.sets[index];
-    return Container(
-      padding: const EdgeInsets.only(top: 14, bottom: 11),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.soft)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.side),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            container: true,
-            header: true,
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 4),
             child: Row(
-              spacing: 8,
               children: [
-                Expanded(
-                  child: KeepWordsText(set.name, style: AppText.subTitle),
-                ),
+                Expanded(child: Text(set.name, style: AppText.strong)),
                 if (set.isRequired)
                   Text(
                     '필수선택',
-                    style: AppText.item.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.alert,
-                    ),
+                    style: AppText.small.copyWith(color: AppColors.error),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 5),
-          for (final o in set.options) _option(o),
+          for (final o in set.options) _OptionRow(pick, index, o, change),
+          if (!last) const Divider(height: 16, color: AppColors.tabLine),
         ],
       ),
     );
   }
+}
 
-  Widget _option(MenuOption o) {
-    final multiple = pick.sets[index].isMultiple;
-    final qty = pick.qtyOf(index, o);
-    // 0원도 「+0원」(MNU-05).
-    final amount = '+${won(o.extraPriceAmount)}';
-    final label = o.isSoldOut ? '${o.name} · 일시품절' : o.name;
-    final onTap = o.isSoldOut
-        ? null
-        : () => change(() => pick.toggle(index, o));
-    Widget mark({String? amount}) => multiple
-        ? CheckOption(
-            label,
-            value: qty > 0,
+class _OptionRow extends StatelessWidget {
+  const _OptionRow(this.pick, this.set, this.option, this.change);
+
+  final OptionPick pick;
+  final int set;
+  final MenuOption option;
+  final void Function(VoidCallback) change;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = option;
+    final multiple = pick.sets[set].isMultiple;
+    final qty = pick.qtyOf(set, o);
+    final picked = qty > 0;
+    final onTap = o.isSoldOut ? null : () => change(() => pick.toggle(set, o));
+    final mark = multiple
+        ? Checkbox(
+            value: picked,
             onChanged: onTap == null ? null : (_) => onTap(),
-            amount: amount,
           )
-        : RadioOption<int>(
-            label,
-            value: o.id,
-            groupValue: qty > 0 ? o.id : null,
-            onChanged: onTap == null ? null : (_) => onTap(),
-            amount: amount,
+        // 라디오는 줄 전체가 누르는 곳이라 모양만 그린다.
+        : Icon(
+            picked ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+            color: o.isSoldOut
+                ? AppColors.tabOff
+                : picked
+                ? AppColors.primary
+                : AppColors.fieldLine,
           );
-    final Widget row;
-    if (o.maxQuantity == null) {
-      row = mark(amount: amount);
-    } else {
-      // 글자가 커서 한 줄에 들어가지 않으면 수량과 금액이 아랫줄로 간다.
-      row = Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          mark(),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
+    final color = o.isSoldOut
+        ? AppColors.tabOff
+        : picked
+        ? AppColors.primary
+        : AppColors.ink;
+    return Semantics(
+      checked: picked,
+      inMutuallyExclusiveGroup: !multiple,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        // 긴 이름 · 큰 글자에서는 줄이 늘어난다.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
             children: [
-              CountStepper.small(
-                count: qty,
-                label: o.name,
-                onMinus: pick.canStep(index, o, -1)
-                    ? () => change(() => pick.step(index, o, -1))
-                    : null,
-                onPlus: pick.canStep(index, o, 1)
-                    ? () => change(() => pick.step(index, o, 1))
-                    : null,
-              ),
-              Text(
-                amount,
-                style: AppText.itemSub.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.dark,
+              // 선택 상태는 줄의 Semantics 가 알린다.
+              SizedBox(width: 32, child: ExcludeSemantics(child: mark)),
+              const SizedBox(width: 6),
+              // 글자가 커서 한 줄에 들어가지 않으면 수량과 금액이 아랫줄로 간다.
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      o.isSoldOut ? '${o.name} · 일시품절' : o.name,
+                      style: AppText.body.copyWith(color: color),
+                    ),
+                    Wrap(
+                      spacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (o.maxQuantity != null)
+                          // 꺼진 −/+ 를 눌러도 줄 전체 누르기(선택 · 해제)로 넘어가지 않게 막는다.
+                          GestureDetector(
+                            onTap: () {},
+                            excludeFromSemantics: true,
+                            behavior: HitTestBehavior.opaque,
+                            child: CountStepper.small(
+                              label: o.name,
+                              count: qty,
+                              onMinus: pick.canStep(set, o, -1)
+                                  ? () => change(() => pick.step(set, o, -1))
+                                  : null,
+                              onPlus: pick.canStep(set, o, 1)
+                                  ? () => change(() => pick.step(set, o, 1))
+                                  : null,
+                            ),
+                          ),
+                        // 0원도 「+0원」(MNU-05).
+                        Text(
+                          '+${won(o.extraPriceAmount)}',
+                          style: AppText.body.copyWith(color: color),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ],
-      );
-    }
-    // 일시품절은 흐리게 보이고 고를 수 없다(MNU-10).
-    return o.isSoldOut ? Opacity(opacity: 0.4, child: row) : row;
+        ),
+      ),
+    );
   }
 }
 
@@ -301,12 +290,44 @@ class _AddButton extends StatelessWidget {
         ? '일시품절'
         : '${won(pick.total(menu.priceAmount))} 장바구니 담기';
     final can = menu.isOpen && !menu.isSoldOut && pick.requiredPicked;
-    return BottomBar(
-      AppButton.look(
+    // ScreenFrame 은 아래 칸을 SafeArea 로 감싸지 않으니 홈 표시줄만큼 직접 비운다.
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.side,
+        8,
+        AppSpace.side,
+        8 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: AppButton(
         label,
-        ButtonLook.active,
         onTap: can ? () => appNav.toast('장바구니는 준비 중입니다.') : null,
       ),
     );
   }
+}
+
+/// 가격 — 프로모션이 더 쌀 때만 취소선 판매가를 함께(MNU-02).
+class PriceText extends StatelessWidget {
+  const PriceText(this.price, this.listPrice, {super.key});
+
+  final int price;
+  final int? listPrice;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: won(price), style: AppText.strong),
+        if (listPrice != null) ...[
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: won(listPrice!),
+            style: AppText.small.copyWith(
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }
