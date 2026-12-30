@@ -85,7 +85,7 @@ Uri? _snsUri(String url) {
 }
 
 /// 카카오맵 앱, 없으면 카카오맵 웹 지도(SIF-03).
-Future<void> _openMap(StoreInfo i) async {
+Future<void> openStoreMap(StoreInfo i) async {
   final app = Uri.parse('kakaomap://look?p=${i.latitude},${i.longitude}');
   final opened = await launchUrl(
     app,
@@ -132,7 +132,7 @@ class _InfoBody extends StatelessWidget {
                 '지도보기',
                 iconSize: 17,
                 iconColor: null,
-                onTap: () => _openMap(i),
+                onTap: () => openStoreMap(i),
               ),
             ),
         ],

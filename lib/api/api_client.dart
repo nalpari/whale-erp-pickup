@@ -15,10 +15,16 @@ late ApiClient api;
 
 /// 서버가 거절했거나 닿지 않았다. [status] 0 은 연결 실패 · 시간 초과다.
 class ApiException implements Exception {
-  const ApiException(this.status, this.message);
+  const ApiException(this.status, this.message, {this.code, this.body});
 
   final int status;
   final String message;
+
+  /// 서버가 붙인 오류 코드(`CART_OTHER_STORE` 등). 입력 검증 오류 · 연결 실패는 null 이다.
+  final String? code;
+
+  /// 오류 응답 본문. 코드 말고 함께 온 값(`cartStoreId` 등)을 읽을 때 쓴다.
+  final Map<String, dynamic>? body;
 
   @override
   String toString() => 'ApiException($status, $message)';
@@ -42,7 +48,11 @@ class ApiClient {
   Future<Object?> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
 
-  Future<Object?> put(String path) => _send('PUT', path);
+  Future<Object?> put(String path, [Object? body]) =>
+      _send('PUT', path, json: body);
+
+  Future<Object?> patch(String path, Object body) =>
+      _send('PATCH', path, json: body);
 
   /// [show503] 면 서버가 503 에 실어 보낸 문구를 그대로 보인다(주소 검색처럼 서버가 일부러 보내는 문구만).
   Future<Object?> post(String path, Object body, {bool show503 = false}) =>
@@ -108,7 +118,13 @@ class ApiClient {
     // 5xx 문구(Internal server error 등)는 고객에게 보이지 않는다.
     final shown = res.statusCode < 500 || (show503 && res.statusCode == 503);
     final message = first is String && shown ? first : failMessage;
-    throw ApiException(res.statusCode, message);
+    final code = body is Map ? body['code'] : null;
+    throw ApiException(
+      res.statusCode,
+      message,
+      code: code is String ? code : null,
+      body: body is Map<String, dynamic> ? body : null,
+    );
   }
 
   /// 토큰을 갱신하다 서버에 닿지 않으면 연결 실패로 본다.

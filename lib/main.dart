@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'cart/cart_screen.dart';
+import 'cart/cart_state.dart';
+import 'cart/option_change_screen.dart';
 import 'design/design_switch.dart';
 import 'favorites/favorite_state.dart';
 import 'home/address_search_screen.dart';
@@ -59,6 +62,7 @@ class _PickupAppState extends State<PickupApp> {
     appNav.builder = _build;
     _email = widget.session.value?.email;
     widget.session.addListener(_onMember);
+    cart.start(member: widget.session.value != null);
   }
 
   String? _email;
@@ -69,6 +73,8 @@ class _PickupAppState extends State<PickupApp> {
     if (email == _email) return;
     _email = email;
     favorites.clear();
+    // 로그인하면 기기 장바구니를 서버로 옮기고, 로그아웃하면 빈 장바구니로 시작한다(F-CRTEDT).
+    cart.memberChanged(member: email != null);
   }
 
   @override
@@ -98,6 +104,8 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.menuDetail => MenuDetailScreen(args! as StoreArgs),
     AppScreen.search => const SearchScreen(),
     AppScreen.addressSearch => const AddressSearchScreen(),
+    AppScreen.cart => const CartScreen(),
+    AppScreen.optionChange => OptionChangeScreen(args! as OptionChangeArgs),
   };
 
   @override

@@ -1,0 +1,398 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pickup/api/api_client.dart';
+import 'package:pickup/cart/cart_models.dart';
+import 'package:pickup/cart/cart_state.dart';
+import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/navigation/screens.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app.dart';
+
+typedef J = Map<String, Object?>;
+
+/// 보낸 요청(「메서드 경로」)과 그 본문.
+final _calls = <String>[];
+final _bodies = <Object?>[];
+
+/// 경로마다 돌려줄 값. 함수면 요청 본문을 받아 응답을 만든다. ApiException 꼴은 (상태, 본문)이다.
+late Map<String, Object? Function(Object? body)> _routes;
+
+void _useApi() {
+  api = ApiClient(
+    'http://t',
+    client: MockClient((req) async {
+      final key = '${req.method} ${req.url.path}';
+      _calls.add(key);
+      final body = req.body.isEmpty ? null : jsonDecode(req.body);
+      _bodies.add(body);
+      final route = _routes[key];
+      if (route == null) return http.Response('{}', 404);
+      final res = route(body);
+      if (res case (final int status, final Object? err)) {
+        return http.Response.bytes(utf8.encode(jsonEncode(err)), status);
+      }
+      return http.Response.bytes(utf8.encode(jsonEncode(res)), 200);
+    }),
+  );
+}
+
+J _line(
+  int? id,
+  int productId,
+  String name, {
+  int quantity = 1,
+  int price = 4000,
+  List<J> options = const [],
+  List<String> issues = const [],
+}) => {
+  'cartItemId': id,
+  'productId': productId,
+  'productName': name,
+  'quantity': quantity,
+  'priceAmount': price,
+  'listPriceAmount': null,
+  'options': options,
+  'lineAmount': issues.isEmpty ? price * quantity : null,
+  'issues': issues,
+};
+
+J _cart(int? storeId, List<J> lines, {List<String> notices = const []}) => {
+  'storeId': storeId,
+  'lines': lines,
+  'totalAmount': lines.any((l) => l['lineAmount'] == null)
+      ? null
+      : lines.fold<int>(0, (s, l) => s + (l['lineAmount']! as int)),
+  'notices': [
+    for (final n in notices) {'code': 'X', 'message': n},
+  ],
+};
+
+/// 기기 장바구니를 서버가 받은 그대로 값을 매겨 돌려준다.
+J _checked(Object? body) {
+  final b = body! as Map<String, dynamic>;
+  final lines = b['lines'] as List;
+  return _cart(b['storeId'] as int?, [
+    for (final l in lines)
+      _line(
+        null,
+        l['productId'] as int,
+        l['productName'] as String,
+        quantity: l['quantity'] as int,
+        options: [
+          for (final o in l['options'] as List)
+            {...o as Map<String, dynamic>, 'addedAmount': 0},
+        ],
+      ),
+  ]);
+}
+
+Future<AddOutcome> _add(
+  int productId, {
+  int storeId = 7,
+  int quantity = 1,
+  List<CartOption> options = const [],
+  bool replace = false,
+}) => cart.add(
+  storeId: storeId,
+  productId: productId,
+  productName: '메뉴$productId',
+  quantity: quantity,
+  options: options,
+  replaceOtherStore: replace,
+);
+
+Future<J?> _device() async {
+  final raw = (await SharedPreferences.getInstance()).getString('cart.device');
+  return raw == null ? null : jsonDecode(raw) as J;
+}
+
+void main() {
+  setUp(() {
+    _calls.clear();
+    _bodies.clear();
+    _routes = {'POST /pickup/cart/check': _checked};
+    _useApi();
+  });
+
+  group('비회원 장바구니(기기)', () {
+    test('같은 메뉴 · 같은 옵션이면 합치고 위로 올리며, 20을 넘으면 20까지만 담고 알린다', () async {
+      const shot = CartOption(productOptionId: 5, optionName: '샷', quantity: 2);
+      await _add(1, quantity: 3, options: [shot]);
+      await _add(2);
+      var out = await _add(1, quantity: 4, options: [shot]);
+      expect(out.notices, isEmpty);
+      expect(cart.value.lines.map((l) => (l.productId, l.quantity)), [
+        (1, 7),
+        (2, 1),
+      ]);
+      // 옵션 수량이 다르면 다른 줄이다.
+      await _add(
+        1,
+        options: [
+          const CartOption(productOptionId: 5, optionName: '샷', quantity: 1),
+        ],
+      );
+      expect(cart.value.lines, hasLength(3));
+      out = await _add(2, quantity: 20);
+      expect(out.notices, [cappedMessage]);
+      expect(cart.value.lines.first.quantity, 20);
+      expect(cart.count, 20 + 1 + 7);
+      // 가격은 기기에 저장하지 않고 서버에 물어 채운다.
+      expect(cart.value.totalAmount, isNotNull);
+      final saved = await _device();
+      expect(saved!['storeId'], 7);
+      expect((saved['lines']! as List).first, isNot(contains('priceAmount')));
+    });
+
+    test('20줄이면 새 줄은 담지 않고, 합쳐지는 담기는 된다', () async {
+      for (var i = 1; i <= maxCartLines; i++) {
+        await _add(i);
+      }
+      await expectLater(
+        _add(99),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.message, 'message', fullMessage)
+              .having((e) => e.code, 'code', 'CART_FULL'),
+        ),
+      );
+      await _add(3);
+      expect(cart.value.lines, hasLength(maxCartLines));
+    });
+
+    test('다른 점포 메뉴가 있으면 묻고, [담기]면 앞의 메뉴를 모두 지우고 담는다', () async {
+      await _add(1);
+      final asked = await _add(2, storeId: 8);
+      expect(asked.otherStore, isTrue);
+      expect(cart.value.storeId, 7);
+      await _add(2, storeId: 8, replace: true);
+      expect(cart.value.storeId, 8);
+      expect(cart.value.lines.map((l) => l.productId), [2]);
+    });
+
+    test('열면 서버가 정리한 줄로 기기 장바구니를 다시 저장하고 알림을 준다', () async {
+      await _add(1);
+      await _add(2);
+      _routes['POST /pickup/cart/check'] = (body) => _cart(
+        7,
+        [_line(null, 2, '메뉴2')],
+        notices: ['판매하지 않는 메뉴를 장바구니에서 뺐습니다. 메뉴1'],
+      );
+      final opened = await cart.open();
+      expect(opened.notices, ['판매하지 않는 메뉴를 장바구니에서 뺐습니다. 메뉴1']);
+      expect(((await _device())!['lines']! as List), hasLength(1));
+      // 서버는 한 번만 알린다 — 다시 열면 알림이 없다.
+      _routes['POST /pickup/cart/check'] = _checked;
+      expect((await cart.open()).notices, isEmpty);
+    });
+
+    test('마지막으로 바꾼 지 7일이 지난 기기 장바구니는 삭제한다', () async {
+      SharedPreferences.setMockInitialValues({
+        'cart.device': jsonEncode({
+          'storeId': 7,
+          'lines': [
+            {
+              'productId': 1,
+              'productName': '메뉴1',
+              'quantity': 1,
+              'options': [],
+            },
+          ],
+          'updatedAt': DateTime.now()
+              .subtract(const Duration(days: 8))
+              .toIso8601String(),
+        }),
+      });
+      expect((await cart.open()).isEmpty, isTrue);
+      expect(await _device(), isNull);
+      expect(_calls, isEmpty);
+    });
+  });
+
+  group('회원 장바구니(서버)', () {
+    setUp(() async {
+      await cart.memberChanged(member: true);
+      _calls.clear();
+    });
+
+    test('담기는 서버에 보내고, 다른 점포면 묻는다', () async {
+      _routes['POST /pickup/me/cart/items'] = (body) =>
+          (body! as Map)['replaceOtherStore'] == true
+          ? _cart(8, [_line(3, 2, '메뉴2')])
+          : (
+              409,
+              {
+                'code': 'CART_OTHER_STORE',
+                'message': otherStoreMessage,
+                'cartStoreId': 7,
+              },
+            );
+      expect((await _add(2, storeId: 8)).otherStore, isTrue);
+      await _add(2, storeId: 8, replace: true);
+      expect(cart.value.storeId, 8);
+      expect(_bodies.last, containsPair('replaceOtherStore', true));
+    });
+
+    test('서버가 막은 문구를 그대로 올린다', () async {
+      _routes['POST /pickup/me/cart/items'] = (_) =>
+          (409, {'code': 'CART_FULL', 'message': fullMessage});
+      await expectLater(
+        _add(2),
+        throwsA(isA<ApiException>().having((e) => e.message, 'm', fullMessage)),
+      );
+    });
+
+    test('수량 · 옵션 · 삭제는 줄 번호로 보낸다', () async {
+      _routes['GET /pickup/me/cart'] = (_) => _cart(7, [_line(11, 1, '메뉴1')]);
+      _routes['PATCH /pickup/me/cart/items/11'] = (_) =>
+          _cart(7, [_line(11, 1, '메뉴1', quantity: 2)]);
+      _routes['PUT /pickup/me/cart/items/11/options'] = (_) =>
+          _cart(7, [_line(11, 1, '메뉴1', quantity: 2)]);
+      _routes['DELETE /pickup/me/cart/items/11'] = (_) => _cart(null, []);
+      await cart.open();
+      expect((await cart.changeQuantity(0, 2)).count, 2);
+      await cart.changeOptions(0, const [
+        CartOption(productOptionId: 5, optionName: '샷', quantity: 1),
+      ]);
+      expect(_bodies.last, {
+        'options': [
+          {'productOptionId': 5, 'quantity': 1},
+        ],
+      });
+      expect((await cart.remove(0)).isEmpty, isTrue);
+      expect(cart.count, 0);
+    });
+  });
+
+  group('로그인 · 로그아웃', () {
+    test('로그인하면 기기 장바구니를 서버로 옮기고, 옮긴 뒤에만 기기에서 삭제한다', () async {
+      await _add(1, quantity: 2);
+      _routes['PUT /pickup/me/cart'] = (_) => (503, {'message': 'x'});
+      await cart.memberChanged(member: true);
+      // 옮기지 못하면 유지하고 장바구니를 열 때 다시 옮긴다.
+      expect(await _device(), isNotNull);
+      _routes['PUT /pickup/me/cart'] = (body) => _cart(
+        7,
+        [_line(21, 1, '메뉴1', quantity: 2)],
+        notices: ['이전에 담아 둔 장바구니는 삭제되고, 지금 담은 메뉴로 바뀌었습니다.'],
+      ); // wording-check-ignore 명세 원문
+      _routes['GET /pickup/me/cart'] = (_) =>
+          _cart(7, [_line(21, 1, '메뉴1', quantity: 2)]);
+      final opened = await cart.open();
+      expect(_bodies[_calls.lastIndexOf('PUT /pickup/me/cart')], {
+        'storeId': 7,
+        'lines': [
+          {'productId': 1, 'productName': '메뉴1', 'quantity': 2, 'options': []},
+        ],
+      });
+      expect(opened.notices, hasLength(1));
+      expect(await _device(), isNull);
+      expect(cart.count, 2);
+    });
+
+    test('로그아웃하면 빈 장바구니로 시작한다', () async {
+      await _add(1);
+      await cart.memberChanged(member: true);
+      await cart.memberChanged(member: false);
+      expect(cart.count, 0);
+      expect(await _device(), isNull);
+    });
+  });
+
+  group('화면', () {
+    Future<void> openCart(WidgetTester tester) async {
+      tester.view
+        ..physicalSize = const Size(1170, 2532)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(memberApp());
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+    }
+
+    final info = <String, Object? Function(Object?)>{
+      'GET /pickup/stores/7/info': (_) => <String, Object?>{
+        'storeId': 7,
+        'name': '테스트 강남점',
+        'address': '서울 강남구 1',
+        'latitude': 37.5,
+        'longitude': 127.0,
+        'phone': null,
+        'businessHours': <Object>[],
+        'breakTimes': {'weekday': null, 'weekend': null},
+        'introduction': null,
+        'notice': null,
+        'amenities': <Object>[],
+        'snsUrl': null,
+      },
+    };
+
+    testWidgets('담은 메뉴 · 수량 바꾸기 · 필수옵션 미선택 · 마지막 줄을 지우면 빈 장바구니', (
+      tester,
+    ) async {
+      var lines = [
+        _line(11, 1, '아메리카노', quantity: 1),
+        _line(
+          12,
+          2,
+          '라떼',
+          options: [
+            {
+              'productOptionId': 5,
+              'optionName': '샷',
+              'quantity': 2,
+              'addedAmount': 500,
+            },
+          ],
+          issues: ['OPTION_INVALID'],
+        ),
+      ];
+      // 화살표 함수 뒤의 캐스케이드는 그 함수 안으로 들어가므로 한 줄씩 넣는다.
+      _routes.addAll(info);
+      // 서버는 정리한 것을 한 번만 알린다(앱을 시작할 때 숫자를 받으며 받은 알림도 장바구니를 열 때 보인다).
+      var told = false;
+      _routes['GET /pickup/me/cart'] = (_) {
+        final notices = told ? <String>[] : ['아이스 옵션을 삭제했습니다.'];
+        told = true;
+        return _cart(7, lines, notices: notices);
+      };
+      _routes['PATCH /pickup/me/cart/items/11'] = (_) {
+        lines = [_line(11, 1, '아메리카노', quantity: 2), lines[1]];
+        return _cart(7, lines);
+      };
+      _routes['DELETE /pickup/me/cart/items/11'] = (_) {
+        lines = [lines[1]];
+        return _cart(7, lines);
+      };
+      _routes['DELETE /pickup/me/cart/items/12'] = (_) => _cart(null, []);
+      await openCart(tester);
+      // 열 때 정리한 것을 알린다.
+      expect(find.text('아이스 옵션을 삭제했습니다.'), findsOneWidget);
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+      expect(find.text('테스트 강남점'), findsOneWidget);
+      expect(find.text('테이크아웃'), findsOneWidget);
+      expect(find.text('필수옵션 미선택'), findsOneWidget);
+      expect(find.text('샷 2'), findsOneWidget);
+      expect(find.text('+500원'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(RegExp('더하기|늘리기|\\+')).first);
+      await tester.pumpAndSettle();
+      expect(_calls, contains('PATCH /pickup/me/cart/items/11'));
+      expect(find.text('8,000원'), findsWidgets);
+
+      await tester.tap(find.text('삭제').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('삭제').first);
+      await tester.pumpAndSettle();
+      expect(find.text('장바구니에 담은 메뉴가 없습니다.'), findsOneWidget);
+      expect(find.text('점포 둘러보기'), findsOneWidget);
+    });
+  });
+}
