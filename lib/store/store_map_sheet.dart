@@ -66,7 +66,10 @@ List<Uri> kakaoMapUris(StoreMapTarget s) => switch ((s.latitude, s.longitude)) {
   ],
   _ => [
     Uri.parse(
-      'https://map.kakao.com/link/search/${Uri.encodeComponent(s.address ?? s.name)}',
+      'https://map.kakao.com/link/search/${Uri.encodeComponent(switch (s.address?.trim()) {
+        final a? when a.isNotEmpty => a,
+        _ => s.name,
+      })}',
     ),
   ],
 };
@@ -258,8 +261,10 @@ class _KakaoWebMapState extends State<_KakaoWebMap> {
     ..enableZoom(false)
     ..addJavaScriptChannel(
       'MapSheet',
-      onMessageReceived: (m) =>
-          m.message == 'ready' ? widget.onReady() : widget.onFail(),
+      onMessageReceived: (m) {
+        if (!mounted) return;
+        m.message == 'ready' ? widget.onReady() : widget.onFail();
+      },
     )
     ..setNavigationDelegate(
       NavigationDelegate(
@@ -271,11 +276,14 @@ class _KakaoWebMapState extends State<_KakaoWebMap> {
             )
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
+        // 창이 닫히거나 지도 칸이 빠진 뒤 늦게 온 알림은 보지 않는다
         onHttpError: (e) {
-          if (isMapPageError(widget.page, e.request?.uri)) widget.onFail();
+          if (mounted && isMapPageError(widget.page, e.request?.uri)) {
+            widget.onFail();
+          }
         },
         onWebResourceError: (e) {
-          if (e.isForMainFrame ?? true) widget.onFail();
+          if (mounted && (e.isForMainFrame ?? true)) widget.onFail();
         },
       ),
     )

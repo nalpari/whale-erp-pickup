@@ -218,6 +218,17 @@ void main() {
         )),
         [Uri.parse('https://map.kakao.com/link/search/서울%20중구%20무교로%2016')],
       );
+      // 주소가 비었으면 점포 이름으로 찾는다
+      expect(
+        kakaoMapUris((
+          storeId: 1,
+          name: '무교 점',
+          address: ' ',
+          latitude: null,
+          longitude: null,
+        )),
+        [Uri.parse('https://map.kakao.com/link/search/무교%20점')],
+      );
     });
   });
 }
