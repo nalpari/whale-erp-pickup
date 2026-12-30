@@ -58,7 +58,8 @@ class CartState extends ChangeNotifier {
   Future<void> start({required bool member}) => _serial(() async {
     _member = member;
     try {
-      await _move();
+      // 옮기며 받은 알림(장바구니를 바꿈 등)은 장바구니를 열 때 보인다.
+      _pending.addAll(await _move());
       await _open();
     } on Object catch (e, st) {
       if (e is! ApiException) _report(e, st);
@@ -135,7 +136,8 @@ class CartState extends ChangeNotifier {
   }) => _serial(() async {
     if (_member) {
       // 옮기지 못한 기기 장바구니가 있으면 먼저 옮긴다 — 담은 뒤에 옮기면 서버가 기기 장바구니로 바꿔 담은 메뉴가 없어진다.
-      await _move();
+      // 옮기며 받은 알림은 장바구니를 열 때 보인다.
+      _pending.addAll(await _move());
       try {
         final c = _parse(
           await api.post('/pickup/me/cart/items', {
@@ -279,8 +281,14 @@ class CartState extends ChangeNotifier {
       _set(c.quiet);
       return c.notices;
     } on ApiException catch (e) {
-      // 서버가 받지 않는 기기 값(400 요청 검사)은 다시 보내도 같으니 버린다. 그 밖의 실패는 유지하고 다시 옮긴다.
-      if (e.status != 400) rethrow;
+      // 연결 실패 · 서버 오류 · 시간 초과 · 요청 많음처럼 잠깐인 실패만 유지하고 다시 옮긴다. 서버가 거절한 것(400 등)은
+      // 다시 보내도 같아 버린다 — 유지하면 회원 담기가 늘 먼저 옮기려다 막힌다. 401 은 접속이 끝난 것이라 회원 쪽이 처리한다.
+      final transient =
+          e.status == 0 ||
+          e.status >= 500 ||
+          e.status == 408 ||
+          e.status == 429;
+      if (transient || e.status == 401) rethrow;
       await _clearDevice();
       return const [];
     }

@@ -159,6 +159,9 @@ class _AddButton extends StatefulWidget {
 class _AddButtonState extends State<_AddButton> {
   bool _busy = false;
 
+  bool get _isCurrent =>
+      mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
   Future<void> _add() async {
     setState(() => _busy = true);
     try {
@@ -179,11 +182,15 @@ class _AddButtonState extends State<_AddButton> {
       );
       var out = await add();
       if (out.otherStore) {
-        if (!mounted) return;
+        // 기다리는 사이 위에 다른 화면(장바구니 등)이 열렸으면 묻거나 닫지 않는다.
+        if (!_isCurrent) return;
         if (!await appNav.confirm(otherStoreMessage, ok: '담기')) return;
         out = await add(replace: true);
       }
-      if (!mounted) return;
+      if (!_isCurrent) {
+        if (out.notices.isNotEmpty) appNav.toast(out.notices.join('\n'));
+        return;
+      }
       await appNav.back();
       if (out.notices.isNotEmpty) appNav.toast(out.notices.join('\n'));
     } on ApiException catch (e) {

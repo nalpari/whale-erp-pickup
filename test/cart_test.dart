@@ -345,19 +345,14 @@ void main() {
       expect(cart.count, 2);
     });
 
-    test('옮기기가 400 이면 기기 장바구니를 버리고, 그 밖의 실패는 유지한다', () async {
+    test('옮기기가 잠깐인 실패면 기기 장바구니를 유지하고, 서버가 거절하면 버린다', () async {
       _routes['GET /pickup/me/cart'] = (_) => _cart(null, []);
       await _add(1);
-      _routes['PUT /pickup/me/cart'] = (_) =>
-          (409, {'code': 'X', 'message': '처리하지 못했습니다.'});
+      _routes['PUT /pickup/me/cart'] = (_) => (429, {'message': '잠시 뒤에'});
       await cart.memberChanged(member: true);
       expect(await _device(), isNotNull);
-      _routes['PUT /pickup/me/cart'] = (_) => (
-        400,
-        {
-          'message': ['수량은 1~20입니다.'],
-        },
-      );
+      _routes['PUT /pickup/me/cart'] = (_) =>
+          (409, {'code': 'X', 'message': '처리하지 못했습니다.'});
       await cart.open();
       expect(await _device(), isNull);
     });

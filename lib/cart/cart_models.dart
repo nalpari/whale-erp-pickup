@@ -68,7 +68,7 @@ class CartLine {
       productId = j['productId'] as int,
       productName = j['productName'] as String,
       quantity = j['quantity'] as int,
-      priceAmount = j['priceAmount'] as int,
+      priceAmount = j['priceAmount'] as int?,
       listPriceAmount = j['listPriceAmount'] as int?,
       options = [
         for (final o in j['options'] as List) CartOption.fromJson(o as Json),

@@ -33,8 +33,13 @@ class CartScreen extends StatefulWidget {
 class _CartScreenState extends State<CartScreen> {
   /// 처음 열기를 마쳤는지. 그 뒤로는 늘 [cart] 의 지금 값을 그린다 — [메뉴추가]로 다녀와도 최신이다.
   bool _opened = false;
-  StoreInfo? _info;
+
+  /// 받은 점포 정보와 그 점포 번호. 장바구니 점포와 같을 때만 보인다.
+  ({int id, StoreInfo info})? _info;
   int? _infoOf;
+
+  /// 메뉴에 옵션 SET 이 있는지(점포 번호 · 메뉴 번호). 옵션 없이 담은 줄도 메뉴에 옵션이 있으면 [옵션변경]을 보인다.
+  final _hasOptions = <(int, int), bool>{};
   ApiException? _error;
   bool _busy = false;
 
@@ -55,6 +60,7 @@ class _CartScreenState extends State<CartScreen> {
     if (!mounted) return;
     setState(() {});
     unawaited(_loadInfo());
+    unawaited(_loadOptions());
   }
 
   Future<void> _load() async {
@@ -66,6 +72,7 @@ class _CartScreenState extends State<CartScreen> {
         _error = null;
       });
       await _loadInfo();
+      unawaited(_loadOptions());
       await _tell(c.notices);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e);
@@ -84,9 +91,27 @@ class _CartScreenState extends State<CartScreen> {
     _infoOf = id;
     try {
       final info = await StoreApi.info(id);
-      if (mounted && cart.value.storeId == id) setState(() => _info = info);
+      if (mounted) setState(() => _info = (id: id, info: info));
     } on ApiException {
       if (_infoOf == id) _infoOf = null;
+    }
+  }
+
+  /// 옵션 없이 담은 줄의 메뉴에 옵션 SET 이 있는지 묻는다(S-CEOPTC — [옵션변경]은 옵션이 있는 메뉴에만). 실패하면 보이지 않는다.
+  Future<void> _loadOptions() async {
+    final storeId = cart.value.storeId;
+    if (storeId == null) return;
+    for (final line in cart.value.lines) {
+      final key = (storeId, line.productId);
+      if (line.options.isNotEmpty || _hasOptions.containsKey(key)) continue;
+      _hasOptions[key] = false;
+      try {
+        final menu = await StoreApi.menu(storeId, line.productId);
+        if (!mounted) return;
+        setState(() => _hasOptions[key] = menu.optionSets.isNotEmpty);
+      } on ApiException {
+        _hasOptions.remove(key);
+      }
     }
   }
 
@@ -177,8 +202,8 @@ class _CartScreenState extends State<CartScreen> {
   Widget _body(Cart c) => ListView(
     children: [
       // 점포가 바뀐 뒤 새 점포 정보를 받기 전에는 점포 줄을 빼 둔다.
-      if (_info case final info? when _infoOf == c.storeId)
-        _store(c.storeId!, info),
+      if (_info case (:final id, :final info) when id == c.storeId)
+        _store(id, info),
       const SizedBox(height: 10),
       CartSection(
         title: '주문 상품정보',
@@ -262,9 +287,12 @@ class _CartScreenState extends State<CartScreen> {
           ? () => _run(() => cart.changeQuantity(line, line.quantity + 1))
           : null,
       // 옵션이 있는 메뉴만 — 옵션을 지워 필수 묶음이 빈 줄은 다시 선택해야 하니 보인다.
-      onChangeOption: line.options.isEmpty && line.issues.isEmpty
-          ? null
-          : () => _changeOptions(c, line),
+      onChangeOption:
+          line.options.isNotEmpty ||
+              line.issues.isNotEmpty ||
+              _hasOptions[(c.storeId!, line.productId)] == true
+          ? () => _changeOptions(c, line)
+          : null,
       onDelete: () => _run(() => cart.remove(line)),
       line: !last,
     );
