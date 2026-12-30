@@ -213,7 +213,10 @@ class _CartScreenState extends State<CartScreen> {
         }
       },
     );
-    if (note != null && mounted) setState(() => _note = note);
+    // 「요청사항 없음」은 빈 글로 온다.
+    if (note != null && mounted) {
+      setState(() => _note = note.isEmpty ? null : note);
+    }
   }
 
   /// 선택하지 않은 것을 알리고 그 영역으로 옮긴다(S-PRTIME · S-PYAPPR).
@@ -415,7 +418,7 @@ class _CartScreenState extends State<CartScreen> {
         const SizedBox(height: 20),
         const CartLabel('요청사항'),
         const SizedBox(height: 9.5),
-        SelectBox(_note ?? '요청사항 선택', onTap: _chooseNote),
+        SelectBox(_note ?? noNote, onTap: _chooseNote),
       ],
     );
   }

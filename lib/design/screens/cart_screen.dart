@@ -148,7 +148,9 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
 
   Future<void> _chooseNote({bool write = false}) async {
     final note = await chooseNote(_notes, selected: _note, write: write);
-    if (note != null && mounted) setState(() => _note = note);
+    if (note != null && mounted) {
+      setState(() => _note = note.isEmpty ? null : note);
+    }
   }
 
   /// 빠진 것을 알리고 그 영역으로 옮긴다(S-PRTIME · S-PYAPPR).
@@ -397,7 +399,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
       const SizedBox(height: 17.5),
       const CartLabel('요청 사항'),
       const SizedBox(height: 9.5),
-      SelectBox(_note ?? '요청사항 선택', onTap: _chooseNote),
+      SelectBox(_note ?? noNote, onTap: _chooseNote),
     ],
   );
 

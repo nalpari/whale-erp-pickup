@@ -644,7 +644,7 @@ void main() {
       expect(find.text('로그인'), findsWidgets);
     });
 
-    testWidgets('요청사항은 최근 목록에서 선택하고, [삭제]하면 서버에서도 삭제한다', (tester) async {
+    testWidgets('요청사항은 처음에 「요청사항 없음」이고, 최근 목록에서 선택 · [삭제] · 다시 없음으로 되돌린다', (tester) async {
       _routes['GET /pickup/me/request-notes'] = (_) => {
         'items': [
           {'requestNoteId': 3, 'note': '얼음 적게'},
@@ -653,14 +653,21 @@ void main() {
       };
       _routes['DELETE /pickup/me/request-notes/2'] = (_) => null;
       await openCart(tester);
-      await tap(tester, '요청사항 선택');
+      await tap(tester, '요청사항 없음');
       expect(find.text('얼음 적게'), findsOneWidget);
+      // 시트 맨 위 「요청사항 없음」에는 [삭제]가 없다(장바구니 메뉴 줄 1 + 최근 목록 2).
+      expect(find.text('삭제'), findsNWidgets(3));
       await tester.tap(find.text('삭제').last);
       await tester.pumpAndSettle();
       expect(_calls, contains('DELETE /pickup/me/request-notes/2'));
       await tap(tester, '얼음 적게');
       expect(find.text('얼음 적게'), findsOneWidget);
-      expect(find.text('요청사항 선택'), findsNothing);
+      expect(find.text('요청사항 없음'), findsNothing);
+      // 다시 열어 「요청사항 없음」을 누르면 비운다.
+      await tap(tester, '얼음 적게');
+      await tap(tester, '요청사항 없음');
+      expect(find.text('얼음 적게'), findsNothing);
+      expect(find.text('요청사항 없음'), findsOneWidget);
     });
   });
 }

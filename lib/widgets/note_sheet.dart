@@ -12,7 +12,11 @@ import 'motion.dart';
 import 'small_button.dart';
 import 'store_list.dart' show itemTrim;
 
+/// 요청사항이 없음을 뜻하는 칸 이름. 장바구니는 처음에 이것이 선택돼 있다(2026-12-30 결정).
+const noNote = '요청사항 없음';
+
 /// 요청사항 시트를 띄운다(S-PRNOTE). 선택하거나 입력한 글을 주고, 그냥 닫으면 null 이다.
+/// 맨 위 「요청사항 없음」을 누르면 빈 글('')을 준다 — 고른 요청사항을 비운다. [selected] 가 null 이면 그 줄이 선택돼 있다.
 /// [삭제]하면 [onDelete] 가 true 를 줄 때만 [notes] 에서 없앤다([onDelete] 가 없으면 바로 없앤다). [write] 면 직접 입력 시트까지 연다.
 Future<String?> chooseNote(
   List<String> notes, {
@@ -88,32 +92,63 @@ class _NoteSheetState extends State<_NoteSheet> {
     ),
     child: Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 14),
-      child: _shown.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 32 - itemTrim),
-              child: KeepWordsText(
-                '저장된 요청사항이 없습니다.',
-                textAlign: TextAlign.center,
-                style: AppText.item.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.sub,
-                ),
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final note in _shown)
-                  Reveal(
-                    key: ValueKey(note),
-                    visible: widget.notes.contains(note),
-                    onHidden: () => setState(() => _shown.remove(note)),
-                    child: _row(note),
-                  ),
-              ],
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_none(), _list()],
+      ),
     ),
   );
+
+  /// 맨 위 「요청사항 없음」. 삭제할 수 없다.
+  Widget _none() {
+    final selected = widget.selected == null;
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.sheetLine)),
+      ),
+      child: Tappable(
+        onTap: () => _close(context, ''),
+        selected: selected,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          alignment: Alignment.centerLeft,
+          child: KeepWordsText(
+            noNote,
+            style: AppText.item.copyWith(
+              fontWeight: FontWeight.w500,
+              color: selected ? AppColors.primary : AppColors.sub,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _list() => _shown.isEmpty
+      ? Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32 - itemTrim),
+          child: KeepWordsText(
+            '저장된 요청사항이 없습니다.',
+            textAlign: TextAlign.center,
+            style: AppText.item.copyWith(
+              fontWeight: FontWeight.w500,
+              color: AppColors.sub,
+            ),
+          ),
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final note in _shown)
+              Reveal(
+                key: ValueKey(note),
+                visible: widget.notes.contains(note),
+                onHidden: () => setState(() => _shown.remove(note)),
+                child: _row(note),
+              ),
+          ],
+        );
 
   Widget _row(String note) {
     final selected = note == widget.selected;
