@@ -51,6 +51,11 @@ Uri mapPageOf(int storeId) =>
 bool allowMapNavigation(Uri page, Uri to, {required bool mainFrame}) =>
     !mainFrame || to.removeFragment() == page;
 
+/// 지도 페이지 자체의 HTTP 오류(404 · 503)만 실패다. 타일 하나의 오류는 보지 않는다.
+/// iOS 는 요청 주소 없이 주 프레임 응답의 오류만 알려 준다 — 주소가 없으면 지도 페이지의 오류로 본다.
+bool isMapPageError(Uri page, Uri? request) =>
+    request == null || request == page;
+
 /// [카카오맵에서 보기] — 카카오맵 앱, 없으면 카카오맵 웹 지도. 좌표가 없으면 주소로 찾는다(SIF-03).
 List<Uri> kakaoMapUris(StoreMapTarget s) => switch ((s.latitude, s.longitude)) {
   (final lat?, final lng?) => [
@@ -95,9 +100,6 @@ class _MapSheet extends StatefulWidget {
 
 class _MapSheetState extends State<_MapSheet> {
   var _state = _MapState.loading;
-
-  /// [다시 시도]마다 지도 칸을 새로 만든다.
-  var _try = 0;
   Timer? _timeout;
 
   bool get _hasPoint =>
@@ -138,7 +140,6 @@ class _MapSheetState extends State<_MapSheet> {
   void _retry() {
     setState(() {
       _state = _MapState.loading;
-      _try++;
     });
     _startTimer();
   }
@@ -180,18 +181,18 @@ class _MapSheetState extends State<_MapSheet> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        KeyedSubtree(
-          key: ValueKey(_try),
-          child: storeMapView(
-            mapPageOf(widget.store.storeId),
-            onReady: _ready,
-            onFail: _fail,
-          ),
+        // 실패하면 이 칸이 빠지므로 [다시 시도]는 지도 칸을 새로 만든다.
+        storeMapView(
+          mapPageOf(widget.store.storeId),
+          onReady: _ready,
+          onFail: _fail,
         ),
         if (_state == _MapState.loading)
           const ColoredBox(
             color: AppColors.page,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: CircularProgressIndicator(semanticsLabel: '지도를 불러오는 중'),
+            ),
           ),
       ],
     );
@@ -260,9 +261,8 @@ class _KakaoWebMapState extends State<_KakaoWebMap> {
             )
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
-        // 지도 페이지 자체의 HTTP 오류(404 · 503)만 실패다. 타일 하나의 오류는 보지 않는다.
         onHttpError: (e) {
-          if (e.request?.uri == widget.page) widget.onFail();
+          if (isMapPageError(widget.page, e.request?.uri)) widget.onFail();
         },
         onWebResourceError: (e) {
           if (e.isForMainFrame ?? true) widget.onFail();

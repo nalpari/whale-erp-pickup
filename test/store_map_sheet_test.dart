@@ -143,6 +143,15 @@ void main() {
   group('주소', () {
     final page = Uri.parse('https://api.example/pickup/stores/1/map');
 
+    test('지도 페이지 자체의 HTTP 오류만 실패다', () {
+      expect(isMapPageError(page, page), isTrue);
+      expect(isMapPageError(page, null), isTrue); // iOS 는 요청 주소를 주지 않는다
+      expect(
+        isMapPageError(page, Uri.parse('https://t1.daumcdn.net/tile.png')),
+        isFalse,
+      );
+    });
+
     test('창 안에서는 지도 페이지만 연다', () {
       expect(allowMapNavigation(page, page, mainFrame: true), isTrue);
       expect(
