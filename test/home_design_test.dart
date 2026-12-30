@@ -14,6 +14,7 @@ import 'package:pickup/widgets/buttons.dart';
 import 'package:pickup/widgets/keep_words.dart';
 import 'package:pickup/widgets/layer_sheet.dart';
 import 'package:pickup/widgets/motion.dart';
+import 'package:pickup/widgets/pickup_logo.dart';
 import 'package:pickup/widgets/product_tiles.dart';
 import 'package:pickup/widgets/small_button.dart';
 import 'package:pickup/widgets/store_list.dart';
@@ -77,6 +78,8 @@ void main() {
       find.ancestor(of: find.text(text), matching: find.byType(Tappable)).first,
     );
     final search = box('매장명, 메뉴검색');
+    // 로고는 시안과 달리 화면 가운데에 온다(2026-12-30 창수).
+    expect(tester.getCenter(find.byType(PickupLogo)).dx, 375 / 2);
     // 시안(13:1052)을 3배로 받아 검색칸 위(129)부터 잰 거리.
     double at(double y) => y - search.top;
     expect(search.size, const Size(331, 52));

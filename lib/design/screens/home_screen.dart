@@ -178,22 +178,22 @@ class _HomeSampleScreenState extends State<HomeSampleScreen>
   }
 }
 
-/// 고정된 머리줄. 로고는 시안처럼 장바구니를 뺀 너비의 가운데에 온다.
+/// 고정된 머리줄. 로고는 장바구니가 있어도 화면 가운데에 온다.
 class _Header extends StatelessWidget {
   const _Header();
 
   @override
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.fromLTRB(24, 0, 24, 6),
-    child: Row(
+    child: Stack(
+      alignment: Alignment.center,
       children: [
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: Center(child: PickupLogo.row()),
-          ),
+        PickupLogo.row(),
+        Align(
+          alignment: Alignment.centerRight,
+          heightFactor: 1,
+          child: CartButton(count: 4, onTap: openCart),
         ),
-        CartButton(count: 4, onTap: openCart),
       ],
     ),
   );
