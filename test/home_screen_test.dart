@@ -51,6 +51,9 @@ var _addressFails = 0;
 /// 점포 목록 응답을 잡아 두는 문. 부른 순간의 [_stores] 로 답한다.
 Completer<void>? _storesGate;
 
+/// 카드 응답을 잡아 두는 문.
+Completer<void>? _cardsGate;
+
 Future<void> _start(WidgetTester tester, {bool settle = true}) async {
   tester.view
     ..physicalSize = const Size(1170, 2532)
@@ -78,6 +81,9 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
           await gate?.future;
           body = {'items': items, 'total': items.length};
         case '/pickup/stores/cards':
+          final gate = _cardsGate;
+          _cardsGate = null;
+          await gate?.future;
           if (_cardsFail) return http.Response('{}', 500);
           body = {
             'items': [
@@ -171,6 +177,7 @@ Future<void> _allowed() async {
 void main() {
   setUp(() {
     _cardsFail = false;
+    _cardsGate = null;
     _hidden = {};
     _storesGate = null;
     _stores = [
@@ -693,6 +700,79 @@ void main() {
       tester.getTopLeft(find.text('점포25')).dy,
       lessThan(tester.getTopLeft(find.text('점포1')).dy),
     );
+  });
+
+  group('앱으로 돌아와 카드를 받지 않은 점포가 맨 앞에 와도 보던 목록 · 자리는 그대로다', () {
+    // 45곳 가운데 맨 뒤의 준비중 점포45는 카드를 받지 않았다. 돌아왔을 때 영업을 시작해 맨 앞에 온다.
+    List<Map<String, Object?>> stores({required bool open45}) => [
+      for (var i = 1; i <= 45; i++)
+        _store(
+          i,
+          '점포$i',
+          orders: i == 45 ? 999 : 100 - i,
+          open: i != 45 || open45,
+        ),
+    ];
+
+    Future<double Function()> scrolled(WidgetTester tester) async {
+      _stores = stores(open45: false);
+      await _start(tester);
+      await tester.scrollUntilVisible(find.text('점포25'), 300);
+      await tester.pumpAndSettle();
+      expect(
+        _calls.where((c) => c.contains('cards') && c.contains('45')),
+        isEmpty,
+      );
+      _stores = stores(open45: true);
+      return () => tester
+          .state<ScrollableState>(
+            find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          )
+          .position
+          .pixels;
+    }
+
+    void resume(WidgetTester tester) => tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    testWidgets('카드를 받은 뒤 순서를 바꾼다', (tester) async {
+      final pixels = await scrolled(tester);
+      final offset = pixels();
+      resume(tester);
+      await tester.pumpAndSettle();
+      expect(pixels(), offset);
+      expect(find.text('점포25'), findsOneWidget);
+      expect(_calls.last, contains('45'));
+    });
+
+    testWidgets('카드 응답이 늦어도 그동안 보던 목록이 남는다', (tester) async {
+      final pixels = await scrolled(tester);
+      final offset = pixels();
+      final gate = _cardsGate = Completer<void>();
+      resume(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('점포25'), findsOneWidget);
+      expect(pixels(), offset);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('점포25'), findsOneWidget);
+      expect(pixels(), offset);
+    });
+
+    testWidgets('카드를 받지 못해도 보던 목록이 남는다', (tester) async {
+      final pixels = await scrolled(tester);
+      final offset = pixels();
+      _cardsFail = true;
+      resume(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('점포25'), findsOneWidget);
+      expect(pixels(), offset);
+      expect(find.text('다시 시도'), findsNothing);
+    });
   });
 
   testWidgets('겹쳐 부른 점포 목록은 늦게 온 앞 응답이 새 목록을 덮지 않는다', (tester) async {

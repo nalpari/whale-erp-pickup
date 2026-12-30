@@ -103,6 +103,7 @@ class _HomeTabState extends State<HomeTab> {
       favorites.seen([
         for (final x in s) (id: x.id, count: x.favorites, fav: null),
       ], since: v);
+      if (keepView && !await _cardsFor(s, req)) return;
       if (!mounted) return;
       setState(() => _stores = s);
       _fillCards();
@@ -112,15 +113,39 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
+  /// 다시 받은 목록은 새 순서에서 보일 점포의 카드를 먼저 받은 뒤 바꾼다. 카드가 없는 점포가
+  /// 앞에 오면 그 아래 카드가 모두 가려져(build) 보던 자리를 잃기 때문이다. 카드를 받지 못했거나
+  /// 그사이 새 요청이 나갔으면 false — 보던 목록을 그대로 쓴다.
+  Future<bool> _cardsFor(List<StoreSummary> stores, int req) async {
+    if (!_located) return true;
+    while (true) {
+      final ids = [
+        for (final r in _rows(stores: stores).take(_shown))
+          if (!storeCards.has(r.$1.id)) r.$1.id,
+      ];
+      if (ids.isEmpty) return true;
+      try {
+        await storeCards.fetch(ids);
+      } on ApiException {
+        return false;
+      }
+      // 숨김이 나오면 그 뒤 점포가 당겨 올라오니 다시 센다.
+      if (!mounted || req != _req) return false;
+    }
+  }
+
   StoreSort get _effectiveSort {
     final s = _sort ?? StoreSort.near;
     return s == StoreSort.near && _place == null ? StoreSort.orders : s;
   }
 
   /// 카드 응답에 없는 점포(숨김)는 빼고 센다.
-  List<(StoreSummary, double?)> _rows({bool? openOnly}) => arrange(
+  List<(StoreSummary, double?)> _rows({
+    bool? openOnly,
+    List<StoreSummary>? stores,
+  }) => arrange(
     [
-      for (final s in _stores ?? const <StoreSummary>[])
+      for (final s in stores ?? _stores ?? const <StoreSummary>[])
         if (!storeCards.hidden(s.id)) s,
     ],
     place: _place,
