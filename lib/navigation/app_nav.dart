@@ -405,24 +405,29 @@ class BackScope extends StatelessWidget {
         (screen!.kind == ScreenKind.sub ||
             screen!.kind == ScreenKind.flowEnd) &&
         Theme.of(context).platform == TargetPlatform.iOS;
-    return PopScope(
-      canPop: canPop,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (busy) {
-          if (busyMessage != null) appNav.toast(busyMessage!);
-        } else if (onBack case final onBack?) {
-          onBack();
-        } else {
-          appNav._onBlocked(
-            screen,
-            dirty: dirty,
-            askLeave: askLeave,
-            isFirst: isFirst,
-            args: route?.settings.arguments,
-          );
-        }
-      },
+    // 화면이 움직이는 동안 들어온 시스템 뒤로는 받지 않는다. 닫히는 중인 화면 밑의 화면까지 닫힌다.
+    return ValueListenableBuilder(
+      valueListenable: appNav.moving,
+      builder: (_, moving, child) => PopScope(
+        canPop: canPop && !moving,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || appNav.moving.value) return;
+          if (busy) {
+            if (busyMessage != null) appNav.toast(busyMessage!);
+          } else if (onBack case final onBack?) {
+            onBack();
+          } else {
+            appNav._onBlocked(
+              screen,
+              dirty: dirty,
+              askLeave: askLeave,
+              isFirst: isFirst,
+              args: route?.settings.arguments,
+            );
+          }
+        },
+        child: child!,
+      ),
       // 화면은 ScreenFrame 이 본문만 막는다 — 머리줄 ← · 가장자리 밀기는 살아 있어야 토스트가 뜬다.
       child: _EdgeSwipe(
         enabled: edgeSwipe,

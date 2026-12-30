@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-30
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면이 움직이는 동안 시스템 뒤로도 받지 않는 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 점포 메인 · 점포 정보 · 메뉴 상세가 디자인 가이드 모양이 된 것과, 화면이 움직이는 동안 누른 것을 받지 않는 `appNav.gate` 를 Layout 에 반영했다.
 
 ## 2026-12-29

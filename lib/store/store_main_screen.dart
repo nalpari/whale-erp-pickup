@@ -407,7 +407,8 @@ class _PhotoHeader extends SliverPersistentHeaderDelegate {
                           top: MediaQuery.paddingOf(context).top,
                           left: 0,
                           right: 0,
-                          child: const _ClosedBand(),
+                          // 띠 위를 눌러도 밑의 사진이 받는다(크게 보기 · 넘기기).
+                          child: const IgnorePointer(child: _ClosedBand()),
                         ),
                     ],
                   ),

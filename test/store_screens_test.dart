@@ -275,8 +275,18 @@ void main() {
 
   testWidgets('점포 메인: 준비중이면 사진 위에 「지금은 준비중입니다.」', (tester) async {
     _routes = _base(open: false);
+    (_routes['/pickup/stores/1']! as Map)['images'] = [
+      {'url': 'https://x/1.jpg'},
+    ];
     await _open(tester, AppScreen.storeMain);
     expect(find.text('지금은 준비중입니다.'), findsOneWidget);
+    // 띠 위를 눌러도 밑의 사진이 받아 크게 보인다.
+    await tester.tap(find.text('지금은 준비중입니다.'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.pump(AppNav.settle);
     _routes = _base();
     await _open(tester, AppScreen.storeMain);
     expect(find.text('지금은 준비중입니다.'), findsNothing);
@@ -641,6 +651,26 @@ void main() {
       await tester.tapAt(back);
       await tester.pump(const Duration(milliseconds: 150));
       await tester.tapAt(back);
+      await tester.pumpAndSettle();
+      await tester.pump(AppNav.settle);
+      expect(find.textContaining('주문수'), findsOneWidget);
+    });
+
+    testWidgets('$mode: 시스템 뒤로를 빠르게 두 번 눌러도 한 화면만 닫힌다', (tester) async {
+      if (still) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      await _open(tester, AppScreen.storeMain);
+      await _tap(tester, find.text('매장정보'));
+      await tester.pumpAndSettle();
+      await tester.pump(AppNav.settle);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.pump(AppNav.settle);
       expect(find.textContaining('주문수'), findsOneWidget);
