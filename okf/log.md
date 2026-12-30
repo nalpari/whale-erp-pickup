@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-30
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 즐겨찾기가 다시 받은 목록의 카드를 먼저 받은 뒤 바꾸게 했다. 구조가 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 검색 · 즐겨찾기 정렬이 `openFirst` 로 영업중 점포를 먼저 보이는 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 위치 설정 시트의 [수정] 버튼을 삭제했다. 구조가 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 가로 로고(`PickupLogo.row`)를 벡터 경로로 그리게 되고 경로 읽기(`svg_path.dart`)를 나눈 것을 Layout 에 반영했다.
