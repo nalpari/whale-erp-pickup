@@ -66,13 +66,8 @@ Future<void> _open(Uri uri) async {
   final ok = await launchUrl(
     uri,
     mode: LaunchMode.externalApplication,
-  ).catchError(_launchFailed);
+  ).catchError(launchFailed);
   if (!ok) appNav.toast('열 수 있는 앱이 없습니다.');
-}
-
-bool _launchFailed(Object e) {
-  debugPrint('launchUrl: $e');
-  return false;
 }
 
 /// SNS 주소. 점포가 넣는 값이라 웹 주소(http · https)만 연다. 스킴이 없으면(instagram.com/…) https 로 본다.

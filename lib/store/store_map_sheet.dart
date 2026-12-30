@@ -76,13 +76,14 @@ Future<void> openKakaoMap(StoreMapTarget s) async {
     final ok = await launchUrl(
       uri,
       mode: LaunchMode.externalApplication,
-    ).catchError(_launchFailed);
+    ).catchError(launchFailed);
     if (ok) return;
   }
   appNav.toast('열 수 있는 앱이 없습니다.');
 }
 
-bool _launchFailed(Object e) {
+/// launchUrl 이 예외로 실패하면 열지 못한 것으로 본다. 점포 정보의 전화 · SNS 도 함께 쓴다.
+bool launchFailed(Object e) {
   debugPrint('launchUrl: $e');
   return false;
 }
@@ -138,9 +139,7 @@ class _MapSheetState extends State<_MapSheet> {
   }
 
   void _retry() {
-    setState(() {
-      _state = _MapState.loading;
-    });
+    setState(() => _state = _MapState.loading);
     _startTimer();
   }
 
