@@ -113,7 +113,11 @@ String dongAddress(String address) {
   return area;
 }
 
-/// 홈 목록에 보일 순서. 기준 위치가 있으면 5km 안만, 없으면 거리 제한 없이 주문많은 순이다.
+/// 영업중 점포가 준비중 점포보다 앞이다. 홈 · 검색 · 즐겨찾기 정렬의 첫 기준이다.
+int openFirst(StoreSummary a, StoreSummary b) =>
+    a.isOpen == b.isOpen ? 0 : (a.isOpen ? -1 : 1);
+
+/// 홈 목록에 보일 순서. 영업중 점포가 먼저이고, 기준 위치가 있으면 5km 안만, 없으면 거리 제한 없이 주문많은 순이다.
 /// [StoreSort.near] 를 선택했어도 위치가 없으면 주문많은 순으로 보인다.
 List<(StoreSummary, double?)> arrange(
   List<StoreSummary> stores, {
@@ -143,6 +147,8 @@ List<(StoreSummary, double?)> arrange(
       ? StoreSort.orders
       : sort;
   rows.sort((a, b) {
+    final open = openFirst(a.$1, b.$1);
+    if (open != 0) return open;
     final c = switch (effective) {
       StoreSort.near => a.$2!.compareTo(b.$2!),
       StoreSort.orders => byOrders(a, b),

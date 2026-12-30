@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/favorites/favorite_state.dart';
+import 'package:pickup/favorites/favorites_tab.dart';
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
 import 'package:pickup/home/list_parts.dart';
@@ -34,13 +35,13 @@ const _lng = 126.978;
 Map<String, Object?> _store(
   int id,
   String name, {
-  double km = 0.3,
+  double? km,
   bool? open,
   int orders = 0,
 }) => {
   'storeId': id,
   'name': name,
-  'latitude': _lat + km * 0.009,
+  'latitude': _lat + (km ?? _km[id] ?? 0.3) * 0.009,
   'longitude': _lng,
   'isOpen': open ?? !_closed.contains(id),
   'orderCount': orders,
@@ -60,6 +61,9 @@ var _mine = <int, String>{};
 var _names = <int, String>{};
 var _closed = <int>{};
 
+/// 찜 목록 응답의 점포별 거리(km). 없으면 0.3.
+var _km = <int, double>{};
+
 /// 카드 응답에서 뺄 점포(숨김)와, 요청에 들어 있으면 실패로 답할 점포.
 var _hiddenCards = <int>{};
 var _failCards = <int>{};
@@ -73,6 +77,9 @@ Completer<void>? _hold;
 /// 찜 목록 응답을 붙잡는다. 응답 값은 붙잡기 전에 정해진다(먼저 나간 요청).
 Completer<void>? _holdList;
 var _favStatus = 204;
+
+/// 카드 응답을 붙잡는다.
+Completer<void>? _holdCards;
 
 /// 점포 머리 응답을 실패로 답한다.
 var _failHead = false;
@@ -129,6 +136,9 @@ Future<http.Response> _serve(http.Request req) async {
       return _json({'items': _home, 'total': _home.length});
     case '/pickup/stores/cards':
       final ids = req.url.queryParameters['ids']!.split(',').map(int.parse);
+      final hold = _holdCards;
+      _holdCards = null;
+      await hold?.future;
       if (ids.any(_failCards.contains)) return _json({'message': '오류'}, 500);
       return _json({
         'items': [
@@ -208,6 +218,27 @@ Future<void> _openStore(WidgetTester tester, int id) async {
   await tester.pumpAndSettle();
 }
 
+/// 정렬 버튼을 눌러 바텀시트에서 [next] 를 누른다.
+Future<void> _pickSort(WidgetTester tester, String current, String next) async {
+  await tester.tap(find.text(current).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(next).last);
+  await tester.pumpAndSettle();
+}
+
+/// [names] 가 화면에 보이는 순서(위 → 아래, 왼쪽 → 오른쪽).
+List<String> _order(
+  WidgetTester tester,
+  List<String> names, {
+  bool across = false,
+}) {
+  Offset at(String n) => tester.getTopLeft(find.text(n));
+  return [...names]..sort(
+    (a, b) =>
+        across ? at(a).dx.compareTo(at(b).dx) : at(a).dy.compareTo(at(b).dy),
+  );
+}
+
 /// 점포 메인의 [찜]이 켜졌거나 꺼진 모양.
 Finder _star(bool on) => find.byWidgetPredicate(
   (w) => w is InfoButton && w.text == '찜' && (w.on ?? false) == on,
@@ -219,12 +250,14 @@ void main() {
   setUp(() {
     _hold = null;
     _holdList = null;
+    _holdCards = null;
     _favStatus = 204;
     _failHead = false;
     _names = {1: '무교점', 2: '시청점', 3: '을지로점'};
     _count = {1: 28, 2: 5, 3: 0};
     _mine = {};
     _closed = {};
+    _km = {};
     _hiddenCards = {};
     _failCards = {};
     _photos = false;
@@ -366,6 +399,58 @@ void main() {
       expect(find.text('을지로점'), findsNWidgets(2));
       expect(find.textContaining('도보'), findsNothing);
       expect(find.text('인기순'), findsOneWidget);
+    });
+
+    testWidgets('어느 정렬이든 영업중 점포가 먼저, 같은 상태끼리는 그 정렬 순서다', (tester) async {
+      _allowed();
+      _names = {11: '영업가', 12: '영업나', 13: '준비가', 14: '준비나'};
+      _closed = {13, 14};
+      _searchStores = [
+        _store(11, '영업가', km: 2, orders: 9),
+        _store(13, '준비가', km: 0.1, orders: 99),
+        _store(12, '영업나', km: 0.5, orders: 5),
+        _store(14, '준비나', km: 0.3),
+      ];
+      _searchMenus = [
+        for (final (id, name, km, orders) in [
+          (21, '메뉴영업가', 2.0, 9),
+          (23, '메뉴준비가', 0.1, 99),
+          (22, '메뉴영업나', 0.5, 5),
+        ])
+          {
+            ..._store(
+              id,
+              name,
+              km: km,
+              open: !name.contains('준비'),
+              orders: orders,
+            ),
+            'menu': {'name': '라떼', 'priceAmount': 4000},
+          },
+      ];
+      await _start(tester);
+      await _openSearch(tester);
+      await _search(tester, '라떼');
+      const stores = ['영업가', '영업나', '준비가', '준비나'];
+      const menus = ['메뉴영업가', '메뉴영업나', '메뉴준비가'];
+      // 가까운 순: 준비중인 준비가(0.1km)도 영업중 둘 뒤다.
+      expect(_order(tester, stores, across: true), [
+        '영업나',
+        '영업가',
+        '준비가',
+        '준비나',
+      ]);
+      expect(_order(tester, menus), ['메뉴영업나', '메뉴영업가', '메뉴준비가']);
+
+      await _pickSort(tester, '가까운 순', '인기순');
+      // 인기순: 영업중끼리는 주문 9인 영업가가 앞이고, 주문 99인 준비가도 영업중 둘 뒤다.
+      expect(_order(tester, stores, across: true), [
+        '영업가',
+        '영업나',
+        '준비가',
+        '준비나',
+      ]);
+      expect(_order(tester, menus), ['메뉴영업가', '메뉴영업나', '메뉴준비가']);
     });
 
     test('일치한 글자만 파란색이고 대소문자를 가리지 않는다', () {
@@ -826,6 +911,113 @@ void main() {
       await tester.tap(find.text('현재 위치 사용'));
       await tester.pumpAndSettle();
       expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    });
+
+    testWidgets('어느 정렬이든 영업중 찜이 먼저, 같은 상태끼리는 그 정렬 순서다', (tester) async {
+      _allowed();
+      _names = {11: '가영업', 12: '나영업', 13: '가준비', 14: '나준비'};
+      _closed = {13, 14};
+      _km = {11: 0.5, 12: 2, 13: 0.3, 14: 0.1};
+      _mine = {
+        11: '2026-12-20T00:00:00Z',
+        12: '2026-12-21T00:00:00Z',
+        13: '2026-12-23T00:00:00Z',
+        14: '2026-12-22T00:00:00Z',
+      };
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      const names = ['가영업', '나영업', '가준비', '나준비'];
+      expect(find.text('가까운 순'), findsOneWidget);
+      // 가까운 순: 가장 가까운 나준비(0.1km)도 영업중 둘 뒤다.
+      expect(_order(tester, names), ['가영업', '나영업', '나준비', '가준비']);
+
+      await _pickSort(tester, '가까운 순', '최근 찜한 순');
+      // 가장 최근에 찜한 가준비도 영업중 둘 뒤다.
+      expect(_order(tester, names), ['나영업', '가영업', '가준비', '나준비']);
+
+      await _pickSort(tester, '최근 찜한 순', '가나다 순');
+      expect(_order(tester, names), ['가영업', '나영업', '가준비', '나준비']);
+    });
+
+    group('앱으로 돌아와 카드를 받지 않은 찜이 맨 앞에 와도 보던 목록 · 자리는 그대로다', () {
+      // 찜 45곳 가운데 맨 뒤의 준비중 점포45는 카드를 받지 않았다. 돌아왔을 때 영업을 시작해 맨 앞에 온다.
+      Future<double Function()> scrolled(WidgetTester tester) async {
+        _names = {for (var i = 1; i <= 45; i++) i: '점포$i'};
+        // 최근 찜한 순: 점포45가 가장 최근이고, 그다음 점포1 · 점포2 … 순서다.
+        _mine = {
+          for (var i = 1; i <= 45; i++)
+            i: DateTime.utc(
+              2026,
+              12,
+              1,
+            ).add(Duration(hours: i == 45 ? 999 : 100 - i)).toIso8601String(),
+        };
+        _closed = {45};
+        await _start(tester);
+        await tester.tap(find.text('찜'));
+        await tester.pumpAndSettle();
+        final list = find
+            .descendant(
+              of: find.byType(FavoritesTab),
+              matching: find.byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              ),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.text('점포25'),
+          300,
+          scrollable: list,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          _calls.where((c) => c.contains('cards') && c.contains('45')),
+          isEmpty,
+        );
+        _closed = {};
+        return () => tester.state<ScrollableState>(list).position.pixels;
+      }
+
+      void resume(WidgetTester tester) => tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      testWidgets('카드를 받은 뒤 순서를 바꾼다', (tester) async {
+        final pixels = await scrolled(tester);
+        final offset = pixels();
+        resume(tester);
+        await tester.pumpAndSettle();
+        expect(pixels(), offset);
+        expect(find.text('점포25'), findsOneWidget);
+        expect(_calls.last, contains('45'));
+      });
+
+      testWidgets('카드 응답이 늦어도 그동안 보던 목록이 남는다', (tester) async {
+        final pixels = await scrolled(tester);
+        final offset = pixels();
+        final hold = _holdCards = Completer<void>();
+        resume(tester);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('점포25'), findsOneWidget);
+        expect(pixels(), offset);
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('점포25'), findsOneWidget);
+        expect(pixels(), offset);
+      });
+
+      testWidgets('카드를 받지 못해도 보던 목록이 남는다', (tester) async {
+        final pixels = await scrolled(tester);
+        final offset = pixels();
+        _failCards = {45};
+        resume(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('점포25'), findsOneWidget);
+        expect(pixels(), offset);
+        expect(find.text('다시 시도'), findsNothing);
+      });
     });
 
     testWidgets('[영업중]을 켜서 보일 찜이 없으면 따로 알린다', (tester) async {

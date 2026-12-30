@@ -10,7 +10,7 @@ sources:
   - { id: store-dir, resource: ../lib/store, title: Store screens }
   - { id: home-dir, resource: ../lib/home, title: Home and location }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.5, at: 2026-12-30T04:00:40Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-30T05:10:32Z }
 ---
 
 # Stack
@@ -32,7 +32,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-30T04:00:40Z }
 
 * `lib/main.dart` - 앱 진입점. `AppScreen` 마다 화면을 만드는 `_build` 가 있다. 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다. 개발용 실행에서만 디자인 가이드로 가는 버튼(`lib/design/design_switch.dart`)으로 앱을 감싼다.
 * `lib/store/` - 점포 메인 · 점포 정보 · 메뉴 상세(PL-STRMAI · PL-STRINF · PL-MNUDTL). `store_models.dart` 서버 응답과 호출, `hours_text.dart` 영업시간 · 휴무일 · 브레이크 문구, `option_pick.dart` 옵션 선택과 금액. 모양은 디자인 가이드다(사진 · 점포 머리 · 고정 칩 줄, 메뉴 줄은 `PriceTile`, 메뉴 상세는 수량 버튼(`CountStepper.filled` · `CountStepper.small`)만 가이드 모양이고 나머지는 앞 모양).
-* `lib/home/` - 홈 점포 목록 · 위치 설정 바텀시트 · 주소검색 풀팝업(F-STRLST · F-LOCSET). `home_models.dart` 거리 · 도보 시간 · 동 단위 주소 · 5km 거르기 · 정렬과 서버 호출, `location.dart` 기기 위치(Android 11 이하는 `MainActivity` 위치 채널로 GPS · NETWORK 동시 요청)와 기기 저장값(동의 · 약관 버전 · 확인자료 · 일시 중지 · 마지막 주소), `location_sheet.dart` 동의 → 권한 안내 → OS 권한 흐름(약관 · 권한 안내 시트의 버튼과, 정렬 시트의 [가까운 순]에서 열린 위치 설정 시트 전체는 앞에서 누른 자리와 같아 `LocationSheet.answerWait` 뒤에 받는다), `home_location.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 기준 위치(처음 읽는 동안 마지막 주소로, 없으면 기준 위치 없는 목록으로 먼저 보임), `list_parts.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 점포 카드(`StoreCardTile`) · 사진 · 점포 열기 · 검색어 강조 · 삭제한 뒤 잠깐 다음 삭제를 받지 않는 `DeleteHold` · 세로로 끌 때만 키보드를 내리는 `hideKeyboardOnDrag`(묶음 · 검색칸 · 필터 줄 · 정렬 시트는 디자인 가이드 조각 `lib/widgets/store_list.dart`). 카드(사진 · 주소)는 `storeCards` 가 함께 받고 4분이 지나면 다시 받는다(홈 · 검색 · 즐겨찾기 모두 앱으로 돌아올 때 확인).
+* `lib/home/` - 홈 점포 목록 · 위치 설정 바텀시트 · 주소검색 풀팝업(F-STRLST · F-LOCSET). `home_models.dart` 거리 · 도보 시간 · 동 단위 주소 · 5km 거르기 · 정렬(홈 · 검색 · 즐겨찾기 모두 `openFirst` 로 영업중 점포가 먼저)과 서버 호출, `location.dart` 기기 위치(Android 11 이하는 `MainActivity` 위치 채널로 GPS · NETWORK 동시 요청)와 기기 저장값(동의 · 약관 버전 · 확인자료 · 일시 중지 · 마지막 주소), `location_sheet.dart` 동의 → 권한 안내 → OS 권한 흐름(약관 · 권한 안내 시트의 버튼과, 정렬 시트의 [가까운 순]에서 열린 위치 설정 시트 전체는 앞에서 누른 자리와 같아 `LocationSheet.answerWait` 뒤에 받는다), `home_location.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 기준 위치(처음 읽는 동안 마지막 주소로, 없으면 기준 위치 없는 목록으로 먼저 보임), `list_parts.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 점포 카드(`StoreCardTile`) · 사진 · 점포 열기 · 검색어 강조 · 삭제한 뒤 잠깐 다음 삭제를 받지 않는 `DeleteHold` · 세로로 끌 때만 키보드를 내리는 `hideKeyboardOnDrag`(묶음 · 검색칸 · 필터 줄 · 정렬 시트는 디자인 가이드 조각 `lib/widgets/store_list.dart`). 카드(사진 · 주소)는 `storeCards` 가 함께 받고 4분이 지나면 다시 받는다(홈 · 검색 · 즐겨찾기 모두 앱으로 돌아올 때 확인).
 * `lib/search/` - 점포 · 메뉴 검색(F-STRSCH). 최근 검색어는 기기에만 저장한다.
 * `lib/favorites/` - 즐겨찾기 목록(찜 탭, S-FVLIST)과 찜 여부 · 찜 수(`favorite_state.dart`, PL-FAVSTR). 점포 메인 · 즐겨찾기 · 홈 · 검색이 같은 값을 보인다.
 * `lib/navigation/` - 화면 이동 · 뒤로가기 공통 코드(명세 보관소 PL-NAVBCK). `screens.dart` 화면 목록(NAV-15, 화면 종류는 탭 첫 화면 · 하위 화면 · 풀팝업 · 흐름 끝), `app_nav.dart` 이동(push · replace · reset) · 뒤로가기 · 레이어 팝업(`popup`, 확인창 `confirm` · `alert` 도 이 모양) · 바텀시트 · 토스트 · 화면 · 시트 · 팝업이 열리거나 닫히는 동안 누른 것을 받지 않는 `gate` · `gated`(최대 `settle` 300ms, 「동작 줄이기」면 300ms, 그동안 시스템 뒤로도 `BackScope` 가 받지 않는다), `screen_frame.dart` 공통 머리줄(`TopNav` 를 쓴다. 데이터 화면명 · 사진 위 머리줄 · 아래 버튼 안전 영역). 화면 코드는 이것만 쓰고 `Navigator` · `PopScope` · `Scaffold` 를 직접 쓰지 않는다(`.github/scripts/back-navigation-check.mjs` 가 PR 에서 확인).

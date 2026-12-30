@@ -144,6 +144,8 @@ class _FavoritesTabState extends State<FavoritesTab> {
         for (final i in r)
           (id: i.store.id, count: i.store.favorites, fav: true),
       ], since: v);
+      if (keepView && _items != null && !await _cardsFor(r, seq)) return;
+      if (!mounted) return;
       setState(() {
         _items = r;
         _q = q;
@@ -167,11 +169,31 @@ class _FavoritesTabState extends State<FavoritesTab> {
         : s;
   }
 
+  /// 다시 받은 목록은 새 순서에서 보일 점포의 카드를 먼저 받은 뒤 바꾼다. 카드가 없는 점포가
+  /// 앞에 오면 그 아래 카드가 모두 가려져(build) 보던 자리를 잃기 때문이다. 카드를 받지 못했거나
+  /// 그사이 새 요청이 나갔으면 false — 보던 목록을 그대로 쓴다.
+  Future<bool> _cardsFor(List<FavoriteItem> items, int seq) async {
+    while (true) {
+      final ids = [
+        for (final r in _rows(items: items).take(_shown))
+          if (!storeCards.has(r.$1.id)) r.$1.id,
+      ];
+      if (ids.isEmpty) return true;
+      try {
+        await storeCards.fetch(ids);
+      } on ApiException {
+        return false;
+      }
+      // 숨김이 나오면 그 뒤 점포가 당겨 올라오니 다시 센다.
+      if (!mounted || seq != _seq) return false;
+    }
+  }
+
   /// 뺀 찜 · 숨긴 점포는 빼고 센다.
-  List<_Row> _rows({bool? openOnly}) {
+  List<_Row> _rows({bool? openOnly, List<FavoriteItem>? items}) {
     final place = homeLocation.place;
     final rows = <_Row>[
-      for (final i in _items ?? const <FavoriteItem>[])
+      for (final i in items ?? _items ?? const <FavoriteItem>[])
         if ((favorites.isFav(i.store.id) ?? true) &&
             !storeCards.hidden(i.store.id) &&
             (!(openOnly ?? _openOnly) || i.store.isOpen))
@@ -179,6 +201,8 @@ class _FavoritesTabState extends State<FavoritesTab> {
     ];
     final sort = _effectiveSort;
     rows.sort((a, b) {
+      final open = openFirst(a.$1, b.$1);
+      if (open != 0) return open;
       final c = switch (sort) {
         // 좌표가 없는 점포는 뒤로.
         FavoriteSort.near =>
