@@ -398,14 +398,14 @@ void main() {
       _names = {11: '영업가', 12: '영업나', 13: '준비가', 14: '준비나'};
       _closed = {13, 14};
       _searchStores = [
-        _store(11, '영업가', km: 2, orders: 1),
+        _store(11, '영업가', km: 2, orders: 9),
         _store(13, '준비가', km: 0.1, orders: 99),
         _store(12, '영업나', km: 0.5, orders: 5),
         _store(14, '준비나', km: 0.3),
       ];
       _searchMenus = [
         for (final (id, name, km, orders) in [
-          (21, '메뉴영업가', 2.0, 1),
+          (21, '메뉴영업가', 2.0, 9),
           (23, '메뉴준비가', 0.1, 99),
           (22, '메뉴영업나', 0.5, 5),
         ])
@@ -435,14 +435,14 @@ void main() {
       expect(_order(tester, menus), ['메뉴영업나', '메뉴영업가', '메뉴준비가']);
 
       await _pickSort(tester, '가까운 순', '인기순');
-      // 인기순: 주문 99인 준비가도 영업중 둘 뒤다.
+      // 인기순: 영업중끼리는 주문 9인 영업가가 앞이고, 주문 99인 준비가도 영업중 둘 뒤다.
       expect(_order(tester, stores, across: true), [
-        '영업나',
         '영업가',
+        '영업나',
         '준비가',
         '준비나',
       ]);
-      expect(_order(tester, menus), ['메뉴영업나', '메뉴영업가', '메뉴준비가']);
+      expect(_order(tester, menus), ['메뉴영업가', '메뉴영업나', '메뉴준비가']);
     });
 
     test('일치한 글자만 파란색이고 대소문자를 가리지 않는다', () {
