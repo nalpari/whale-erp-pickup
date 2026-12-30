@@ -10,7 +10,7 @@ sources:
   - { id: store-dir, resource: ../lib/store, title: Store screens }
   - { id: home-dir, resource: ../lib/home, title: Home and location }
   - { id: design-md, resource: ../DESIGN.md, title: Design system }
-generated: { by: claude-code/opus-5.5, at: 2026-12-30T05:10:32Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-30T05:44:24Z }
 ---
 
 # Stack
@@ -22,7 +22,8 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-30T05:10:32Z }
 | flutter_secure_storage | ^11.2.0 | 로그인 토큰 저장(Keychain · Keystore). Android 자동 백업은 끈다. iOS 는 앱을 삭제해도 Keychain 이 유지되어 설치 뒤 첫 실행에서 삭제한다(`ios/Runner/AppDelegate.swift`). |
 | flutter_lints | ^6.0.0  | `analysis_options.yaml`(build · android · ios 제외). |
 | http          | ^1.6.0  | 서버 호출부(`lib/api/api_client.dart`).              |
-| url_launcher  | ^6.3.3  | 점포 정보의 지도보기 · 매장전화 · SNS 를 앱 밖으로 연다. |
+| url_launcher  | ^6.3.3  | 지도 창의 [카카오맵에서 보기] · 매장전화 · SNS 를 앱 밖으로 연다. |
+| webview_flutter | ^4.14.1 | 점포 지도 창의 지도 칸 하나만 서버의 카카오 지도 페이지를 띄운다(창 안에서는 그 페이지만 연다). 그 밖의 화면은 웹뷰를 쓰지 않는다. |
 | geolocator    | ^14.2.0 | 현재 위치 · 위치 권한 · 대략적인 위치 여부. 좌표는 서버로 보내지 않는다. |
 | shared_preferences | ^2.5.6 | 기기 저장: 마지막 주소 · 비회원 위치기반서비스 동의 · 확인자료 · 일시 중지. |
 
@@ -31,7 +32,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-30T05:10:32Z }
 # Layout
 
 * `lib/main.dart` - 앱 진입점. `AppScreen` 마다 화면을 만드는 `_build` 가 있다. 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다. 개발용 실행에서만 디자인 가이드로 가는 버튼(`lib/design/design_switch.dart`)으로 앱을 감싼다.
-* `lib/store/` - 점포 메인 · 점포 정보 · 메뉴 상세(PL-STRMAI · PL-STRINF · PL-MNUDTL). `store_models.dart` 서버 응답과 호출, `hours_text.dart` 영업시간 · 휴무일 · 브레이크 문구, `option_pick.dart` 옵션 선택과 금액. 모양은 디자인 가이드다(사진 · 점포 머리 · 고정 칩 줄, 메뉴 줄은 `PriceTile`, 메뉴 상세는 수량 버튼(`CountStepper.filled` · `CountStepper.small`)만 가이드 모양이고 나머지는 앞 모양).
+* `lib/store/` - 점포 메인 · 점포 정보 · 메뉴 상세(PL-STRMAI · PL-STRINF · PL-MNUDTL). `store_models.dart` 서버 응답과 호출, `hours_text.dart` 영업시간 · 휴무일 · 브레이크 문구, `option_pick.dart` 옵션 선택과 금액, `store_map_sheet.dart` 점포 지도 창(`showStoreMap` — 장바구니도 같은 창, 지도 칸은 웹뷰이고 테스트는 `storeMapView` 를 바꿔 끼운다). 모양은 디자인 가이드다(사진 · 점포 머리 · 고정 칩 줄, 메뉴 줄은 `PriceTile`, 메뉴 상세는 수량 버튼(`CountStepper.filled` · `CountStepper.small`)만 가이드 모양이고 나머지는 앞 모양).
 * `lib/home/` - 홈 점포 목록 · 위치 설정 바텀시트 · 주소검색 풀팝업(F-STRLST · F-LOCSET). `home_models.dart` 거리 · 도보 시간 · 동 단위 주소 · 5km 거르기 · 정렬(홈 · 검색 · 즐겨찾기 모두 `openFirst` 로 영업중 점포가 먼저)과 서버 호출, `location.dart` 기기 위치(Android 11 이하는 `MainActivity` 위치 채널로 GPS · NETWORK 동시 요청)와 기기 저장값(동의 · 약관 버전 · 확인자료 · 일시 중지 · 마지막 주소), `location_sheet.dart` 동의 → 권한 안내 → OS 권한 흐름(약관 · 권한 안내 시트의 버튼과, 정렬 시트의 [가까운 순]에서 열린 위치 설정 시트 전체는 앞에서 누른 자리와 같아 `LocationSheet.answerWait` 뒤에 받는다), `home_location.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 기준 위치(처음 읽는 동안 마지막 주소로, 없으면 기준 위치 없는 목록으로 먼저 보임), `list_parts.dart` 홈 · 검색 · 즐겨찾기가 함께 쓰는 점포 카드(`StoreCardTile`) · 사진 · 점포 열기 · 검색어 강조 · 삭제한 뒤 잠깐 다음 삭제를 받지 않는 `DeleteHold` · 세로로 끌 때만 키보드를 내리는 `hideKeyboardOnDrag`(묶음 · 검색칸 · 필터 줄 · 정렬 시트는 디자인 가이드 조각 `lib/widgets/store_list.dart`). 카드(사진 · 주소)는 `storeCards` 가 함께 받고 4분이 지나면 다시 받는다(홈 · 검색 · 즐겨찾기 모두 앱으로 돌아올 때 확인).
 * `lib/search/` - 점포 · 메뉴 검색(F-STRSCH). 최근 검색어는 기기에만 저장한다.
 * `lib/favorites/` - 즐겨찾기 목록(찜 탭, S-FVLIST)과 찜 여부 · 찜 수(`favorite_state.dart`, PL-FAVSTR). 점포 메인 · 즐겨찾기 · 홈 · 검색이 같은 값을 보인다.
