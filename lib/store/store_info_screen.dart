@@ -12,6 +12,7 @@ import '../widgets/keep_words.dart';
 import '../widgets/motion.dart';
 import '../widgets/store_list.dart' show InfoButton;
 import 'hours_text.dart';
+import 'store_map_sheet.dart';
 import 'store_models.dart';
 import 'store_widgets.dart';
 
@@ -84,20 +85,14 @@ Uri? _snsUri(String url) {
       : null;
 }
 
-/// 카카오맵 앱, 없으면 카카오맵 웹 지도(SIF-03).
-Future<void> _openMap(StoreInfo i) async {
-  final app = Uri.parse('kakaomap://look?p=${i.latitude},${i.longitude}');
-  final opened = await launchUrl(
-    app,
-    mode: LaunchMode.externalApplication,
-  ).catchError(_launchFailed);
-  if (opened) return;
-  await _open(
-    Uri.parse(
-      'https://map.kakao.com/link/map/${Uri.encodeComponent(i.name)},${i.latitude},${i.longitude}',
-    ),
-  );
-}
+/// 앱 안 점포 지도 창(SIF-03). 좌표가 없으면 창이 주소와 안내를 보인다.
+void _openMap(StoreInfo i) => showStoreMap((
+  storeId: i.storeId,
+  name: i.name,
+  address: i.address,
+  latitude: i.latitude,
+  longitude: i.longitude,
+));
 
 class _InfoBody extends StatelessWidget {
   const _InfoBody(this.i);
@@ -110,7 +105,6 @@ class _InfoBody extends StatelessWidget {
     final breaks = hours.isEmpty
         ? const <String>[]
         : breakLines(i.weekdayBreak, i.weekendBreak);
-    final hasMap = i.latitude != null && i.longitude != null;
     final phoneText = i.phone == null ? null : phone(i.phone!);
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSpace.edge, 15, AppSpace.edge, 30),
@@ -124,17 +118,16 @@ class _InfoBody extends StatelessWidget {
         if (i.bizNumber case final v?) _Row('사업자번호', [v]),
         if (i.address case final address?) ...[
           _Row('매장위치', [address]),
-          if (hasMap)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 10),
-              child: InfoButton(
-                'map_fold',
-                '지도보기',
-                iconSize: 17,
-                iconColor: null,
-                onTap: () => _openMap(i),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            child: InfoButton(
+              'map_fold',
+              '지도보기',
+              iconSize: 17,
+              iconColor: null,
+              onTap: () => _openMap(i),
             ),
+          ),
         ],
         if (phoneText != null)
           Align(
