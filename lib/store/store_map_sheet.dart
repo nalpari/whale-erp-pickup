@@ -276,7 +276,7 @@ class _KakaoWebMapState extends State<_KakaoWebMap> {
             )
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
-        // 창이 닫히거나 지도 칸이 빠진 뒤 늦게 온 알림은 보지 않는다
+        // 창이 닫히거나 지도 칸이 사라진 뒤 늦게 온 알림은 보지 않는다
         onHttpError: (e) {
           if (mounted && isMapPageError(widget.page, e.request?.uri)) {
             widget.onFail();
