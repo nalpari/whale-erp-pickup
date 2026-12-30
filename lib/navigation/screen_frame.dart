@@ -61,7 +61,9 @@ class ScreenFrame extends StatelessWidget {
   final Widget? action;
   final Color background;
 
-  /// 화면 아래에 붙는 버튼 등. 홈 표시줄을 피하고, 하위 화면이면 키보드 위로 올라간다.
+  /// 화면 아래에 붙는 버튼 등. 하위 화면이면 키보드 위로 올라간다.
+  /// 홈 표시줄은 넣은 위젯이 스스로 피한다(`BottomNav` · `BottomBar`). 가이드의 아래 여백이
+  /// 「12, 안전 영역이 더 크면 그만큼」이라 바깥에서 안전 영역을 더하면 두 번 띄워진다.
   final Widget? bottom;
 
   @override
@@ -141,12 +143,7 @@ class ScreenFrame extends StatelessWidget {
                         ? 0
                         : MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  // 하단 메뉴(`BottomNav`)는 아래 안전 영역을 스스로 비운다.
-                  child: SafeArea(
-                    top: false,
-                    bottom: screen.kind != ScreenKind.tabRoot,
-                    child: bottom!,
-                  ),
+                  child: bottom,
                 ),
               ),
       ),

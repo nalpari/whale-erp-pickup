@@ -177,6 +177,7 @@ class Tappable extends StatelessWidget {
     required this.onTap,
     this.label,
     this.selected,
+    this.toggled,
     this.scale = AppMotion.pressScale,
     required this.child,
   });
@@ -185,6 +186,9 @@ class Tappable extends StatelessWidget {
 
   /// 여러 개 중 선택된 칸인지. 탭 · 하단 메뉴에서 넣는다.
   final bool? selected;
+
+  /// 켜고 끄는 버튼이면 켜졌는지. 낭독기가 「켜짐 · 꺼짐」으로 읽는다.
+  final bool? toggled;
 
   /// 화면 낭독기가 읽는 이름. 넣으면 [child] 의 글자는 읽지 않는다.
   final String? label;
@@ -197,6 +201,7 @@ class Tappable extends StatelessWidget {
     button: true,
     enabled: onTap != null,
     selected: selected,
+    toggled: toggled,
     label: label,
     onTap: onTap,
     child: GestureDetector(

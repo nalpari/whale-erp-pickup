@@ -56,7 +56,7 @@ class _MenuDetailSampleScreenState extends State<MenuDetailSampleScreen> {
       onCart: openCart,
     ),
     sections: [_info(), _options()],
-    nav: SampleBottomBar(
+    nav: BottomBar(
       AppButton.look(
         !widget.open
             ? '준비중'

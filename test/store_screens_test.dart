@@ -8,9 +8,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/widgets/layer_sheet.dart';
 import 'package:pickup/widgets/motion.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/count_stepper.dart';
+import 'package:pickup/widgets/select_options.dart';
+import 'package:pickup/widgets/store_list.dart' show BottomBar, InfoButton;
+import 'package:pickup/widgets/buttons.dart';
 
 import 'app.dart';
 
@@ -160,6 +164,13 @@ Map<String, Object?> _base({bool open = true}) => {
   },
 };
 
+/// 분류 탭.
+Finder _chip(String name) => find.widgetWithText(Tappable, name).first;
+
+/// 분류 탭이 선택됐는지.
+bool _on(WidgetTester tester, String name) =>
+    tester.widget<Tappable>(_chip(name)).selected ?? false;
+
 /// 화면 밖이면 스크롤해 보이게 한 뒤 누른다.
 Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
@@ -199,7 +210,7 @@ void main() {
     expect(find.text('힘이나는커피생활 무교점'), findsOneWidget);
     expect(find.text('준비중'), findsNothing);
     expect(find.text('이번 신메뉴는 말차 음료입니다.'), findsOneWidget);
-    expect(find.text('| 커피'), findsOneWidget);
+    expect(find.text('커피'), findsOneWidget);
     expect(find.text('시그니처'), findsWidgets);
     expect(find.text('일시품절'), findsOneWidget);
     await tester.tap(find.text('품절라떼'), warnIfMissed: false);
@@ -234,49 +245,105 @@ void main() {
 
   testWidgets('점포 메인: 탭을 누르면 그 분류로 옮기고 탭이 바뀐다', (tester) async {
     await _open(tester, AppScreen.storeMain);
-    ChoiceChip chip(String name) => tester.widget<ChoiceChip>(
-      find.ancestor(
-        of: find.text(name).first,
-        matching: find.byType(ChoiceChip),
-      ),
-    );
-    expect(chip('시그니처').selected, isTrue);
-    await tester.tap(find.widgetWithText(ChoiceChip, '논커피'));
+    expect(_on(tester, '시그니처'), isTrue);
+    await tester.tap(_chip('논커피'));
     await tester.pumpAndSettle();
-    expect(chip('논커피').selected, isTrue);
+    expect(_on(tester, '논커피'), isTrue);
     // 분류 제목이 고정된 탭 줄 바로 아래에 온다(SMN-15).
-    final tabsBottom = tester
-        .getRect(find.widgetWithText(ChoiceChip, '논커피'))
-        .bottom;
+    final tabsBottom = tester.getRect(_chip('논커피')).bottom;
     final title = find.text('논커피').last;
-    expect(
-      tester.getTopLeft(title).dy,
-      inInclusiveRange(tabsBottom, tabsBottom + 40),
-    );
+    // 칩 아래 끝에서 탭 줄 아래 끝까지와 제목 위 간격(14)을 더한 자리다.
+    expect(tester.getTopLeft(title).dy - tabsBottom, closeTo(22, 1));
     expect(find.text('레몬에이드'), findsOneWidget);
+  });
+
+  testWidgets('점포 메인: 「동작 줄이기」면 탭을 누르자마자 그 분류에 있다', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _open(tester, AppScreen.storeMain);
+    await tester.pump(AppNav.settle);
+    await tester.tap(_chip('논커피'));
+    await tester.pump();
+    final tabsBottom = tester.getRect(_chip('논커피')).bottom;
+    expect(
+      tester.getTopLeft(find.text('논커피').last).dy - tabsBottom,
+      closeTo(22, 1),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('점포 메인: 준비중이면 사진 위에 「지금은 준비중입니다.」', (tester) async {
+    _routes = _base(open: false);
+    await _open(tester, AppScreen.storeMain);
+    expect(find.text('지금은 준비중입니다.'), findsOneWidget);
+    _routes = _base();
+    await _open(tester, AppScreen.storeMain);
+    expect(find.text('지금은 준비중입니다.'), findsNothing);
+  });
+
+  testWidgets('점포 메인: [찜]은 낭독기가 켜짐 · 꺼짐으로 읽는다', (tester) async {
+    await _open(tester, AppScreen.storeMain);
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.widgetWithText(InfoButton, '찜')),
+      isSemantics(hasToggledState: true, isButton: true),
+    );
+    handle.dispose();
+  });
+
+  for (final screen in [
+    AppScreen.storeMain,
+    AppScreen.storeInfo,
+    AppScreen.menuDetail,
+  ]) {
+    testWidgets('$screen: 너비 320 · 글자 2배에서도 넘치지 않는다', (tester) async {
+      await _open(tester, screen, productId: 10);
+      tester.view.physicalSize = const Size(960, 2532);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('메뉴 상세: 아래 버튼 아래 여백은 안전 영역(34)만큼, 겹치지 않는다', (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 34 * 3);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34 * 3);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await _open(tester, AppScreen.menuDetail, productId: 10);
+    final button = find.descendant(
+      of: find.byType(BottomBar),
+      matching: find.byType(AppButton),
+    );
+    expect(844 - tester.getRect(button).bottom, closeTo(34, 0.5));
   });
 
   testWidgets('메뉴 상세: 필수를 선택하기 전에는 담기가 꺼지고, 선택하면 금액이 바뀐다', (tester) async {
     await _open(tester, AppScreen.menuDetail, productId: 10);
     expect(find.text('말차라떼'), findsWidgets);
-    TextButton add() => tester.widget<TextButton>(
+    AppButton add() => tester.widget<AppButton>(
       find.ancestor(
         of: find.textContaining('장바구니 담기'),
-        matching: find.byType(TextButton),
+        matching: find.byType(AppButton),
       ),
     );
     // 샷은 기본 2개로 선택된 채(금액 0), 오트밀크는 일시품절.
     expect(find.text('4,500원 장바구니 담기'), findsOneWidget);
-    expect(add().onPressed, isNull);
+    expect(add().onTap, isNull);
     expect(find.text('오트밀크로 변경 · 일시품절', skipOffstage: false), findsOneWidget);
 
     await _tap(tester, find.text('ICE'));
     await tester.pump();
     expect(find.text('4,800원 장바구니 담기'), findsOneWidget);
-    expect(add().onPressed, isNotNull);
+    expect(add().onTap, isNotNull);
 
-    await _tap(tester, find.byTooltip('샷 추가 더하기'));
-    await _tap(tester, find.byTooltip('수량 더하기'));
+    await _tap(tester, find.bySemanticsLabel('샷 추가 더하기'));
+    await _tap(tester, find.bySemanticsLabel('수량 더하기'));
     await tester.pump();
     // (4,500 + 300 + 500) × 2
     expect(find.text('10,600원 장바구니 담기'), findsOneWidget);
@@ -291,11 +358,14 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     // 샷 추가는 기본 2개 — − 는 1 까지, 기본 수량이 있어 1 에서 꺼진다. 꺼진 − 를 한 번 더 누른다.
-    // 꺼진 버튼에는 툴팁이 없어 아이콘으로 찾는다.
-    final minus = find.descendant(
-      of: find.byWidgetPredicate((w) => w is CountStepper && w.label == '샷 추가'),
-      matching: find.byIcon(Icons.remove),
-    );
+    final minus = find
+        .descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is CountStepper && w.label == '샷 추가',
+          ),
+          matching: find.byType(Tappable),
+        )
+        .first;
     await tester.tap(minus);
     await tester.pump();
     await tester.tap(minus, warnIfMissed: false);
@@ -304,9 +374,10 @@ void main() {
       find.byWidgetPredicate((w) => w is CountStepper && w.label == '샷 추가'),
     );
     expect(shot.count, 1);
-    // 추가 선택의 첫 체크박스가 샷 추가다.
     expect(
-      tester.widgetList<Checkbox>(find.byType(Checkbox)).first.value,
+      tester
+          .widget<CheckOption>(find.widgetWithText(CheckOption, '샷 추가'))
+          .value,
       isTrue,
     );
   });
@@ -340,24 +411,20 @@ void main() {
 
   testWidgets('점포 메인: 스크롤하면 탭이 따라오고, 맨 아래면 마지막 탭이다', (tester) async {
     await _open(tester, AppScreen.storeMain);
-    ChoiceChip chip(String name) =>
-        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name));
     final list = find.byType(CustomScrollView);
     // 40 씩 내리며 논커피 탭이 선택되는 순간을 찾는다.
-    for (var i = 0; i < 80 && !chip('논커피').selected; i++) {
+    for (var i = 0; i < 80 && !_on(tester, '논커피'); i++) {
       await tester.drag(list, const Offset(0, -40));
       await tester.pump();
     }
-    expect(chip('논커피').selected, isTrue);
-    // 그 순간 논커피 분류의 윗변(제목보다 구분선 1 + 여백 20 위)이 탭 줄 아래 끝을 막 넘었다.
-    final tabsBottom = tester
-        .getRect(find.widgetWithText(ChoiceChip, '논커피'))
-        .bottom;
-    final sectionTop = tester.getTopLeft(find.text('논커피').last).dy - 21;
+    expect(_on(tester, '논커피'), isTrue);
+    // 그 순간 논커피 분류의 윗변(제목보다 구분선 1 + 여백 22 위)이 탭 줄 아래 끝을 막 넘었다.
+    final tabsBottom = tester.getRect(_chip('논커피')).bottom;
+    final sectionTop = tester.getTopLeft(find.text('논커피').last).dy - 23;
     expect(sectionTop, inInclusiveRange(tabsBottom - 41, tabsBottom + 1));
     await tester.fling(list, const Offset(0, -3000), 3000);
     await tester.pumpAndSettle();
-    expect(chip('디저트').selected, isTrue);
+    expect(_on(tester, '디저트'), isTrue);
   });
 
   testWidgets('점포 메인: 분류 없이 메뉴만 있으면 탭 없이 한 목록이다(SMN-03)', (tester) async {
@@ -366,7 +433,7 @@ void main() {
       'uncategorized': [_menu(10, '말차라떼')],
     };
     await _open(tester, AppScreen.storeMain);
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.bySemanticsLabel('전체 카테고리'), findsNothing);
     expect(find.text('준비된 메뉴가 없습니다.'), findsNothing);
     await _tap(tester, find.text('말차라떼'));
     await tester.pumpAndSettle();
@@ -435,7 +502,7 @@ void main() {
     final pos = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position;
-    final chip = find.widgetWithText(ChoiceChip, '디저트');
+    final chip = _chip('디저트');
     await tester.tap(chip);
     await tester.pumpAndSettle();
     final target = pos.pixels;
@@ -447,12 +514,12 @@ void main() {
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(pos.pixels, target);
-    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    expect(_on(tester, '디저트'), isTrue);
   });
 
   testWidgets('점포 메인: [전체 카테고리]를 연 사이 분류가 바뀌어도 선택한 분류로 간다', (tester) async {
     await _open(tester, AppScreen.storeMain);
-    await tester.tap(find.byTooltip('전체 카테고리'));
+    await tester.tap(find.bySemanticsLabel('전체 카테고리'));
     await tester.pumpAndSettle();
     // 시트가 열린 사이 앱 복귀로 다시 읽어 맨 앞에 분류가 하나 생긴다.
     final menus = _routes['/pickup/stores/1/menus']! as Map<String, Object?>;
@@ -472,10 +539,11 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '디저트'));
+    await tester.tap(
+      find.descendant(of: find.byType(LayerSheet), matching: find.text('디저트')),
+    );
     await tester.pumpAndSettle();
-    final chip = find.widgetWithText(ChoiceChip, '디저트');
-    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    expect(_on(tester, '디저트'), isTrue);
   });
 
   testWidgets('점포 메인: 첫 읽기 중에 앱에 돌아와도 그 응답을 쓴다', (tester) async {
@@ -513,6 +581,92 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, 2);
     expect(find.text('말차라떼'), findsOneWidget);
+  });
+
+  // 같은 자리에 이어 뜨는 것: 점포 메인 [매장정보] 자리 → 점포 정보의 줄, 점포 정보 ← → 점포 메인 ←.
+  for (final still in [false, true]) {
+    final mode = still ? '움직임 줄이기' : '움직임';
+    testWidgets('$mode: 화면이 열리는 동안 누른 것은 새 화면에 닿지 않는다', (tester) async {
+      if (still) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      // 누르면 바로 토스트가 뜨는 SNS 줄을 과녁으로 쓴다.
+      (_routes['/pickup/stores/1/info']! as Map)['snsUrl'] = 'ftp://x';
+      await _open(tester, AppScreen.storeMain);
+      // 점포 정보의 SNS 줄 자리를 먼저 알아 둔다.
+      await _tap(tester, find.text('매장정보'));
+      await tester.pumpAndSettle();
+      final map = tester.getCenter(find.text('ftp://x'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.text('매장정보'));
+      // 프레임을 나눠 보내야 그사이 점포 정보 응답이 도착해 SNS 줄이 그려진다.
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // 움직임이 끝나기 바로 전이라 SNS 줄이 거의 제자리에 와 있다.
+      await tester.pump(const Duration(milliseconds: 140));
+      await tester.tapAt(map);
+      await tester.pump();
+      // 토스트는 2초 뒤 사라지므로 누른 바로 뒤에 본다.
+      expect(find.text('열 수 없는 주소입니다.'), findsNothing);
+      await tester.pumpAndSettle();
+      // 다 열린 뒤에는 받는다.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tapAt(map);
+      await tester.pump();
+      expect(find.text('열 수 없는 주소입니다.'), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('$mode: ← 를 빠르게 두 번 눌러도 한 화면만 닫힌다', (tester) async {
+      if (still) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+      }
+      await _open(tester, AppScreen.storeMain);
+      await _tap(tester, find.text('매장정보'));
+      await tester.pumpAndSettle();
+      // 「동작 줄이기」는 움직임이 없어 열린 뒤 잠깐 기다린다.
+      await tester.pump(AppNav.settle);
+      final back = tester.getCenter(find.bySemanticsLabel('뒤로가기').last);
+      await tester.tapAt(back);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.tapAt(back);
+      await tester.pumpAndSettle();
+      await tester.pump(AppNav.settle);
+      expect(find.textContaining('주문수'), findsOneWidget);
+    });
+  }
+
+  testWidgets('[전체 카테고리]를 빠르게 두 번 눌러도 시트는 하나, 줄을 두 번 눌러도 한 번 닫힌다', (
+    tester,
+  ) async {
+    await _open(tester, AppScreen.storeMain);
+    final all = tester.getCenter(find.bySemanticsLabel('전체 카테고리'));
+    await tester.tapAt(all);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.tapAt(all);
+    await tester.pumpAndSettle();
+    expect(find.byType(LayerSheet), findsOneWidget);
+    final item = tester.getCenter(
+      find.descendant(of: find.byType(LayerSheet), matching: find.text('논커피')),
+    );
+    await tester.tapAt(item);
+    await tester.pump(const Duration(milliseconds: 150));
+    // 닫히는 시트 뒤 같은 자리의 메뉴 줄에 닿지 않는다.
+    await tester.tapAt(item);
+    await tester.pumpAndSettle();
+    expect(find.byType(LayerSheet), findsNothing);
+    expect(find.text('옵션 설정'), findsNothing);
   });
 
   testWidgets('토스트는 키보드 위에 뜬다', (tester) async {

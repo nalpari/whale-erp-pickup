@@ -718,3 +718,86 @@ class _CardSnap extends ScrollPhysics {
           );
   }
 }
+
+/// 화면 아래에 붙는 버튼 자리. 명세에만 있어 고정된 막대의 선과 여백은 시안에 없다.
+/// 아래 여백은 12 이고, 기기의 아래 안전 영역이 더 크면 그만큼이다.
+class BottomBar extends StatelessWidget {
+  const BottomBar(this.button, {super.key});
+
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.edge,
+        11,
+        AppSpace.edge,
+        math.max(12, MediaQuery.paddingOf(context).bottom),
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.tabLine)),
+      ),
+      child: button,
+    );
+  }
+}
+
+/// 아이콘과 글자가 있는 테두리 버튼. 높이 40 이고 누르는 칸은 44 다. [on] 이 있으면 켜고 끄는 버튼이다.
+class InfoButton extends StatelessWidget {
+  const InfoButton(
+    this.icon,
+    this.text, {
+    super.key,
+    required this.onTap,
+    this.on,
+    this.iconSize = 18,
+    this.iconColor = AppColors.mark,
+  });
+
+  final String icon;
+  final String text;
+  final VoidCallback onTap;
+  final bool? on;
+  final double iconSize;
+
+  /// null 이면 아이콘 원본 색이다.
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    toggled: on,
+    child: Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+      decoration: outlineBox(12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 4,
+        children: [
+          Bump(
+            value: on ?? false,
+            enabled: on ?? false,
+            child: AppIcon(
+              icon,
+              size: iconSize,
+              color: on ?? false ? AppColors.primary : iconColor,
+            ),
+          ),
+          Flexible(
+            child: KeepWordsText(
+              text,
+              style: AppText.itemSub.copyWith(
+                fontWeight: FontWeight.w500,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

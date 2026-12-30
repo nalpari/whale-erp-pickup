@@ -108,6 +108,8 @@ class _PickupAppState extends State<PickupApp> {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorKey: appNav.navigatorKey,
+      navigatorObservers: [appNav.gate],
+      builder: appNav.gated,
       onGenerateRoute: (_) => null,
       // 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다(App slide 5). 비회원은 ← 로 홈에 가서 둘러본다.
       onGenerateInitialRoutes: (_) => appNav.initialRoutes(

@@ -208,8 +208,12 @@ Future<void> _openStore(WidgetTester tester, int id) async {
   await tester.pumpAndSettle();
 }
 
-Finder get _starOn => find.byIcon(Icons.star);
-Finder get _starOff => find.byIcon(Icons.star_border);
+/// 점포 메인의 [찜]이 켜졌거나 꺼진 모양.
+Finder _star(bool on) => find.byWidgetPredicate(
+  (w) => w is InfoButton && w.text == '찜' && (w.on ?? false) == on,
+);
+Finder get _starOn => _star(true);
+Finder get _starOff => _star(false);
 
 void main() {
   setUp(() {
@@ -379,7 +383,7 @@ void main() {
     testWidgets('빠르게 여러 번 눌러도 마지막 모양으로 맞춘다', (tester) async {
       await _start(tester);
       await _openStore(tester, 1);
-      expect(find.textContaining('★ 28'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 28'), findsOneWidget);
       _hold = Completer();
       // 켜기 · 끄기 · 켜기 — 첫 요청이 끝나기 전에 모두 누른다.
       for (var i = 0; i < 3; i++) {
@@ -387,7 +391,7 @@ void main() {
         await tester.pump();
       }
       expect(_starOn, findsOneWidget);
-      expect(find.textContaining('★ 29'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 29'), findsOneWidget);
       _hold!.complete();
       await tester.pumpAndSettle();
       // 마지막 모양(켜짐)이 첫 요청과 같아 더 보내지 않는다.
@@ -409,7 +413,7 @@ void main() {
         'PUT /pickup/me/favorites/1',
       ]);
       expect(_starOn, findsOneWidget);
-      expect(find.textContaining('★ 29'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 29'), findsOneWidget);
       expect(_mine.keys, [1]);
     });
 
@@ -427,7 +431,7 @@ void main() {
       await tester.pump();
       expect(_calls.where((c) => c == 'GET /pickup/stores/1'), hasLength(2));
       expect(_starOn, findsOneWidget);
-      expect(find.textContaining('★ 29'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 29'), findsOneWidget);
       _hold!.complete();
       await tester.pumpAndSettle();
       expect(_starOn, findsOneWidget);
@@ -440,7 +444,7 @@ void main() {
       await tester.tap(find.text('찜'));
       await tester.pumpAndSettle();
       expect(_starOff, findsOneWidget);
-      expect(find.textContaining('★ 28'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 28'), findsOneWidget);
       expect(find.text('즐겨찾기는 100개까지 넣을 수 있습니다.'), findsOneWidget);
       await _toastGone(tester);
     });
@@ -569,11 +573,11 @@ void main() {
       await tester.tap(find.text('무교점').last);
       await tester.pumpAndSettle();
       expect(_starOn, findsOneWidget);
-      expect(find.textContaining('★ 28'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 28'), findsOneWidget);
       await tester.tap(find.text('찜').first);
       await tester.pumpAndSettle();
       expect(_starOff, findsOneWidget);
-      expect(find.textContaining('★ 27'), findsOneWidget);
+      expect(find.bySemanticsLabel('찜 27'), findsOneWidget);
 
       await appNav.back();
       await tester.pumpAndSettle();

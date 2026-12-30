@@ -176,9 +176,13 @@ void main() {
       still: true,
       kind: AppScreen.search,
     );
+    // 움직임이 없어도 새로 연 화면은 잠깐 누른 것을 받지 않는다(빠르게 두 번 누르기 방지).
+    await tester.pump(const Duration(milliseconds: 300));
     await _tap(tester, find.widgetWithText(AppButton, '영수증 보기'));
     expect(find.byType(ReceiptSampleScreen), findsOneWidget);
     await _back(tester);
+    // 다시 보인 화면은 잠깐 누른 것을 받지 않는다(빠르게 두 번 누르기 방지).
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.widgetWithText(AppButton, '영수증 보기'));
     await tester.pump();
     await tester.pump();

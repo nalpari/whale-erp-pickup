@@ -44,7 +44,7 @@ class ReceiptSampleScreen extends StatelessWidget {
     final easy = order.method != PayMethod.card;
     return SampleFrame(
       header: TopNav(title: '전자 영수증', center: true, onClose: appNav.back),
-      nav: SampleBottomBar(
+      nav: BottomBar(
         AppButton.look(
           '전자 영수증 다운로드',
           ButtonLook.dark,
