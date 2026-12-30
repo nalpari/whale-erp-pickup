@@ -194,15 +194,8 @@ final sampleFavorites = [
   for (final i in [3, 7, 0, 2, 1]) sampleStores[i],
 ];
 
-/// 저장한 주소. 최대 [maxPlaces] 개이고 별칭은 없다.
-const samplePlaces = [
-  '서울 서대문구 연세로5다길 22',
-  '경기 성남시 분당구 판교역로 146번길 20',
-  '서울 중구 무교로 16',
-  '서울 종로구 세종대로 175',
-];
-
-const maxPlaces = 5;
+/// 저장한 주소. 마지막에 정한 하나만 저장하고 별칭은 없다.
+const samplePlace = '서울 서대문구 연세로5다길 22';
 
 /// 주소검색에서 찾는 건물. [lot] 은 지번 주소이고 화면에는 보이지 않는다.
 typedef SampleAddress = ({String name, String address, String lot});

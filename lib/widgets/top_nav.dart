@@ -22,7 +22,8 @@ class TopNav extends StatelessWidget {
     this.logo,
     this.namesRoute = false,
   }) : assert(onBack == null || onClose == null),
-       assert(!center || onClose != null);
+       assert(!center || onClose != null),
+       assert(logo == null || (onBack == null && onClose == null));
 
   final String title;
 
@@ -62,64 +63,72 @@ class TopNav extends StatelessWidget {
       // X(32)는 누르는 칸(44) 가운데에 있어 6 을 빼야 여백 24 에 맞는다.
       right: onClose == null ? 24 : 18,
     ),
-    child: Row(
-      children: [
-        if (onBack != null && onPhoto) ...[
-          RoundBack(onTap: onBack!),
-          const SizedBox(width: 10),
-        ] else if (onBack != null) ...[
-          Tappable(
-            onTap: onBack,
-            label: '뒤로가기',
-            scale: 0.9,
-            child: const SizedBox.square(
-              dimension: 44,
-              child: Center(
-                child: AppIcon('back', size: 19, color: AppColors.ink),
+    child: _withLogo(
+      Row(
+        children: [
+          if (onBack != null && onPhoto) ...[
+            RoundBack(onTap: onBack!),
+            const SizedBox(width: 10),
+          ] else if (onBack != null) ...[
+            Tappable(
+              onTap: onBack,
+              label: '뒤로가기',
+              scale: 0.9,
+              child: const SizedBox.square(
+                dimension: 44,
+                child: Center(
+                  child: AppIcon('back', size: 19, color: AppColors.ink),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-        ],
-        // 오른쪽 X 만큼 왼쪽을 비워 제목을 화면 가운데에 맞춘다.
-        if (center) const SizedBox(width: 44),
-        Expanded(
-          child: Semantics(
-            header: true,
-            namesRoute: namesRoute ? true : null,
-            // 로고가 있어도 낭독기는 화면 이름([title])을 읽는다.
-            label: logo != null ? title : null,
-            child: logo != null
-                ? ExcludeSemantics(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Center(child: logo),
+            const SizedBox(width: 10),
+          ],
+          // 오른쪽 X 만큼 왼쪽을 비워 제목을 화면 가운데에 맞춘다.
+          if (center) const SizedBox(width: 44),
+          Expanded(
+            child: Semantics(
+              header: true,
+              namesRoute: namesRoute ? true : null,
+              // 로고가 있어도 낭독기는 화면 이름([title])을 읽는다.
+              label: logo != null ? title : null,
+              child: logo != null
+                  ? const SizedBox(height: 44)
+                  : Text(
+                      onPhoto ? '' : title,
+                      textAlign: center ? TextAlign.center : null,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.headline,
                     ),
-                  )
-                : Text(
-                    onPhoto ? '' : title,
-                    textAlign: center ? TextAlign.center : null,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.headline,
-                  ),
-          ),
-        ),
-        ?action,
-        if (onCart != null) CartButton(count: cartCount, onTap: onCart),
-        if (onClose != null)
-          Tappable(
-            onTap: onClose,
-            label: '닫기',
-            scale: 0.9,
-            child: const SizedBox.square(
-              dimension: 44,
-              child: Center(child: AppIcon('close', size: 32)),
             ),
           ),
-      ],
+          ?action,
+          if (onCart != null) CartButton(count: cartCount, onTap: onCart),
+          if (onClose != null)
+            Tappable(
+              onTap: onClose,
+              label: '닫기',
+              scale: 0.9,
+              child: const SizedBox.square(
+                dimension: 44,
+                child: Center(child: AppIcon('close', size: 32)),
+              ),
+            ),
+        ],
+      ),
     ),
   );
+
+  /// 로고는 장바구니가 있어도 화면 가운데에 온다.
+  Widget _withLogo(Widget row) => logo == null
+      ? row
+      : Stack(
+          alignment: Alignment.center,
+          children: [
+            row,
+            ExcludeSemantics(child: logo),
+          ],
+        );
 }
 
 /// 사진 위의 둥근 ←. 원은 36 이고 누르는 칸은 44 다.

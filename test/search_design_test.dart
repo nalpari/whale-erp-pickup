@@ -25,7 +25,7 @@ const _search = SearchSampleScreen(place: _place, query: '아메리카노');
 const _favorites = HomeSampleTabs(
   tab: SampleTab.favorites,
   place: _place,
-  places: samplePlaces,
+  saved: samplePlace,
   query: '아메리카노',
 );
 const _address = AddressSampleScreen(query: '판교역로 146');
@@ -212,10 +212,10 @@ void main() {
       expect(strong(), isTrue);
     });
 
-    testWidgets('홈에서 결과를 누르면 기준 위치가 되고 주소가 하나 늘어난다', (tester) async {
+    testWidgets('홈에서 결과를 누르면 기준 위치가 되고 저장한 주소가 바뀐다', (tester) async {
       await _show(
         tester,
-        const HomeSampleTabs(place: _place, places: samplePlaces),
+        const HomeSampleTabs(place: _place, saved: samplePlace),
       );
       Future<void> pick(String from, String name) async {
         await _tap(tester, from);
@@ -228,41 +228,24 @@ void main() {
       const second = '경기 성남시 분당구 판교역로146번길 21';
       await pick(_place, '현대백화점 판교점 2관');
       expect(find.text(second), findsOneWidget);
-      Future<int> saved() async {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(HomeSampleScreen),
-            matching: find.textContaining('경기'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final rows = find.descendant(
-          of: find.byType(LayerSheet),
-          matching: find.textContaining(RegExp('^(서울|경기) ')),
-        );
-        final count = rows.evaluate().length;
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        return count;
-      }
+      // 저장한 주소는 하나라 앞의 주소는 새 주소로 바뀐다.
+      await _tap(tester, second);
+      final row = find.byType(PlaceRow);
+      expect(tester.widget<PlaceRow>(row).place, second);
+      expect(tester.widget<PlaceRow>(row).selected, isTrue);
+      expect(find.text(_place), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-      expect(await saved(), 5);
-
-      // 5개가 차면 새 주소로는 아무것도 바꾸지 않는다.
-      await pick(second, '현대백화점 판교점 3관');
-      expect(find.text(second), findsOneWidget);
-      expect(await saved(), 5);
-
-      // 이미 있는 주소는 띄어쓰기가 달라도 하나만 있고 기준 위치가 된다.
       await pick(second, '현대백화점 판교점');
-      expect(find.text(samplePlaces[1]), findsOneWidget);
-      expect(await saved(), 5);
+      expect(find.text('경기 성남시 분당구 판교역로146번길 20'), findsOneWidget);
+      expect(find.text(second), findsNothing);
     });
 
     testWidgets('아래에서 올라오고 X 와 뒤로가기로 닫히면 위치는 그대로다', (tester) async {
       await _show(
         tester,
-        const HomeSampleTabs(place: _place, places: samplePlaces),
+        const HomeSampleTabs(place: _place, saved: samplePlace),
       );
       for (final close in <Future<void> Function()>[
         () => _close(tester, '닫기'),
@@ -465,7 +448,7 @@ void main() {
   testWidgets('홈의 검색칸과 하단 메뉴로 이어진다', (tester) async {
     await _show(
       tester,
-      const HomeSampleTabs(place: _place, places: samplePlaces),
+      const HomeSampleTabs(place: _place, saved: samplePlace),
     );
     int menu() => tester.widget<BottomNav>(find.byType(BottomNav)).index;
 
@@ -587,7 +570,7 @@ void main() {
   });
 
   testWidgets('세 화면의 필터 세 칸은 정렬 이름 · 화면 · 글자 크기와 관계없이 서로 같다', (tester) async {
-    const home = HomeSampleTabs(place: _place, places: samplePlaces);
+    const home = HomeSampleTabs(place: _place, saved: samplePlace);
     for (final (screen, sorts) in [
       (home, ['주문많은 순', '찜 많은 순']),
       (_search, ['인기순']),
@@ -668,7 +651,7 @@ void main() {
     const trim = 4;
     for (final (safe, gap) in [(0.0, 13.0), (10.0, 13.0), (34.0, 34.0)]) {
       for (final screen in [
-        const HomeSampleTabs(place: _place, places: samplePlaces),
+        const HomeSampleTabs(place: _place, saved: samplePlace),
         _search,
         _favorites,
       ]) {
@@ -735,13 +718,13 @@ void main() {
     handle.dispose();
   });
 
-  test('저장한 주소는 최대 5개이고 같은 주소는 하나만 있다', () {
-    final book = PlaceBook(null, samplePlaces);
-    expect(book.add('경기 성남시 분당구 판교역로146번길 20'), isTrue);
-    expect((book.saved.length, book.current), (4, samplePlaces[1]));
-    expect(book.add('서울 중구 세종대로 110'), isTrue);
-    expect((book.saved.length, book.current), (5, '서울 중구 세종대로 110'));
-    expect(book.add('경기 성남시 분당구 판교역로146번길 21'), isFalse);
-    expect((book.saved.length, book.current), (5, '서울 중구 세종대로 110'));
+  test('저장한 주소는 마지막에 정한 하나이고 현재 위치를 써도 유지된다', () {
+    final book = PlaceBook(null, null);
+    book.save(samplePlace);
+    expect((book.saved, book.current), (samplePlace, samplePlace));
+    book.save('서울 중구 세종대로 110');
+    expect((book.saved, book.current), ('서울 중구 세종대로 110', '서울 중구 세종대로 110'));
+    book.select(currentPlace);
+    expect((book.saved, book.current), ('서울 중구 세종대로 110', currentPlace));
   });
 }

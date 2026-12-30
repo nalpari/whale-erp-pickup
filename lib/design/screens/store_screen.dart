@@ -63,7 +63,7 @@ class _StoreSampleScreenState extends State<StoreSampleScreen>
   late final SampleStore _store = widget.store ?? sampleStores.first;
   late final bool _open = widget.open ?? _store.open;
   late final PlaceBook _book =
-      widget.book ?? PlaceBook(null, const [], favorites: const []);
+      widget.book ?? PlaceBook(null, null, favorites: const []);
 
   final _scroll = ScrollController();
   final _titles = [for (final _ in sampleCategories) GlobalKey()];

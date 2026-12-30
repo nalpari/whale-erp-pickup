@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'svg_path.dart';
 
 /// 고래와 별 그림. 직원 앱 저장소의 logo-whale.svg · logo-stars.svg 와 같은 그림이다.
 class WhaleLogo extends StatelessWidget {
@@ -19,8 +20,8 @@ class _WhalePainter extends CustomPainter {
   static const width = 60.3222;
   static const height = 60.0;
 
-  static final _whaleShapes = [for (final d in _whale) _parse(d)];
-  static final _starShapes = [for (final d in _stars) _parse(d)];
+  static final _whaleShapes = [for (final d in _whale) svgPath(d)];
+  static final _starShapes = [for (final d in _stars) svgPath(d)];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -40,37 +41,6 @@ class _WhalePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WhalePainter oldDelegate) => false;
-}
-
-/// 절대 좌표 명령(M · L · H · V · C · Z)만 쓰는 SVG 경로를 읽는다.
-Path _parse(String d) {
-  final path = Path();
-  final tokens = RegExp(r'[MLHVCZ]|-?\d*\.?\d+(?:e-?\d+)?')
-      .allMatches(d)
-      .map((m) => m[0]!)
-      .toList();
-  var i = 0, x = 0.0, y = 0.0;
-  var command = '';
-  double next() => double.parse(tokens[i++]);
-  while (i < tokens.length) {
-    if (RegExp('[A-Z]').hasMatch(tokens[i])) command = tokens[i++];
-    switch (command) {
-      case 'M':
-        path.moveTo(x = next(), y = next());
-        command = 'L';
-      case 'L':
-        path.lineTo(x = next(), y = next());
-      case 'H':
-        path.lineTo(x = next(), y);
-      case 'V':
-        path.lineTo(x, y = next());
-      case 'C':
-        path.cubicTo(next(), next(), next(), next(), x = next(), y = next());
-      case 'Z':
-        path.close();
-    }
-  }
-  return path;
 }
 
 const _whale = [

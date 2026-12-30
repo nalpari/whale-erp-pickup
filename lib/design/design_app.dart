@@ -29,10 +29,6 @@ import 'screens/store_info_screen.dart';
 import 'screens/store_screen.dart';
 import 'screens/terms_screen.dart';
 
-// 상수 목록의 원소는 상수로 쓸 수 없어 따로 적는다. samplePlaces 의 첫째 · 둘째 주소다.
-const _firstPlace = '서울 서대문구 연세로5다길 22';
-const _secondPlace = '경기 성남시 분당구 판교역로 146번길 20';
-
 /// 화면을 추가하면 여기에 한 줄을 넣는다. 앞의 이름은 묶음 제목이고 null 이면 묶지 않는다.
 const _designs = <(String?, List<(String, Widget)>)>[
   (
@@ -78,7 +74,7 @@ const _designs = <(String?, List<(String, Widget)>)>[
         '홈',
         BackScope(
           screen: AppScreen.search,
-          child: HomeSampleTabs(place: _firstPlace, places: samplePlaces),
+          child: HomeSampleTabs(place: samplePlace, saved: samplePlace),
         ),
       ),
       (
@@ -93,8 +89,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
         BackScope(
           screen: AppScreen.search,
           child: HomeSampleTabs(
-            place: _secondPlace,
-            places: samplePlaces,
+            place: samplePlace,
+            saved: samplePlace,
             sheet: HomeSheet.place,
           ),
         ),
@@ -104,8 +100,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
         BackScope(
           screen: AppScreen.search,
           child: HomeSampleTabs(
-            place: _firstPlace,
-            places: samplePlaces,
+            place: samplePlace,
+            saved: samplePlace,
             sheet: HomeSheet.sort,
           ),
         ),
@@ -121,7 +117,7 @@ const _designs = <(String?, List<(String, Widget)>)>[
         '검색하기',
         BackScope(
           screen: AppScreen.search,
-          child: SearchSampleScreen(place: _firstPlace, query: '아메리카노'),
+          child: SearchSampleScreen(place: samplePlace, query: '아메리카노'),
         ),
       ),
       (
@@ -130,8 +126,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
           screen: AppScreen.search,
           child: HomeSampleTabs(
             tab: SampleTab.favorites,
-            place: _firstPlace,
-            places: samplePlaces,
+            place: samplePlace,
+            saved: samplePlace,
             query: '아메리카노',
           ),
         ),
@@ -227,8 +223,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
           screen: AppScreen.search,
           child: HomeSampleTabs(
             tab: SampleTab.orders,
-            place: _firstPlace,
-            places: samplePlaces,
+            place: samplePlace,
+            saved: samplePlace,
           ),
         ),
       ),
@@ -238,8 +234,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
           screen: AppScreen.search,
           child: HomeSampleTabs(
             tab: SampleTab.orders,
-            place: _firstPlace,
-            places: samplePlaces,
+            place: samplePlace,
+            saved: samplePlace,
             orders: [],
           ),
         ),
@@ -266,8 +262,8 @@ const _designs = <(String?, List<(String, Widget)>)>[
           screen: AppScreen.search,
           child: HomeSampleTabs(
             tab: SampleTab.myPage,
-            place: _firstPlace,
-            places: samplePlaces,
+            place: samplePlace,
+            saved: samplePlace,
           ),
         ),
       ),

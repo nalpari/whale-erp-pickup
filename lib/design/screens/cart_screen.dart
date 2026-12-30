@@ -394,12 +394,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
           ],
         ),
       ],
-      const SizedBox(height: 10.5),
-      KeepWordsText(
-        '※30분이 넘는 경우, 요청사항에 입력해주세요.',
-        style: AppText.itemSub.copyWith(color: AppColors.strike),
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 17.5),
       const CartLabel('요청 사항'),
       const SizedBox(height: 9.5),
       SelectBox(_note ?? '요청사항 선택', onTap: _chooseNote),

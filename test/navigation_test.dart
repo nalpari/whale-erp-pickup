@@ -328,6 +328,30 @@ void main() {
     expect(await names(TargetPlatform.iOS), isFalse);
   });
 
+  testWidgets('홈 로고는 장바구니가 있어도 화면 가운데에 온다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [320.0, 375.0, 402.0]) {
+      tester.view.physicalSize = Size(width, 812);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ScreenFrame(
+            screen: AppScreen.home,
+            logo: PickupLogo.row(),
+            action: SizedBox.square(key: Key('cart'), dimension: 44),
+            child: SizedBox(),
+          ),
+        ),
+      );
+      final logo = tester.getRect(find.byType(PickupLogo));
+      final cart = tester.getRect(find.byKey(const Key('cart')));
+      expect(logo.size, const Size(109, 46));
+      expect(logo.center.dx, width / 2);
+      expect(cart.right, width - 24);
+      expect(logo.right, lessThan(cart.left));
+    }
+  });
+
   testWidgets('홈은 로고를 보여도 화면 이름 「홈」으로 읽힌다', (tester) async {
     final handle = tester.ensureSemantics();
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

@@ -1,6 +1,9 @@
 # Bundle history
 
 ## 2026-12-30
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 위치 설정 시트의 [수정] 버튼을 삭제했다. 구조가 그대로라 본문은 바꾸지 않았다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 가로 로고(`PickupLogo.row`)를 벡터 경로로 그리게 되고 경로 읽기(`svg_path.dart`)를 나눈 것을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 참고용 장바구니의 픽업시간 안내를 없애고 저장하는 주소를 1개로 바꿨다. 구조가 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 메뉴 상세는 수량 버튼만 가이드 모양인 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 누르기를 막는 시간이 최대 300ms 인 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면이 움직이는 동안 시스템 뒤로도 받지 않는 것을 Layout 에 반영했다.
