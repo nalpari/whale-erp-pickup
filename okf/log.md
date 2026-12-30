@@ -1,5 +1,11 @@
 # Bundle history
 
+## 2026-12-30
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 메뉴 상세는 수량 버튼만 가이드 모양인 것을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 누르기를 막는 시간이 최대 300ms 인 것을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 화면이 움직이는 동안 시스템 뒤로도 받지 않는 것을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 점포 메인 · 점포 정보 · 메뉴 상세가 디자인 가이드 모양이 된 것과, 화면이 움직이는 동안 누른 것을 받지 않는 `appNav.gate` 를 Layout 에 반영했다.
+
 ## 2026-12-29
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 위치 설정 시트 전체가 잠시 뒤에 눌리는 것, 삭제 뒤 잠깐 멈춤 · 세로로 끌 때만 키보드 내리기를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 검색 · 찜이 디자인 가이드 조각(`store_list.dart`)을 쓰고 `list_parts.dart` 가 점포 카드만 갖게 된 것을 Layout 에 반영했다.

@@ -608,6 +608,7 @@ void main() {
       );
       await _closeSheet(tester);
     }
+    await tester.pumpAndSettle();
   });
 
   testWidgets('위치 설정이 열린 동안 현재 위치로 바뀌면 마지막 주소 강조를 끈다', (tester) async {
@@ -623,6 +624,7 @@ void main() {
     await tester.pump();
     expect(picked(), isFalse);
     await _closeSheet(tester);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('주소검색: 결과가 한 화면에 다 들어가도 다음 쪽을 받는다', (tester) async {

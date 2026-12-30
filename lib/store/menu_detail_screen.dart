@@ -115,7 +115,7 @@ class _MenuDetailScreenState extends State<MenuDetailScreen> {
             const SizedBox(height: 6),
             PriceText(m.priceAmount, m.listPriceAmount),
             const SizedBox(height: 16),
-            CountStepper(
+            CountStepper.filled(
               count: pick.count,
               onMinus: pick.count > 1
                   ? () => _change(() => pick.count--)
@@ -226,36 +226,46 @@ class _OptionRow extends StatelessWidget {
               // 선택 상태는 줄의 Semantics 가 알린다.
               SizedBox(width: 32, child: ExcludeSemantics(child: mark)),
               const SizedBox(width: 6),
+              // 글자가 커서 한 줄에 들어가지 않으면 수량과 금액이 아랫줄로 간다.
               Expanded(
-                child: Text(
-                  o.isSoldOut ? '${o.name} · 일시품절' : o.name,
-                  style: AppText.body.copyWith(color: color),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      o.isSoldOut ? '${o.name} · 일시품절' : o.name,
+                      style: AppText.body.copyWith(color: color),
+                    ),
+                    Wrap(
+                      spacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (o.maxQuantity != null)
+                          // 꺼진 −/+ 를 눌러도 줄 전체 누르기(선택 · 해제)로 넘어가지 않게 막는다.
+                          GestureDetector(
+                            onTap: () {},
+                            excludeFromSemantics: true,
+                            behavior: HitTestBehavior.opaque,
+                            child: CountStepper.small(
+                              label: o.name,
+                              count: qty,
+                              onMinus: pick.canStep(set, o, -1)
+                                  ? () => change(() => pick.step(set, o, -1))
+                                  : null,
+                              onPlus: pick.canStep(set, o, 1)
+                                  ? () => change(() => pick.step(set, o, 1))
+                                  : null,
+                            ),
+                          ),
+                        // 0원도 「+0원」(MNU-05).
+                        Text(
+                          '+${won(o.extraPriceAmount)}',
+                          style: AppText.body.copyWith(color: color),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              if (o.maxQuantity != null) ...[
-                // 꺼진 −/+ 를 눌러도 줄 전체 누르기(선택 · 해제)로 넘어가지 않게 막는다.
-                GestureDetector(
-                  onTap: () {},
-                  excludeFromSemantics: true,
-                  behavior: HitTestBehavior.opaque,
-                  child: CountStepper(
-                    compact: true,
-                    label: o.name,
-                    count: qty,
-                    onMinus: pick.canStep(set, o, -1)
-                        ? () => change(() => pick.step(set, o, -1))
-                        : null,
-                    onPlus: pick.canStep(set, o, 1)
-                        ? () => change(() => pick.step(set, o, 1))
-                        : null,
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              // 0원도 「+0원」(MNU-05).
-              Text(
-                '+${won(o.extraPriceAmount)}',
-                style: AppText.body.copyWith(color: color),
               ),
             ],
           ),
@@ -280,12 +290,44 @@ class _AddButton extends StatelessWidget {
         ? '일시품절'
         : '${won(pick.total(menu.priceAmount))} 장바구니 담기';
     final can = menu.isOpen && !menu.isSoldOut && pick.requiredPicked;
+    // ScreenFrame 은 아래 칸을 SafeArea 로 감싸지 않으니 홈 표시줄만큼 직접 비운다.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 8, AppSpace.side, 8),
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.side,
+        8,
+        AppSpace.side,
+        8 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: AppButton(
         label,
         onTap: can ? () => appNav.toast('장바구니는 준비 중입니다.') : null,
       ),
     );
   }
+}
+
+/// 가격 — 프로모션이 더 쌀 때만 취소선 판매가를 함께(MNU-02).
+class PriceText extends StatelessWidget {
+  const PriceText(this.price, this.listPrice, {super.key});
+
+  final int price;
+  final int? listPrice;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: won(price), style: AppText.strong),
+        if (listPrice != null) ...[
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: won(listPrice!),
+            style: AppText.small.copyWith(
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }

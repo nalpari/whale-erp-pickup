@@ -1,15 +1,9 @@
-import 'dart:math' show max;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../navigation/app_nav.dart';
-import '../widgets/app_icon.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/bottom_nav.dart';
-import '../widgets/keep_words.dart';
-import '../widgets/motion.dart';
-import '../widgets/store_list.dart' show outlineBox;
 
 export '../widgets/store_list.dart';
 
@@ -121,85 +115,5 @@ class SampleNav extends StatelessWidget {
     ],
     index: index,
     onChanged: onTab ?? (_) {},
-  );
-}
-
-/// 화면 아래에 붙는 버튼 자리. 명세에만 있어 고정된 막대의 선과 여백은 시안에 없다.
-class SampleBottomBar extends StatelessWidget {
-  const SampleBottomBar(this.button, {super.key});
-
-  final Widget button;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.fromLTRB(
-      AppSpace.edge,
-      11,
-      AppSpace.edge,
-      max(12, MediaQuery.paddingOf(context).bottom),
-    ),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: AppColors.tabLine)),
-    ),
-    child: button,
-  );
-}
-
-/// 아이콘과 글자가 있는 테두리 버튼. 높이 40 이고 누르는 칸은 44 다. [on] 이 있으면 켜고 끄는 버튼이다.
-class InfoButton extends StatelessWidget {
-  const InfoButton(
-    this.icon,
-    this.text, {
-    super.key,
-    required this.onTap,
-    this.on,
-    this.iconSize = 18,
-    this.iconColor = AppColors.mark,
-  });
-
-  final String icon;
-  final String text;
-  final VoidCallback onTap;
-  final bool? on;
-  final double iconSize;
-
-  /// null 이면 아이콘 원본 색이다.
-  final Color? iconColor;
-
-  @override
-  Widget build(BuildContext context) => Tappable(
-    onTap: onTap,
-    selected: on,
-    child: Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      constraints: const BoxConstraints(minHeight: 40),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
-      decoration: outlineBox(12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 4,
-        children: [
-          Bump(
-            value: on ?? false,
-            enabled: on ?? false,
-            child: AppIcon(
-              icon,
-              size: iconSize,
-              color: on ?? false ? AppColors.primary : iconColor,
-            ),
-          ),
-          Flexible(
-            child: KeepWordsText(
-              text,
-              style: AppText.itemSub.copyWith(
-                fontWeight: FontWeight.w500,
-                color: AppColors.ink,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 }
