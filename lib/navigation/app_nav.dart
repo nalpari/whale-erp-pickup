@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
@@ -25,12 +26,66 @@ Widget navApp({
   debugShowCheckedModeBanner: false,
   theme: theme,
   navigatorKey: appNav.navigatorKey,
+  navigatorObservers: [appNav.gate],
+  builder: appNav.gated,
   onGenerateRoute: (_) => null,
   onGenerateInitialRoutes: (_) => appNav.initialRoutes(first),
 );
 
 class AppNav {
   final navigatorKey = GlobalKey<NavigatorState>();
+
+  /// 화면 · 바텀시트 · 팝업이 열리거나 닫히는 동안 앱 전체가 누른 것을 받지 않는다.
+  /// 빠르게 두 번 누르면 두 번째가 같은 자리에 새로 뜬 것(점포 정보의 줄, 시트 뒤 어둠,
+  /// 다시 보인 화면의 ← 등)에 닿기 때문이다. 「동작 줄이기」면 움직임이 없어 [settle] 동안 받지 않고, 움직임이 길어도 [settle] 까지만 막는다.
+  static const settle = Duration(milliseconds: 300);
+
+  final moving = ValueNotifier(false);
+  late final gate = _Gate(_hold);
+
+  /// MaterialApp 의 builder 로 넣는다.
+  Widget gated(BuildContext context, Widget? child) => ValueListenableBuilder(
+    valueListenable: moving,
+    builder: (_, m, c) => IgnorePointer(ignoring: m, child: c),
+    child: child,
+  );
+
+  /// 지금 기다리는 이동. 새 이동이 오면 앞의 것은 그만 센다.
+  int _move = 0;
+
+  /// 움직임 길이만큼(최대 [settle]) 프레임으로 센다. 타이머가 아니라서 시험의 pumpAndSettle 도 끝날 때까지 기다린다.
+  void _hold(Route<dynamic> route, {required bool back}) {
+    final d = route is TransitionRoute
+        ? (back ? route.reverseTransitionDuration : route.transitionDuration)
+        : Duration.zero;
+    // 페이지 이동(500ms)은 끝부분이 거의 멈춰 있고, 밀어서 닫으면 그보다 짧다. [settle] 을 넘겨 막지 않는다.
+    final wait = d == Duration.zero || d > settle ? settle : d;
+    final move = ++_move;
+    Duration? start;
+    void tick(Duration now) {
+      if (move != _move) return;
+      start ??= now;
+      if (now - start! >= wait) {
+        _moved(false);
+      } else {
+        SchedulerBinding.instance.scheduleFrameCallback(tick);
+      }
+    }
+
+    _moved(true);
+    SchedulerBinding.instance.scheduleFrameCallback(tick);
+  }
+
+  /// 화면을 그리는 중(build 안에서 이동)이면 다음 프레임에 바꾼다.
+  void _moved(bool on) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => moving.value = on);
+    } else {
+      moving.value = on;
+    }
+  }
+
   // 다른 탭이나 화면에 다녀오면 종료 안내부터 다시 시작한다(NAV-14).
   late final tab = ValueNotifier<AppScreen>(AppScreen.home)
     ..addListener(_cancelExit);
@@ -82,6 +137,9 @@ class AppNav {
   /// 첫 화면. 앱을 새로 열 때마다 상태를 처음으로 되돌린다.
   List<Route<dynamic>> initialRoutes(AppScreen screen) {
     _cancelExit();
+    // 앞 앱(시험)에서 움직이던 중이었으면 푼다.
+    _move++;
+    if (moving.value) _moved(false);
     tab.value = AppScreen.home;
     _hasShell = screen.kind == ScreenKind.tabRoot;
     return [route<void>(screen)];
@@ -348,24 +406,29 @@ class BackScope extends StatelessWidget {
         (screen!.kind == ScreenKind.sub ||
             screen!.kind == ScreenKind.flowEnd) &&
         Theme.of(context).platform == TargetPlatform.iOS;
-    return PopScope(
-      canPop: canPop,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (busy) {
-          if (busyMessage != null) appNav.toast(busyMessage!);
-        } else if (onBack case final onBack?) {
-          onBack();
-        } else {
-          appNav._onBlocked(
-            screen,
-            dirty: dirty,
-            askLeave: askLeave,
-            isFirst: isFirst,
-            args: route?.settings.arguments,
-          );
-        }
-      },
+    // 화면이 움직이는 동안 들어온 시스템 뒤로는 받지 않는다. 닫히는 중인 화면 밑의 화면까지 닫힌다.
+    return ValueListenableBuilder(
+      valueListenable: appNav.moving,
+      builder: (_, moving, child) => PopScope(
+        canPop: canPop && !moving,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || appNav.moving.value) return;
+          if (busy) {
+            if (busyMessage != null) appNav.toast(busyMessage!);
+          } else if (onBack case final onBack?) {
+            onBack();
+          } else {
+            appNav._onBlocked(
+              screen,
+              dirty: dirty,
+              askLeave: askLeave,
+              isFirst: isFirst,
+              args: route?.settings.arguments,
+            );
+          }
+        },
+        child: child!,
+      ),
       // 화면은 ScreenFrame 이 본문만 막는다 — 머리줄 ← · 가장자리 밀기는 살아 있어야 토스트가 뜬다.
       child: _EdgeSwipe(
         enabled: edgeSwipe,
@@ -406,6 +469,28 @@ class _EdgeSwipe extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// 화면 이동을 [AppNav._hold] 에 알린다.
+class _Gate extends NavigatorObserver {
+  _Gate(this.onMove);
+
+  final void Function(Route<dynamic> route, {required bool back}) onMove;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // 앱을 시작할 때 보이는 첫 화면은 기다리지 않는다.
+    if (previousRoute != null) onMove(route, back: false);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onMove(route, back: true);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute != null) onMove(newRoute, back: false);
+  }
 }
 
 /// 움직임 없이 열리는 화면. 밀어서 뒤로가기는 그대로 된다.

@@ -418,8 +418,13 @@ void main() {
     expect(star().color, AppColors.primary);
     expect(find.text('78'), findsOneWidget);
     expect(
-      tester.getSemantics(_tab('찜')),
-      isSemantics(label: '찜', isButton: true, isSelected: true),
+      tester.getSemantics(find.widgetWithText(Tappable, '찜').first),
+      isSemantics(
+        label: '찜',
+        isButton: true,
+        hasToggledState: true,
+        isToggled: true,
+      ),
     );
 
     await tester.tap(_label('뒤로가기'));
