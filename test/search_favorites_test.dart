@@ -34,13 +34,13 @@ const _lng = 126.978;
 Map<String, Object?> _store(
   int id,
   String name, {
-  double km = 0.3,
+  double? km,
   bool? open,
   int orders = 0,
 }) => {
   'storeId': id,
   'name': name,
-  'latitude': _lat + km * 0.009,
+  'latitude': _lat + (km ?? _km[id] ?? 0.3) * 0.009,
   'longitude': _lng,
   'isOpen': open ?? !_closed.contains(id),
   'orderCount': orders,
@@ -59,6 +59,9 @@ var _count = <int, int>{};
 var _mine = <int, String>{};
 var _names = <int, String>{};
 var _closed = <int>{};
+
+/// 찜 목록 응답의 점포별 거리(km). 없으면 0.3.
+var _km = <int, double>{};
 
 /// 카드 응답에서 뺄 점포(숨김)와, 요청에 들어 있으면 실패로 답할 점포.
 var _hiddenCards = <int>{};
@@ -208,6 +211,27 @@ Future<void> _openStore(WidgetTester tester, int id) async {
   await tester.pumpAndSettle();
 }
 
+/// 정렬 버튼을 눌러 바텀시트에서 [next] 를 누른다.
+Future<void> _pickSort(WidgetTester tester, String current, String next) async {
+  await tester.tap(find.text(current).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(next).last);
+  await tester.pumpAndSettle();
+}
+
+/// [names] 가 화면에 보이는 순서(위 → 아래, 왼쪽 → 오른쪽).
+List<String> _order(
+  WidgetTester tester,
+  List<String> names, {
+  bool across = false,
+}) {
+  Offset at(String n) => tester.getTopLeft(find.text(n));
+  return [...names]..sort(
+    (a, b) =>
+        across ? at(a).dx.compareTo(at(b).dx) : at(a).dy.compareTo(at(b).dy),
+  );
+}
+
 /// 점포 메인의 [찜]이 켜졌거나 꺼진 모양.
 Finder _star(bool on) => find.byWidgetPredicate(
   (w) => w is InfoButton && w.text == '찜' && (w.on ?? false) == on,
@@ -225,6 +249,7 @@ void main() {
     _count = {1: 28, 2: 5, 3: 0};
     _mine = {};
     _closed = {};
+    _km = {};
     _hiddenCards = {};
     _failCards = {};
     _photos = false;
@@ -366,6 +391,58 @@ void main() {
       expect(find.text('을지로점'), findsNWidgets(2));
       expect(find.textContaining('도보'), findsNothing);
       expect(find.text('인기순'), findsOneWidget);
+    });
+
+    testWidgets('어느 정렬이든 영업중 점포가 먼저, 같은 상태끼리는 그 정렬 순서다', (tester) async {
+      _allowed();
+      _names = {11: '영업가', 12: '영업나', 13: '준비가', 14: '준비나'};
+      _closed = {13, 14};
+      _searchStores = [
+        _store(11, '영업가', km: 2, orders: 1),
+        _store(13, '준비가', km: 0.1, orders: 99),
+        _store(12, '영업나', km: 0.5, orders: 5),
+        _store(14, '준비나', km: 0.3),
+      ];
+      _searchMenus = [
+        for (final (id, name, km, orders) in [
+          (21, '메뉴영업가', 2.0, 1),
+          (23, '메뉴준비가', 0.1, 99),
+          (22, '메뉴영업나', 0.5, 5),
+        ])
+          {
+            ..._store(
+              id,
+              name,
+              km: km,
+              open: !name.contains('준비'),
+              orders: orders,
+            ),
+            'menu': {'name': '라떼', 'priceAmount': 4000},
+          },
+      ];
+      await _start(tester);
+      await _openSearch(tester);
+      await _search(tester, '라떼');
+      const stores = ['영업가', '영업나', '준비가', '준비나'];
+      const menus = ['메뉴영업가', '메뉴영업나', '메뉴준비가'];
+      // 가까운 순: 준비중인 준비가(0.1km)도 영업중 둘 뒤다.
+      expect(_order(tester, stores, across: true), [
+        '영업나',
+        '영업가',
+        '준비가',
+        '준비나',
+      ]);
+      expect(_order(tester, menus), ['메뉴영업나', '메뉴영업가', '메뉴준비가']);
+
+      await _pickSort(tester, '가까운 순', '인기순');
+      // 인기순: 주문 99인 준비가도 영업중 둘 뒤다.
+      expect(_order(tester, stores, across: true), [
+        '영업나',
+        '영업가',
+        '준비가',
+        '준비나',
+      ]);
+      expect(_order(tester, menus), ['메뉴영업나', '메뉴영업가', '메뉴준비가']);
     });
 
     test('일치한 글자만 파란색이고 대소문자를 가리지 않는다', () {
@@ -826,6 +903,33 @@ void main() {
       await tester.tap(find.text('현재 위치 사용'));
       await tester.pumpAndSettle();
       expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    });
+
+    testWidgets('어느 정렬이든 영업중 찜이 먼저, 같은 상태끼리는 그 정렬 순서다', (tester) async {
+      _allowed();
+      _names = {11: '가영업', 12: '나영업', 13: '가준비', 14: '나준비'};
+      _closed = {13, 14};
+      _km = {11: 0.5, 12: 2, 13: 0.3, 14: 0.1};
+      _mine = {
+        11: '2026-12-20T00:00:00Z',
+        12: '2026-12-21T00:00:00Z',
+        13: '2026-12-23T00:00:00Z',
+        14: '2026-12-22T00:00:00Z',
+      };
+      await _start(tester);
+      await tester.tap(find.text('찜'));
+      await tester.pumpAndSettle();
+      const names = ['가영업', '나영업', '가준비', '나준비'];
+      expect(find.text('가까운 순'), findsOneWidget);
+      // 가까운 순: 가장 가까운 나준비(0.1km)도 영업중 둘 뒤다.
+      expect(_order(tester, names), ['가영업', '나영업', '나준비', '가준비']);
+
+      await _pickSort(tester, '가까운 순', '최근 찜한 순');
+      // 가장 최근에 찜한 가준비도 영업중 둘 뒤다.
+      expect(_order(tester, names), ['나영업', '가영업', '가준비', '나준비']);
+
+      await _pickSort(tester, '최근 찜한 순', '가나다 순');
+      expect(_order(tester, names), ['가영업', '나영업', '가준비', '나준비']);
     });
 
     testWidgets('[영업중]을 켜서 보일 찜이 없으면 따로 알린다', (tester) async {

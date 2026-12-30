@@ -191,7 +191,8 @@ void main() {
             when d.endsWith('점'))
           d,
     ];
-    expect(names, ['먼점', '중간점', '가까운점']);
+    // 준비중인 중간점은 주문이 더 많아도 영업중 점포 뒤다.
+    expect(names, ['먼점', '가까운점', '중간점']);
     expect(find.text(' 중구 무교동'), findsNothing);
     expect(find.textContaining('중구 무교동'), findsNWidgets(3));
     expect(find.text('준비중'), findsOneWidget);
@@ -253,9 +254,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('주문많은 순'));
     await tester.pumpAndSettle();
+    expect(find.text('주문많은 순'), findsOneWidget);
+    // 주문이 더 많은 중간점도 준비중이라 영업중인 가까운점 뒤다.
     expect(
-      tester.getTopLeft(find.text('중간점')).dy,
-      lessThan(tester.getTopLeft(find.text('가까운점')).dy),
+      tester.getTopLeft(find.text('가까운점')).dy,
+      lessThan(tester.getTopLeft(find.text('중간점')).dy),
     );
     await tester.tap(find.text('초기화'));
     await tester.pumpAndSettle();
@@ -656,6 +659,40 @@ void main() {
     );
     await tester.scrollUntilVisible(find.text('점포25'), 300);
     expect(_calls.last, '/pickup/stores/cards?21,22,23,24,25');
+  });
+
+  testWidgets('앱으로 돌아와 영업 상태가 바뀌어 순서가 달라져도 보던 자리 · 개수는 그대로다', (tester) async {
+    _stores = [
+      for (var i = 1; i <= 25; i++) _store(i, '점포$i', orders: 100 - i),
+    ];
+    await _start(tester);
+    await tester.scrollUntilVisible(find.text('점포25'), 300);
+    await tester.pumpAndSettle();
+    ScrollPosition list() => tester
+        .state<ScrollableState>(
+          find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          ),
+        )
+        .position;
+    final offset = list().pixels;
+
+    // 맨 위의 점포1이 준비중이 되어 맨 뒤로 간다.
+    _stores = [
+      for (var i = 1; i <= 25; i++)
+        _store(i, '점포$i', orders: 100 - i, open: i != 1),
+    ];
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(list().pixels, offset);
+    // 21곳 넘게 그대로 보이고, 점포1은 점포25 아래다.
+    expect(find.text('점포25'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('점포25')).dy,
+      lessThan(tester.getTopLeft(find.text('점포1')).dy),
+    );
   });
 
   testWidgets('겹쳐 부른 점포 목록은 늦게 온 앞 응답이 새 목록을 덮지 않는다', (tester) async {

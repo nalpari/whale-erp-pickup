@@ -179,6 +179,8 @@ class _FavoritesTabState extends State<FavoritesTab> {
     ];
     final sort = _effectiveSort;
     rows.sort((a, b) {
+      final open = openFirst(a.$1, b.$1);
+      if (open != 0) return open;
       final c = switch (sort) {
         // 좌표가 없는 점포는 뒤로.
         FavoriteSort.near =>
