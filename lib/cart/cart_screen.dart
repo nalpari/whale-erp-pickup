@@ -77,7 +77,8 @@ class _CartScreenState extends State<CartScreen> {
 
   void _onCart() {
     if (!mounted) return;
-    setState(() {});
+    // 장바구니가 바뀌면 결제 전 확인이 붙인 옛 표시는 지운다([메뉴추가]로 담음 등).
+    setState(() => _checked = const {});
     unawaited(_loadInfo());
     unawaited(_loadOptions());
   }
@@ -186,11 +187,14 @@ class _CartScreenState extends State<CartScreen> {
     var recent = const <RecentNote>[];
     // 최근 요청사항은 회원만 있다(S-PRNOTE). 비회원은 직접 입력만 한다.
     if (member) {
+      setState(() => _busy = true);
       try {
         recent = await OrderApi.recentNotes();
       } on ApiException catch (e) {
-        if (mounted) await appNav.alert(e.message);
-        return;
+        // 최근 목록을 받지 못해도 직접 입력은 할 수 있게 시트를 연다.
+        appNav.toast(e.message);
+      } finally {
+        if (mounted) setState(() => _busy = false);
       }
     }
     if (!mounted) return;
@@ -241,18 +245,26 @@ class _CartScreenState extends State<CartScreen> {
       setState(() {
         _min = (storeId: sent.storeId!, min: check.minPickupMinutes);
         if (timeGone) _minutes = null;
-        _checked = {
-          for (final (i, l) in check.lines.indexed)
-            if (i < sent.lines.length && sent.lines[i].cartItemId != null)
-              sent.lines[i].cartItemId!: ?OrderCheck.lineAlert(l.issues),
-        };
       });
       if (!check.isOrderable) {
-        // 가격 · 지워진 메뉴를 바로잡게 장바구니를 다시 연다.
-        final reopened = await cart.open();
+        // 가격 · 지워진 메뉴를 바로잡게 장바구니를 다시 연다. 실패해도 확인 결과는 알린다.
+        var notices = const <String>[];
+        try {
+          notices = (await cart.open()).notices;
+        } on ApiException {
+          // 다음에 열 때 다시 바로잡는다.
+        }
         if (!mounted) return;
-        setState(() => _busy = false);
-        final messages = {...check.messages(sent.lines), ...reopened.notices};
+        // 다시 열면 장바구니가 바뀌어 표시가 지워지므로 그 뒤에 붙인다.
+        setState(() {
+          _busy = false;
+          _checked = {
+            for (final (i, l) in check.lines.indexed)
+              if (i < sent.lines.length && sent.lines[i].cartItemId != null)
+                sent.lines[i].cartItemId!: ?OrderCheck.lineAlert(l.issues),
+          };
+        });
+        final messages = {...check.messages(sent.lines), ...notices};
         if (timeGone) {
           await _ask(messages.join('\n'), _timeKey);
           return;

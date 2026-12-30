@@ -601,6 +601,27 @@ void main() {
       expect(find.text('예상 픽업시간이 선택되지 않았습니다.'), findsOneWidget);
     });
 
+    testWidgets('걸린 뒤 장바구니를 다시 열지 못해도 확인 결과는 알리고, 모르는 까닭이면 기본 문구다', (
+      tester,
+    ) async {
+      var opens = 0;
+      _routes['GET /pickup/me/cart'] = (_) => ++opens > 2
+          ? (503, {'message': 'x'})
+          : _cart(7, [_line(11, 1, '아메리카노')]);
+      _routes['POST /pickup/me/orders/check'] = (_) =>
+          check(lineIssues: ['PRODUCT_UNAVAILABLE']);
+      await openCart(tester);
+      await tap(tester, '10분');
+      await tap(tester, '네이버페이');
+      await tap(tester, '결제하기');
+      expect(find.text('지금 주문할 수 없는 메뉴가 있습니다.'), findsOneWidget);
+      await tap(tester, '확인');
+      _routes['POST /pickup/me/orders/check'] = (_) =>
+          check(issues: ['NEW_REASON']);
+      await tap(tester, '결제하기');
+      expect(find.text(ApiClient.failMessage), findsOneWidget);
+    });
+
     testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {
       await tester.runAsync(() => _add(1, storeId: 7));
       _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{

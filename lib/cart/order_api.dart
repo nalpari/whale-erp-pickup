@@ -39,12 +39,13 @@ class OrderCheck {
   /// 고객에게 보일 문구. 여럿에 걸리면 모두 한 줄씩 보인다(S-PYCHCK 예외).
   List<String> messages(List<CartLine> sent) {
     final lineIssues = {for (final l in lines) ...l.issues};
-    final removed = [
+    // 서버 장바구니 알림과 같게 같은 이름은 한 번만 쓴다 — 그래야 다시 열기 알림과 한 문구로 합쳐진다.
+    final removed = {
       for (final (i, l) in lines.indexed)
         if (l.issues.contains('PRODUCT_REMOVED') && i < sent.length)
           sent[i].productName,
-    ];
-    return [
+    };
+    final known = [
       if (issues.contains('STORE_NOT_ACCEPTING')) '지금은 주문을 받지 않는 점포입니다.',
       if (lineIssues.contains('SOLD_OUT')) '일시품절된 메뉴가 있습니다.',
       if (lineIssues.contains('PRODUCT_UNAVAILABLE')) '지금 주문할 수 없는 메뉴가 있습니다.',
@@ -62,6 +63,8 @@ class OrderCheck {
           issues.contains('ABOVE_MAXIMUM_AMOUNT'))
         '결제할 수 없는 금액입니다.',
     ];
+    // 앱이 모르는 까닭(서버에 새로 생긴 코드)이면 빈 알림 대신 기본 문구를 보인다.
+    return known.isEmpty ? const [ApiClient.failMessage] : known;
   }
 
   /// 줄에 보일 표시(S-PYCHCK 예외). 없으면 null.
