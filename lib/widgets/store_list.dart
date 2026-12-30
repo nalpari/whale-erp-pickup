@@ -478,32 +478,18 @@ class EmptyStores extends StatelessWidget {
   );
 }
 
-/// 주소 줄의 위나 아래에 있는 것. 누르지 않는 것, 다른 주소, 강조된 주소.
-enum PlaceBeside { text, row, box }
-
-/// 줄 사이는 24 다. 빈 곳을 이웃한 줄과 겹치지 않게 나눠 누르는 칸으로 쓴다.
+/// 저장한 주소 한 줄. 위아래 글자 · 버튼과의 간격 24 를 이 줄이 갖는다.
 class PlaceRow extends StatelessWidget {
   const PlaceRow(
     this.place, {
     super.key,
     required this.selected,
-    required this.above,
-    required this.below,
     required this.onTap,
   });
 
   final String place;
   final bool selected;
-  final PlaceBeside above;
-  final PlaceBeside below;
   final VoidCallback onTap;
-
-  /// 이웃이 다른 주소면 반씩 나누고, 아니면 이 줄이 모두 쓴다.
-  static double _space(PlaceBeside beside) => switch (beside) {
-    PlaceBeside.text => 24 - itemTrim * 2,
-    PlaceBeside.row => 12 - itemTrim,
-    PlaceBeside.box => 24 - itemTrim,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -518,17 +504,13 @@ class PlaceRow extends StatelessWidget {
         onTap: onTap,
         selected: false,
         child: Padding(
-          padding: EdgeInsets.only(top: _space(above), bottom: _space(below)),
+          padding: const EdgeInsets.symmetric(vertical: 24 - itemTrim * 2),
           child: text,
         ),
       );
     }
     return Padding(
-      // 이웃한 주소가 있으면 사이의 빈 곳은 그 줄이 쓴다.
-      padding: EdgeInsets.only(
-        top: above == PlaceBeside.text ? 24 - itemTrim : 0,
-        bottom: below == PlaceBeside.text ? 24 - itemTrim : 0,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 24 - itemTrim),
       child: Tappable(
         onTap: onTap,
         selected: true,

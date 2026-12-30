@@ -273,8 +273,6 @@ class _LocationSheetState extends State<LocationSheet> {
                 PlaceRow(
                   saved.address!,
                   selected: picked,
-                  above: PlaceBeside.text,
-                  below: PlaceBeside.text,
                   onTap: () => appNav.close(saved),
                 ),
               // 시안이 없어 제목 옆 [수정]과 같은 작은 버튼으로 보인다.

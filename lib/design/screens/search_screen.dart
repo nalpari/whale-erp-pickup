@@ -50,7 +50,7 @@ class _SearchSampleScreenState extends State<SearchSampleScreen>
 
   @override
   late final PlaceBook book =
-      widget.book ?? PlaceBook(widget.place, samplePlaces);
+      widget.book ?? PlaceBook(widget.place, samplePlace);
 
   @override
   Map<SearchSort, String> get sorts => {

@@ -20,7 +20,7 @@ import 'package:pickup/widgets/product_tiles.dart';
 import 'package:pickup/widgets/top_nav.dart';
 
 const _place = '서울 서대문구 연세로5다길 22';
-const _home = HomeSampleTabs(place: _place, places: samplePlaces);
+const _home = HomeSampleTabs(place: _place, saved: samplePlace);
 const _open = StoreSampleScreen(open: true);
 const _closed = StoreSampleScreen(open: false);
 const _band = '지금은 준비중입니다.';
@@ -552,7 +552,7 @@ void main() {
         const HomeSampleTabs(
           tab: SampleTab.favorites,
           place: _place,
-          places: samplePlaces,
+          saved: samplePlace,
           query: '아메리카노',
         ),
         FavoritesSampleScreen,
