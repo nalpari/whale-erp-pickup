@@ -21,7 +21,7 @@ typedef StoreMapTarget = ({
   double? longitude,
 });
 
-// 창의 문구 — 좌표 없음 · 불러오기 실패 때 보일 것은 바뀔 수 있어 여기서만 고친다(PL-STRINF 미정 질문).
+// 창의 문구(PL-STRINF SIF-03, 2026-12-31 재영 확인 — 안내 문구는 앱대로). 고칠 때는 여기서만 고친다.
 const mapFailedText = '지도를 불러오지 못했습니다';
 const mapNoCoordinateText = '지도를 표시할 수 없습니다';
 const mapOpenKakaoText = '카카오맵에서 보기';
