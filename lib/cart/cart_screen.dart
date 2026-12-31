@@ -324,13 +324,24 @@ class _CartScreenState extends State<CartScreen> {
                 AppSpace.edge,
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
-              // 금액 버튼은 받은 높이를 다 채우므로 제 높이로 줄인다. 0원이거나 셈할 수 없는 줄이 있으면 끈다.
+              // 금액 버튼은 받은 높이를 다 채우므로 제 높이로 줄인다. 셈할 수 없는 줄이 있거나 1,000원 미만이면 끈다.
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (total != null && total > 0 && total < minPaymentAmount)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: KeepWordsText(
+                        belowMinimumMessage,
+                        textAlign: TextAlign.center,
+                        style: AppText.itemSub.copyWith(color: AppColors.alert),
+                      ),
+                    ),
                   PayButton(
                     amount: total ?? 0,
-                    onTap: total != null && total > 0 ? _pay : null,
+                    onTap: total != null && total >= minPaymentAmount
+                        ? _pay
+                        : null,
                   ),
                 ],
               ),

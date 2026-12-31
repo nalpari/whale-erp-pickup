@@ -9,6 +9,10 @@ const pickupMinutes = [0, 5, 10, 15, 20, 30];
 
 String pickupLabel(int minutes) => minutes == 0 ? '지금' : '$minutes분';
 
+/// 결제할 수 있는 가장 적은 금액(원) — 이니시스 결제창의 최소 금액이다. 서버도 같은 값으로 막는다.
+const minPaymentAmount = 1000;
+const belowMinimumMessage = '1,000원 이상부터 결제할 수 있습니다.';
+
 /// 결제 전 확인 결과(API `OrderCheckDto`, S-PYCHCK).
 class OrderCheck {
   OrderCheck.fromJson(Json j)
@@ -58,8 +62,9 @@ class OrderCheck {
           lineIssues.contains('OPTION_UNAVAILABLE'))
         '옵션을 다시 골라야 하는 메뉴가 있습니다.', // wording-check-ignore 명세 원문(S-PYCHCK)
       if (issues.contains('CART_FULL')) '장바구니가 가득 찼습니다. 최대 20개 항목까지 담을 수 있습니다.',
+      if (issues.contains('BELOW_MINIMUM_AMOUNT')) belowMinimumMessage,
+      // 0원 · 이니시스 상한(9자리) 초과는 거의 생기지 않아 한 문구로 보인다.
       if (issues.contains('ZERO_AMOUNT') ||
-          issues.contains('BELOW_MINIMUM_AMOUNT') ||
           issues.contains('ABOVE_MAXIMUM_AMOUNT'))
         '결제할 수 없는 금액입니다.',
     ];

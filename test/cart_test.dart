@@ -620,6 +620,18 @@ void main() {
       expect(find.text(ApiClient.failMessage), findsOneWidget);
     });
 
+    testWidgets('1,000원 미만이면 [결제하기]를 끄고 기준 금액을 알린다', (tester) async {
+      _routes['GET /pickup/me/cart'] = (_) =>
+          _cart(7, [_line(11, 1, '시럽', price: 800)]);
+      await openCart(tester);
+      expect(find.text('1,000원 이상부터 결제할 수 있습니다.'), findsOneWidget);
+      await tap(tester, '지금');
+      await tap(tester, '카카오페이');
+      await tap(tester, '결제하기');
+      expect(_calls, isNot(contains('POST /pickup/me/orders/check')));
+      expect(find.text('예상 픽업시간이 선택되지 않았습니다.'), findsNothing);
+    });
+
     testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {
       await tester.runAsync(() => _add(1, storeId: 7));
       _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
@@ -644,7 +656,9 @@ void main() {
       expect(find.text('로그인'), findsWidgets);
     });
 
-    testWidgets('요청사항은 처음에 「요청사항 없음」이고, 최근 목록에서 선택 · [삭제] · 다시 없음으로 되돌린다', (tester) async {
+    testWidgets('요청사항은 처음에 「요청사항 없음」이고, 최근 목록에서 선택 · [삭제] · 다시 없음으로 되돌린다', (
+      tester,
+    ) async {
       _routes['GET /pickup/me/request-notes'] = (_) => {
         'items': [
           {'requestNoteId': 3, 'note': '얼음 적게'},
