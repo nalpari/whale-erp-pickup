@@ -136,6 +136,9 @@ class _InicisWindowState extends State<InicisWindow> {
   /// 지금 불러오는 화면 주소. 하위 요청(스크립트 · 그림)의 HTTP 오류와 가른다.
   String? _currentUrl;
 
+  /// 화면이 시작되기 전에 온 HTTP 오류 주소. Android 는 오류가 `onPageStarted` 보다 먼저 온다.
+  String? _earlyHttpError;
+
   @override
   void initState() {
     super.initState();
@@ -144,7 +147,7 @@ class _InicisWindowState extends State<InicisWindow> {
       ..addJavaScriptChannel(
         _channel,
         onMessageReceived: (message) {
-          if (!_onOurPage || message.message != 'failed') return;
+          if (!mounted || !_onOurPage || message.message != 'failed') return;
           _failed('결제창을 불러오지 못했습니다.');
         },
       )
@@ -159,27 +162,36 @@ class _InicisWindowState extends State<InicisWindow> {
             return NavigationDecision.prevent;
           },
           onPageStarted: (url) {
-            _currentUrl = url;
+            if (!mounted) return;
+            _currentUrl = _same(url);
+            if (_earlyHttpError != null && _earlyHttpError == _currentUrl) {
+              _earlyHttpError = null;
+              _leave(url);
+              return;
+            }
             if (Uri.tryParse(url)?.host != Uri.tryParse(apiUrl)?.host) {
               _onOurPage = false;
             }
           },
           // 카드사 · 결제창 화면이 4xx · 5xx 를 주면 오류 화면에 머물러 나갈 수 없다 — 하위 요청이 아닌 화면 자체의 오류면
           // 끝낸다. 결제창으로 넘어간 뒤면 인증이 서버에 갔을 수 있어 결과를 묻는다.
+          // iOS 플러그인은 요청 주소를 주지 않아 Android 에서만 동작한다. iOS 는 머리줄 [닫기]로 나간다.
           onHttpError: (error) {
             final code = error.response?.statusCode ?? 0;
             final url = error.request?.uri.toString();
-            if (_ended || code < 400 || url == null || url != _currentUrl) {
-              return;
-            }
-            _leave(url);
+            if (!mounted || _ended || code < 400 || url == null) return;
+            if (_same(url) == _currentUrl) return _leave(url);
+            // 화면이 시작되기 전에 왔을 수 있다 — 시작될 때 비교한다.
+            _earlyHttpError = _same(url);
           },
           onPageFinished: (url) {
+            if (!mounted) return;
             if (_ended || !isReturnUrl(url, nextUrl: _nextUrl)) return;
             _ended = true;
             widget.onReturned();
           },
           onWebResourceError: (error) {
+            if (!mounted) return;
             // 결제창 페이지 자체를 불러오지 못했을 때만 끝낸다. 광고 · 이미지 같은 하위 요청 실패는 넘긴다.
             if (_ended || error.isForMainFrame != true) return;
             if (isIgnoredError(error.errorCode)) return;
@@ -194,11 +206,14 @@ class _InicisWindowState extends State<InicisWindow> {
 
   String? get _nextUrl => widget.fields['P_NEXT_URL'];
 
+  /// 주소를 같은 모양으로 맞춘다(오류와 화면 시작이 주는 주소의 표기가 다를 수 있다).
+  static String _same(String url) => Uri.tryParse(url)?.toString() ?? url;
+
   /// 화면을 더 보일 수 없다. 우리 결제창 페이지에서 난 오류면 결제창을 열지 못한 것이고, 인증 결과 화면이거나 결제창으로
   /// 넘어간 뒤면(iOS 는 웹뷰가 끝나면 주소 없이 온다) 인증이 서버에 갔을 수 있어 실패로 보이기 전에 결과를 묻는다
   /// — 실패로 보이면 [다른 수단으로 결제]로 두 번 결제될 수 있다.
   void _leave(String? url) {
-    if (_ended) return;
+    if (_ended || !mounted) return;
     if (_onOurPage && !isReturnUrl(url ?? '', nextUrl: _nextUrl)) {
       return _failed('결제창을 불러오지 못했습니다.');
     }

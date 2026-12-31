@@ -202,6 +202,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final o = await PaymentApi.outcome(widget.args.orderId);
       if (!mounted || attempt != _attempt) return;
       if (o.paid case final paid?) return _done(paid);
+      // 같은 주문이 다른 결제로 이미 결제됐다 — 실패가 아니다.
+      if (o.isFailed && o.code == 'ORDER_ALREADY_PAID') {
+        return setState(() => _step = _Step.unknown);
+      }
       if (o.isFailed) return _fail(o.code, o.message);
     } on ApiException {
       // 묻지 못해도 닫은 화면으로 간다. [다시 시도]가 결과를 다시 묻는다.
@@ -209,13 +213,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (mounted && attempt == _attempt) setState(() => _step = _Step.closed);
   }
 
-  Future<void> _abandon() async {
+  /// 장바구니로 돌아간다 — [주문 취소] · [다른 수단으로 결제] · 뒤로가기. 먼저 결제 대기 주문을 버리고, 버렸을 때만 간다.
+  /// 앞 결제가 그사이 승인됐을 수 있어서다 — 버리지 않고 가면 옛 장바구니로 새 주문을 만들어 두 번 결제될 수 있다.
+  /// 이미 결제된 주문이면(409 `ORDER_ALREADY_PAID`) 결과를 다시 물어 주문완료로 보낸다.
+  Future<void> _leave(PaymentExit exit) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await PaymentApi.abandon(widget.args.orderId);
-      if (mounted) appNav.close(PaymentExit.abandoned);
+      if (mounted) appNav.close(exit);
     } on ApiException catch (e) {
-      if (mounted) await appNav.alert(e.message);
+      if (!mounted) return;
+      if (e.status == 409 && e.code == 'ORDER_ALREADY_PAID') {
+        setState(() => _busy = false);
+        return _check(++_attempt);
+      }
+      await appNav.alert(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -223,7 +236,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = _step != _Step.failed && _step != _Step.unknown;
+    // 결제창 · 결제창을 여는 중 · 결과를 묻는 중에만 뒤로가기를 막는다.
+    final waiting =
+        _step == _Step.starting ||
+        _step == _Step.window ||
+        _step == _Step.checking;
     return ScreenFrame(
       screen: AppScreen.payment,
       title: switch (_step) {
@@ -247,7 +264,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             )
           : null,
       onBack: switch (_step) {
-        _Step.failed || _Step.closed => () => appNav.close(),
+        _Step.failed || _Step.closed => () => _leave(PaymentExit.abandoned),
         _Step.unknown => () => appNav.goTab(AppScreen.home),
         _ => null,
       },
@@ -284,11 +301,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
           AppButton.look(
             '다른 수단으로 결제',
             ButtonLook.active,
-            onTap: () => appNav.close(PaymentExit.otherMethod),
+            onTap: () => _leave(PaymentExit.otherMethod),
           ),
           const SizedBox(height: 8),
         ],
-        AppButton.look('주문 취소', ButtonLook.line, onTap: _abandon),
+        AppButton.look(
+          '주문 취소',
+          ButtonLook.line,
+          onTap: () => _leave(PaymentExit.abandoned),
+        ),
       ],
     );
   }
@@ -304,7 +325,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       const SizedBox(height: 48),
       AppButton.look('다시 시도', ButtonLook.pay, onTap: _start),
       const SizedBox(height: 8),
-      AppButton.look('주문 취소', ButtonLook.line, onTap: _abandon),
+      AppButton.look(
+        '주문 취소',
+        ButtonLook.line,
+        onTap: () => _leave(PaymentExit.abandoned),
+      ),
     ],
   );
 

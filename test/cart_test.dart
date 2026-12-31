@@ -966,6 +966,7 @@ void main() {
       _routes['POST /pickup/me/orders/77/payments'] = (_) => {
         'fields': {'P_MID': 'INIpayTest'},
       };
+      _routes['POST /pickup/me/orders/77/abandon'] = (_) => null;
     });
 
     Future<void> pay(WidgetTester tester) async {
@@ -1218,6 +1219,54 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(find.text('#9'), findsOneWidget);
+    });
+
+    testWidgets('장바구니로 가기 전에 주문을 버리고, 이미 결제됐으면(409) 결과를 다시 물어 주문완료로 보낸다', (
+      tester,
+    ) async {
+      var paid = false;
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => !paid
+          ? {'status': 'FAILED', 'code': 'NETWORK', 'message': '연결이 끊겼습니다.'}
+          : {
+              'status': 'PAID',
+              'order': {
+                'orderId': 77,
+                'orderNumber': 'P2612310001',
+                'pickupNumber': 11,
+                'arrivalAt': '2026-12-31T03:10:00.000Z',
+              },
+            };
+      _routes['POST /pickup/me/orders/77/abandon'] = (_) {
+        paid = true;
+        return (
+          409,
+          {'code': 'ORDER_ALREADY_PAID', 'message': '이미 결제된 주문입니다.'},
+        );
+      };
+      await pay(tester);
+      returned();
+      await tester.pumpAndSettle();
+      expect(find.text('결제에 실패했습니다'), findsOneWidget);
+      await tester.tap(find.text('다른 수단으로 결제'));
+      await tester.pumpAndSettle();
+      expect(_calls, contains('POST /pickup/me/orders/77/abandon'));
+      expect(find.text('#11'), findsOneWidget);
+      expect(find.text('결제하기'), findsNothing);
+    });
+
+    testWidgets('「결제를 마치지 않았습니다」에서 뒤로가기는 주문을 버리고 장바구니로 간다', (tester) async {
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+        'status': 'CONFIRMING',
+      };
+      await pay(tester);
+      await tester.tap(find.bySemanticsLabel('결제창 닫기'));
+      await tester.pumpAndSettle();
+      expect(find.text('결제를 마치지 않았습니다'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('결제를 처리하고 있습니다.'), findsNothing);
+      expect(_calls, contains('POST /pickup/me/orders/77/abandon'));
+      expect(find.text('결제하기'), findsOneWidget);
     });
 
     testWidgets('동의한 사이 바뀌어 주문을 만들지 못하면 확인 결과를 알린다', (tester) async {
