@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pickup/home/home_location.dart';
@@ -9,6 +10,8 @@ import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/member/member_api.dart';
 import 'package:pickup/member/member_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'fake_location.dart';
 
@@ -20,13 +23,21 @@ class _Api extends DemoMemberApi {
   bool agreed = true;
   DateTime? changedAt = DateTime(2026);
   bool fail = false;
+
+  /// 저장은 되고 답만 끊긴다.
+  bool loseAnswer = false;
   Completer<void>? holdTerms;
   Completer<void>? holdSave;
+
+  /// 서버가 답을 정한 뒤 보내기 전에 붙잡는다.
+  Completer<void>? holdConsent;
 
   @override
   Future<({bool agreed, DateTime? changedAt, String? version})>
   locationConsent() async {
     if (fail) throw MemberError.network;
+    final agreed = this.agreed;
+    await holdConsent?.future;
     return (
       agreed: agreed,
       changedAt: changedAt,
@@ -49,8 +60,19 @@ class _Api extends DemoMemberApi {
     await holdSave?.future;
     if (fail) throw MemberError.network;
     this.agreed = agreed;
+    if (loseAnswer) throw MemberError.network;
     return DateTime.now();
   }
+}
+
+/// 회원의 확인자료를 지우지 못하는 기기.
+class _NoMemberRecordsRemoval extends InMemorySharedPreferencesStore {
+  _NoMemberRecordsRemoval() : super.empty();
+
+  @override
+  Future<bool> remove(String key) => key.contains('memberRecords')
+      ? throw StateError('저장 실패')
+      : super.remove(key);
 }
 
 /// 서울 중구에 주소를 정한 적이 있고, 비회원으로 위치에 동의한 기기.
@@ -341,6 +363,103 @@ void main() {
       expect(device.reads, reads);
     });
 
+    test('저장은 되고 답만 끊겼으면 다음에 확인할 때 일시 중지를 푼다', () async {
+      await start(member: _a);
+      await LocationStore.clearRecords(_a.email);
+      await LocationStore.setPaused(true);
+      api.loseAnswer = true;
+      await expectLater(
+        locationConsent.withdraw(),
+        throwsA(isA<MemberError>()),
+      );
+      expect(await LocationStore.paused(), isTrue);
+      await locationConsent.check();
+      expect(await LocationStore.paused(), isFalse);
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isFalse);
+    });
+
+    test('그 전에 보낸 동의의 답이 늦게 와도 철회 표시를 지우지 않는다', () async {
+      await start(member: _a);
+      final hold = api.holdSave = Completer<void>();
+      final agreed = locationConsent.agree(DemoMemberApi.termsVersion);
+      await pumpEventQueue();
+      api
+        ..holdSave = null
+        ..fail = true;
+      await expectLater(
+        locationConsent.withdraw(),
+        throwsA(isA<MemberError>()),
+      );
+      api.fail = false;
+      hold.complete();
+      await agreed;
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isTrue);
+      await restart();
+      expect(locationConsent.value, isFalse);
+    });
+
+    test('저장은 되고 답만 끊긴 뒤 다른 기기에서 다시 동의하면 위치를 읽는다', () async {
+      await start(member: _a);
+      api.loseAnswer = true;
+      await expectLater(
+        locationConsent.withdraw(),
+        throwsA(isA<MemberError>()),
+      );
+      await locationConsent.check();
+      api.agreed = true;
+      await locationConsent.check();
+      expect(locationConsent.value, isTrue);
+    });
+
+    test('다시 동의하는 사이 로그아웃해도 철회 표시를 지운다', () async {
+      await failToWithdraw();
+      final hold = api.holdSave = Completer<void>();
+      final agreed = locationConsent.agree(DemoMemberApi.termsVersion);
+      await pumpEventQueue();
+      session.value = null;
+      await pumpEventQueue();
+      hold.complete();
+      await agreed;
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isFalse);
+    });
+
+    test('그 전에 보낸 확인의 답이 늦게 와도 철회 표시를 지우지 않는다', () async {
+      await start(member: _a);
+      api.agreed = false;
+      await locationConsent.check();
+      final hold = api.holdConsent = Completer<void>();
+      final checked = locationConsent.check();
+      await pumpEventQueue();
+      await locationConsent.agree(DemoMemberApi.termsVersion);
+      api.fail = true;
+      await expectLater(
+        locationConsent.withdraw(),
+        throwsA(isA<MemberError>()),
+      );
+      api.fail = false;
+      hold.complete();
+      await checked;
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isTrue);
+    });
+
+    test('먼저 보낸 철회의 답이 늦게 와도 나중 철회의 표시를 지우지 않는다', () async {
+      await start(member: _a);
+      final hold = api.holdSave = Completer<void>();
+      final first = locationConsent.withdraw();
+      await pumpEventQueue();
+      api.holdSave = null;
+      await locationConsent.agree(DemoMemberApi.termsVersion);
+      api.fail = true;
+      await expectLater(
+        locationConsent.withdraw(),
+        throwsA(isA<MemberError>()),
+      );
+      api.fail = false;
+      hold.complete();
+      await first;
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isTrue);
+    });
+
     test('다른 회원에게는 영향이 없다', () async {
       await failToWithdraw();
       await LocationStore.setPaused(false);
@@ -376,5 +495,39 @@ void main() {
     hold.complete();
     await pumpEventQueue();
     expect(homeLocation.place!.isCurrent, isTrue);
+  });
+
+  test('기기에 저장하지 못해도 철회를 서버에 저장한다', () async {
+    await start(member: _a);
+    // 동의 내력의 형식이 달라 비회원 동의의 철회가 예외로 끝난다.
+    await (await SharedPreferences.getInstance()).setString(
+      'location.history',
+      '',
+    );
+    final errors = <FlutterErrorDetails>[];
+    final onError = FlutterError.onError;
+    FlutterError.onError = errors.add;
+    addTearDown(() => FlutterError.onError = onError);
+    await locationConsent.withdraw();
+    expect(api.agreed, isFalse);
+    expect(errors, hasLength(1));
+    expect(locationConsent.value, isFalse);
+    expect(await LocationStore.records(member: _a.email), isEmpty);
+  });
+
+  test('철회를 저장한 뒤 확인자료를 파기하지 못하면 다음에 확인할 때 다시 파기한다', () async {
+    await start(member: _a);
+    await LocationStore.setPaused(true);
+    SharedPreferencesStorePlatform.instance = _NoMemberRecordsRemoval();
+    final onError = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = onError);
+    await locationConsent.withdraw();
+    expect(api.agreed, isFalse);
+    expect(await LocationStore.paused(), isTrue);
+    SharedPreferencesStorePlatform.instance =
+        InMemorySharedPreferencesStore.empty();
+    await locationConsent.check();
+    expect(await LocationStore.paused(), isFalse);
   });
 }
