@@ -34,6 +34,11 @@ class LocationConsent extends ChangeNotifier {
   /// 철회하는 중이거나 저장하지 못했다. 서버에는 동의로 되어 있어도 위치를 읽지 않는다.
   bool _stopped = false;
 
+  /// 회원마다 동의하거나 철회한 횟수. 답을 기다리는 사이 고객이 다시 바꿨는지 가린다. [_seq] 와 달리 로그아웃해도 그대로다.
+  final _changes = <String?, int>{};
+
+  int _change(String? email) => _changes[email] = (_changes[email] ?? 0) + 1;
+
   Future<bool?>? _checking;
 
   void _set(bool? value) {
@@ -80,18 +85,25 @@ class LocationConsent extends ChangeNotifier {
     const no = (agreed: false, termsChanged: false);
     final api = session.api;
     final email = member;
+    final seq = _seq;
     final String? version;
     if (email == null) {
       version = await LocationStore.agreedVersion();
     } else {
       final saved = await api.locationConsent();
+      // 답을 기다리는 사이 동의나 회원이 바뀌었으면 버릴 답이다. 기기에 저장한 것도 바꾸지 않는다.
+      if (seq != _seq) return no;
       if (!saved.agreed) {
-        // 다른 기기에서 철회했으면 이 기기의 확인자료도 파기한다(MBR-46).
+        // 철회가 저장된 것을 확인했다. 다른 기기에서 다시 동의하면 읽는다.
+        _stopped = false;
+        // 다른 기기에서 철회했거나, 이 기기의 철회가 저장되고 답만 끊겼으면 확인자료를 파기하고 일시 중지를 푼다(MBR-46).
         if (saved.changedAt != null &&
-            (await LocationStore.records(member: email)).isNotEmpty) {
+            (await LocationStore.unsavedWithdrawal(email) ||
+                (await LocationStore.records(member: email)).isNotEmpty)) {
+          if (seq != _seq) return no;
           await LocationStore.clearRecords(email);
         }
-        await LocationStore.setUnsavedWithdrawal(email, false);
+        if (seq == _seq) await LocationStore.setUnsavedWithdrawal(email, false);
         return no;
       }
       if (await LocationStore.unsavedWithdrawal(email)) return no;
@@ -107,6 +119,7 @@ class LocationConsent extends ChangeNotifier {
   Future<DateTime> agree(String version) async {
     final seq = _seq;
     final email = member;
+    final change = _change(email);
     final DateTime at;
     if (email != null) {
       at = await session.api.saveConsent(
@@ -114,7 +127,10 @@ class LocationConsent extends ChangeNotifier {
         true,
         termsVersion: version,
       );
-      await LocationStore.setUnsavedWithdrawal(email, false);
+      // 답을 기다리는 사이 철회했으면 그 표시를 유지한다. 로그아웃만 했으면 삭제한다.
+      if (change == _changes[email]) {
+        await LocationStore.setUnsavedWithdrawal(email, false);
+      }
     } else {
       at = await LocationStore.agree(version);
     }
@@ -132,27 +148,46 @@ class LocationConsent extends ChangeNotifier {
   /// 다시 로그인해도 서버에 저장하거나 다시 동의할 때까지 이 기기에서 위치를 읽지 않는다.
   Future<DateTime> withdraw() async {
     final email = member;
+    final change = _change(email);
     // 읽는 중인 위치가 확인자료를 다시 쓰지 않게 먼저 멈춘다.
     _stopped = email != null;
     _termsChanged = false;
     _set(false);
     if (email == null) return LocationStore.withdraw();
     final seq = _seq;
-    await LocationStore.setUnsavedWithdrawal(email, true);
-    if (await LocationStore.agreedVersion() != null) {
-      await LocationStore.withdraw(keepPaused: true);
-    } else {
-      await LocationStore.clearRecords(null);
-    }
+    await _onDevice(() => LocationStore.setUnsavedWithdrawal(email, true));
+    await _onDevice(() async {
+      if (await LocationStore.agreedVersion() != null) {
+        await LocationStore.withdraw(keepPaused: true);
+      } else {
+        await LocationStore.clearRecords(null);
+      }
+    });
     final at = await session.api.saveConsent(Consent.location, false);
-    await LocationStore.setUnsavedWithdrawal(email, false);
-    await LocationStore.clearRecords(email);
+    // 파기하지 못하면 철회 표시를 그대로 두어 다음에 확인할 때 다시 파기한다.
+    if (change == _changes[email]) {
+      await _onDevice(() async {
+        await LocationStore.clearRecords(email);
+        // 파기하는 사이 다시 철회했으면 그 표시다.
+        if (change != _changes[email]) return;
+        await LocationStore.setUnsavedWithdrawal(email, false);
+      });
+    }
     if (seq == _seq) {
       _stopped = false;
       // 저장하기 전에 보낸 확인의 답을 버린다.
       _set(false);
     }
     return at;
+  }
+
+  /// 기기 저장이 실패해도 서버에 철회를 저장하도록 보고만 하고 이어 간다.
+  Future<void> _onDevice(Future<void> Function() save) async {
+    try {
+      await save();
+    } catch (e, st) {
+      reportLocationError(e, st, 'LocationConsent.withdraw');
+    }
   }
 
   /// 회원 탈퇴. 읽는 중인 위치가 확인자료를 다시 쓰지 않게 먼저 멈춘다.
