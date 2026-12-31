@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-31
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니 옮기기 실패 처리와 점포 거리 · 도보 시간을 Layout 에 반영했다.
+
 ## 2026-12-30
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니(`lib/cart/`)와 `ApiException.code` 를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 즐겨찾기가 다시 받은 목록의 카드를 먼저 받은 뒤 바꾸게 했다. 구조가 그대로라 본문은 바꾸지 않았다.

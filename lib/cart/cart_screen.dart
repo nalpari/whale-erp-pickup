@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:geolocator/geolocator.dart';
+
 import '../api/api_client.dart';
+import '../home/home_location.dart';
+import '../home/home_models.dart' show distanceParts;
 import '../navigation/app_nav.dart';
 import '../navigation/screen_frame.dart';
 import '../navigation/screens.dart';
@@ -47,13 +51,20 @@ class _CartScreenState extends State<CartScreen> {
   void initState() {
     super.initState();
     cart.addListener(_onCart);
+    homeLocation.addListener(_onPlace);
     _load();
   }
 
   @override
   void dispose() {
     cart.removeListener(_onCart);
+    homeLocation.removeListener(_onPlace);
     super.dispose();
+  }
+
+  /// 기준 위치가 바뀌면 거리 · 도보 시간을 다시 그린다.
+  void _onPlace() {
+    if (mounted) setState(() {});
   }
 
   void _onCart() {
@@ -226,39 +237,86 @@ class _CartScreenState extends State<CartScreen> {
     ],
   );
 
-  Widget _store(int storeId, StoreInfo info) => Container(
-    color: Colors.white,
-    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 24, AppSpace.edge, 22),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        Tappable(
-          onTap: () => appNav.push<void>(
-            AppScreen.storeInfo,
-            args: (storeId: storeId, productId: null),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 3.5,
+  /// 기준 위치(홈과 같은 위치)에서 점포까지 거리와 도보 시간(F-CRTEDT). 위치나 점포 좌표가 없으면 null.
+  ({String distance, String? walk})? _distance(StoreInfo info) {
+    final place = homeLocation.place;
+    final lat = info.latitude;
+    final lng = info.longitude;
+    if (place == null || lat == null || lng == null) return null;
+    return distanceParts(
+      Geolocator.distanceBetween(place.lat, place.lng, lat, lng),
+    );
+  }
+
+  Widget _store(int storeId, StoreInfo info) {
+    final far = _distance(info);
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 24, AppSpace.edge, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
+            spacing: 16,
             children: [
-              KeepWordsText(info.name, style: AppText.nameLarge),
-              if (info.address case final address?)
-                KeepWordsText(address, style: AppText.itemSub),
+              Expanded(
+                child: Tappable(
+                  onTap: () => appNav.push<void>(
+                    AppScreen.storeInfo,
+                    args: (storeId: storeId, productId: null),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3.5,
+                    children: [
+                      KeepWordsText(info.name, style: AppText.nameLarge),
+                      if (info.address case final address?)
+                        KeepWordsText(address, style: AppText.itemSub),
+                    ],
+                  ),
+                ),
+              ),
+              // 디자인 가이드처럼 점포 이름 오른쪽에 거리(크게)와 도보 시간.
+              if (far != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          far.distance,
+                          style: AppText.headline.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.distance,
+                          ),
+                        ),
+                        if (far.walk case final walk?)
+                          Text(
+                            walk,
+                            style: AppText.itemSub.copyWith(
+                              color: AppColors.distance,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
-        ),
-        if (info.latitude != null && info.longitude != null)
-          InfoButton(
-            'map_fold',
-            '지도보기',
-            iconSize: 17,
-            iconColor: null,
-            onTap: () => openStoreMap(info),
-          ),
-      ],
-    ),
-  );
+          if (info.latitude != null && info.longitude != null)
+            InfoButton(
+              'map_fold',
+              '지도보기',
+              iconSize: 17,
+              iconColor: null,
+              onTap: () => openStoreMap(info),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _line(Cart c, CartLine line, {required bool last}) {
     final invalid = line.issues.contains(CartIssue.optionInvalid);

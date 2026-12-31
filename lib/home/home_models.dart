@@ -84,10 +84,16 @@ double? distanceTo(Place? place, StoreSummary s) =>
 
 /// 「58m 도보 1분」 · 「1.2km 도보 18분」. 도보 60분이 넘으면 거리만(F-STRLST).
 String distanceText(double meters) {
+  final (:distance, :walk) = distanceParts(meters);
+  return walk == null ? distance : '$distance $walk';
+}
+
+/// 거리(「58m」 · 「1.2km」)와 도보 시간(「도보 1분」, 60분이 넘으면 null)을 따로 준다. 장바구니는 두 줄로 보인다.
+({String distance, String? walk}) distanceParts(double meters) {
   final m = meters.round();
   final d = m < 1000 ? '${m}m' : '${(meters / 1000).toStringAsFixed(1)}km';
   final walk = math.max(1, (meters / 67).ceil());
-  return walk > 60 ? d : '$d 도보 $walk분';
+  return (distance: d, walk: walk > 60 ? null : '도보 $walk분');
 }
 
 /// 점포 주소에서 동 단위 주소를 뽑는다(F-STRLST).

@@ -187,6 +187,8 @@ class _AddButtonState extends State<_AddButton> {
         if (!await appNav.confirm(otherStoreMessage, ok: '담기')) return;
         out = await add(replace: true);
       }
+      // 확인창이 닫히는 움직임 중에 부른 뒤로가기는 무시되므로 움직임이 끝난 뒤에 닫는다.
+      await appNav.untilSettled();
       if (!_isCurrent) {
         if (out.notices.isNotEmpty) appNav.toast(out.notices.join('\n'));
         return;
@@ -194,7 +196,12 @@ class _AddButtonState extends State<_AddButton> {
       await appNav.back();
       if (out.notices.isNotEmpty) appNav.toast(out.notices.join('\n'));
     } on ApiException catch (e) {
-      if (mounted) await appNav.alert(e.message);
+      // 기다리는 사이 화면을 나갔어도 담지 못한 것은 알린다.
+      if (_isCurrent) {
+        await appNav.alert(e.message);
+      } else {
+        appNav.toast(e.message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
