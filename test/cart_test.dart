@@ -1153,6 +1153,70 @@ void main() {
       expect(find.text('결제 결과를 아직 확인하지 못했습니다.'), findsOneWidget);
     });
 
+    testWidgets(
+      '결제창을 닫으면 한 번 묻고, 끝나지 않았으면 새 주문으로 이어지는 버튼 없이 다시 시도 · 주문 취소만 보인다',
+      (tester) async {
+        _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+          'status': 'CONFIRMING',
+        };
+        await pay(tester);
+        await tester.tap(find.bySemanticsLabel('결제창 닫기'));
+        await tester.pumpAndSettle();
+        expect(find.text('결제를 마치지 않았습니다'), findsOneWidget);
+        expect(find.text('다시 시도'), findsOneWidget);
+        expect(find.text('다른 수단으로 결제'), findsNothing);
+        expect(find.text('주문 취소'), findsOneWidget);
+      },
+    );
+
+    testWidgets('결제창을 연 뒤의 결과 조회 404 는 실패로 보지 않고 다시 묻는다', (tester) async {
+      var asked = 0;
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => ++asked < 2
+          ? (404, {'code': 'PAYMENT_NOT_FOUND', 'message': '결제 내역이 없습니다.'})
+          : {
+              'status': 'PAID',
+              'order': {
+                'orderId': 77,
+                'orderNumber': 'P2612310001',
+                'pickupNumber': 7,
+                'arrivalAt': '2026-12-31T03:10:00.000Z',
+              },
+            };
+      await pay(tester);
+      returned();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('결제에 실패했습니다'), findsNothing);
+      expect(find.text('#7'), findsOneWidget);
+    });
+
+    testWidgets('결과를 모르는 화면에서 [다시 확인]으로 다시 묻는다', (tester) async {
+      var paid = false;
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => !paid
+          ? {'status': 'CONFIRMING'}
+          : {
+              'status': 'PAID',
+              'order': {
+                'orderId': 77,
+                'orderNumber': 'P2612310001',
+                'pickupNumber': 9,
+                'arrivalAt': '2026-12-31T03:10:00.000Z',
+              },
+            };
+      await pay(tester);
+      returned();
+      for (var i = 0; i < 32; i++) {
+        await tester.pump(const Duration(seconds: 2));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('결제 결과를 아직 확인하지 못했습니다.'), findsOneWidget);
+      paid = true;
+      await tester.tap(find.text('다시 확인'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('#9'), findsOneWidget);
+    });
+
     testWidgets('동의한 사이 바뀌어 주문을 만들지 못하면 확인 결과를 알린다', (tester) async {
       _routes['POST /pickup/me/orders'] = (_) => (
         409,

@@ -3,11 +3,12 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../api/api_client.dart';
+import '../navigation/app_nav.dart';
 
 /// 결제창. [fields] 를 이니시스 결제 JS 에 넘기고, 인증 결과 화면(P_NEXT_URL)을 다 불러오면 [onReturned] 를,
 /// 결제창을 불러오지 못하면 [onFailed] 를 부른다.
@@ -97,12 +98,11 @@ Future<bool> openPayApp(String url) async {
     if (Platform.isAndroid) {
       return await _payApp.invokeMethod<bool>('open', {'url': url}) ?? false;
     }
-    return await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
+    // 받은 주소를 그대로 넘긴다 — Uri 로 바꾸면 ispmobile://TID=… 의 거래번호가 소문자로 바뀐다.
+    return await launchUrlString(url, mode: LaunchMode.externalApplication);
   } on Object catch (e) {
-    debugPrint('openPayApp: $e');
+    // 주소에 거래번호가 있어 기기 로그에 남기지 않는다.
+    debugPrint('openPayApp: ${e.runtimeType}');
     return false;
   }
 }
@@ -133,6 +133,9 @@ class _InicisWindowState extends State<InicisWindow> {
   /// 받지 않는다 — 다른 페이지가 같은 이름을 불러 결제를 실패로 끝내지 못하게.
   bool _onOurPage = true;
 
+  /// 지금 불러오는 화면 주소. 하위 요청(스크립트 · 그림)의 HTTP 오류와 가른다.
+  String? _currentUrl;
+
   @override
   void initState() {
     super.initState();
@@ -156,9 +159,20 @@ class _InicisWindowState extends State<InicisWindow> {
             return NavigationDecision.prevent;
           },
           onPageStarted: (url) {
+            _currentUrl = url;
             if (Uri.tryParse(url)?.host != Uri.tryParse(apiUrl)?.host) {
               _onOurPage = false;
             }
+          },
+          // 카드사 · 결제창 화면이 4xx · 5xx 를 주면 오류 화면에 머물러 나갈 수 없다 — 하위 요청이 아닌 화면 자체의 오류면
+          // 끝낸다. 결제창으로 넘어간 뒤면 인증이 서버에 갔을 수 있어 결과를 묻는다.
+          onHttpError: (error) {
+            final code = error.response?.statusCode ?? 0;
+            final url = error.request?.uri.toString();
+            if (_ended || code < 400 || url == null || url != _currentUrl) {
+              return;
+            }
+            _leave(url);
           },
           onPageFinished: (url) {
             if (_ended || !isReturnUrl(url, nextUrl: _nextUrl)) return;
@@ -171,12 +185,7 @@ class _InicisWindowState extends State<InicisWindow> {
             if (isIgnoredError(error.errorCode)) return;
             // 인증 결과 화면을 받다 끊겼으면 서버는 이미 승인했을 수 있다 — 실패로 두면 [다른 수단으로 결제]로
             // 두 번 결제될 수 있어 결과를 묻는다.
-            if (isReturnUrl(error.url ?? '', nextUrl: _nextUrl)) {
-              _ended = true;
-              widget.onReturned();
-              return;
-            }
-            _failed('결제창을 불러오지 못했습니다.');
+            _leave(error.url);
           },
         ),
       );
@@ -185,8 +194,20 @@ class _InicisWindowState extends State<InicisWindow> {
 
   String? get _nextUrl => widget.fields['P_NEXT_URL'];
 
-  void _failed(String message) {
+  /// 화면을 더 보일 수 없다. 우리 결제창 페이지에서 난 오류면 결제창을 열지 못한 것이고, 인증 결과 화면이거나 결제창으로
+  /// 넘어간 뒤면(iOS 는 웹뷰가 끝나면 주소 없이 온다) 인증이 서버에 갔을 수 있어 실패로 보이기 전에 결과를 묻는다
+  /// — 실패로 보이면 [다른 수단으로 결제]로 두 번 결제될 수 있다.
+  void _leave(String? url) {
     if (_ended) return;
+    if (_onOurPage && !isReturnUrl(url ?? '', nextUrl: _nextUrl)) {
+      return _failed('결제창을 불러오지 못했습니다.');
+    }
+    _ended = true;
+    widget.onReturned();
+  }
+
+  void _failed(String message) {
+    if (_ended || !mounted) return;
     _ended = true;
     widget.onFailed(message);
   }
@@ -202,6 +223,13 @@ class _InicisWindowState extends State<InicisWindow> {
   }
 
   Future<void> _prepare() async {
+    // 결제창의 확인 · 안내 창(취소 확인 등)을 앱의 팝업으로 보인다 — iOS 웹뷰는 처리기가 없으면 띄우지 않는다.
+    await _web.setOnJavaScriptAlertDialog(
+      (request) => appNav.alert(request.message),
+    );
+    await _web.setOnJavaScriptConfirmDialog(
+      (request) => appNav.confirm(request.message),
+    );
     final platform = _web.platform;
     if (platform is AndroidWebViewController) {
       // 결과 주소가 https 여도 결제창 안의 카드사 화면이 섞인 콘텐츠를 쓸 수 있다 — 이니시스 매뉴얼이 Android 웹뷰에
