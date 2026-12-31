@@ -34,8 +34,10 @@ class LocationConsent extends ChangeNotifier {
   /// 철회하는 중이거나 저장하지 못했다. 서버에는 동의로 되어 있어도 위치를 읽지 않는다.
   bool _stopped = false;
 
-  /// 동의하거나 철회한 횟수. 답을 기다리는 사이 고객이 다시 바꿨는지 가린다. [_seq] 와 달리 로그아웃해도 그대로다.
-  int _changes = 0;
+  /// 회원마다 동의하거나 철회한 횟수. 답을 기다리는 사이 고객이 다시 바꿨는지 가린다. [_seq] 와 달리 로그아웃해도 그대로다.
+  final _changes = <String?, int>{};
+
+  int _change(String? email) => _changes[email] = (_changes[email] ?? 0) + 1;
 
   Future<bool?>? _checking;
 
@@ -98,9 +100,10 @@ class LocationConsent extends ChangeNotifier {
         if (saved.changedAt != null &&
             (await LocationStore.unsavedWithdrawal(email) ||
                 (await LocationStore.records(member: email)).isNotEmpty)) {
+          if (seq != _seq) return no;
           await LocationStore.clearRecords(email);
         }
-        await LocationStore.setUnsavedWithdrawal(email, false);
+        if (seq == _seq) await LocationStore.setUnsavedWithdrawal(email, false);
         return no;
       }
       if (await LocationStore.unsavedWithdrawal(email)) return no;
@@ -115,8 +118,8 @@ class LocationConsent extends ChangeNotifier {
   /// 화면에 보인 약관 [version] 에 동의한다. 저장한 시각을 준다.
   Future<DateTime> agree(String version) async {
     final seq = _seq;
-    final change = ++_changes;
     final email = member;
+    final change = _change(email);
     final DateTime at;
     if (email != null) {
       at = await session.api.saveConsent(
@@ -125,7 +128,7 @@ class LocationConsent extends ChangeNotifier {
         termsVersion: version,
       );
       // 답을 기다리는 사이 철회했으면 그 표시를 지우지 않는다. 로그아웃만 했으면 지운다.
-      if (change == _changes) {
+      if (change == _changes[email]) {
         await LocationStore.setUnsavedWithdrawal(email, false);
       }
     } else {
@@ -145,7 +148,7 @@ class LocationConsent extends ChangeNotifier {
   /// 다시 로그인해도 서버에 저장하거나 다시 동의할 때까지 이 기기에서 위치를 읽지 않는다.
   Future<DateTime> withdraw() async {
     final email = member;
-    final change = ++_changes;
+    final change = _change(email);
     // 읽는 중인 위치가 확인자료를 다시 쓰지 않게 먼저 멈춘다.
     _stopped = email != null;
     _termsChanged = false;
@@ -162,9 +165,11 @@ class LocationConsent extends ChangeNotifier {
     });
     final at = await session.api.saveConsent(Consent.location, false);
     // 파기하지 못하면 철회 표시를 그대로 두어 다음에 확인할 때 다시 파기한다.
-    if (change == _changes) {
+    if (change == _changes[email]) {
       await _onDevice(() async {
         await LocationStore.clearRecords(email);
+        // 파기하는 사이 다시 철회했으면 그 표시다.
+        if (change != _changes[email]) return;
         await LocationStore.setUnsavedWithdrawal(email, false);
       });
     }

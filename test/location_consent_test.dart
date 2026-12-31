@@ -75,6 +75,19 @@ class _NoMemberRecordsRemoval extends InMemorySharedPreferencesStore {
       : super.remove(key);
 }
 
+/// 회원의 확인자료를 지우는 동안 [hold] 로 붙잡는 기기.
+class _SlowMemberRecordsRemoval extends InMemorySharedPreferencesStore {
+  _SlowMemberRecordsRemoval() : super.empty();
+
+  Completer<void>? hold = Completer<void>();
+
+  @override
+  Future<bool> remove(String key) async {
+    if (key.contains('memberRecords')) await hold?.future;
+    return super.remove(key);
+  }
+}
+
 /// 서울 중구에 주소를 정한 적이 있고, 비회원으로 위치에 동의한 기기.
 const _device = {
   'location.agreed': true,
@@ -458,6 +471,46 @@ void main() {
       hold.complete();
       await first;
       expect(await LocationStore.unsavedWithdrawal(_a.email), isTrue);
+    });
+
+    test('다시 동의하는 사이 다른 회원으로 바꿔 철회해도 앞 회원의 철회 표시를 지운다', () async {
+      await failToWithdraw();
+      final hold = api.holdSave = Completer<void>();
+      final agreed = locationConsent.agree(DemoMemberApi.termsVersion);
+      await pumpEventQueue();
+      api.holdSave = null;
+      session.value = _b;
+      await pumpEventQueue();
+      await locationConsent.withdraw();
+      hold.complete();
+      await agreed;
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isFalse);
+    });
+
+    test('확인자료를 파기하는 사이 다시 동의하고 철회해도 철회 표시를 지우지 않는다', () async {
+      for (final first in [
+        () => locationConsent.withdraw(),
+        () {
+          api.agreed = false;
+          return locationConsent.check();
+        },
+      ]) {
+        await start(member: _a);
+        final store = _SlowMemberRecordsRemoval();
+        SharedPreferencesStorePlatform.instance = store;
+        final done = first();
+        await pumpEventQueue();
+        await locationConsent.agree(DemoMemberApi.termsVersion);
+        api.fail = true;
+        await expectLater(
+          locationConsent.withdraw(),
+          throwsA(isA<MemberError>()),
+        );
+        api.fail = false;
+        store.hold!.complete();
+        await done;
+        expect(await LocationStore.unsavedWithdrawal(_a.email), isTrue);
+      }
     });
 
     test('다른 회원에게는 영향이 없다', () async {
