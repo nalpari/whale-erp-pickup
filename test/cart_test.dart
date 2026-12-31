@@ -22,6 +22,12 @@ final _bodies = <Object?>[];
 /// 경로마다 돌려줄 값. 함수면 요청 본문을 받아 응답을 만든다. ApiException 꼴은 (상태, 본문)이다.
 late Map<String, Object? Function(Object? body)> _routes;
 
+/// 경로마다 답을 늦출 시간.
+final _delays = <String, Duration>{};
+
+/// HTML 로 답하는 경로(점검 화면처럼 200 인데 JSON 이 아님).
+final _html = <String>{};
+
 void _useApi() {
   api = ApiClient(
     'http://t',
@@ -30,6 +36,10 @@ void _useApi() {
       _calls.add(key);
       final body = req.body.isEmpty ? null : jsonDecode(req.body);
       _bodies.add(body);
+      if (_delays[key] case final d?) await Future<void>.delayed(d);
+      if (_html.contains(key)) {
+        return http.Response('<html>maintenance</html>', 200);
+      }
       final route = _routes[key];
       if (route == null) return http.Response('{}', 404);
       final res = route(body);
@@ -115,6 +125,8 @@ void main() {
   setUp(() {
     _calls.clear();
     _bodies.clear();
+    _delays.clear();
+    _html.clear();
     _routes = {'POST /pickup/cart/check': _checked};
     _useApi();
   });
@@ -351,6 +363,15 @@ void main() {
       _routes['PUT /pickup/me/cart'] = (_) => (429, {'message': '잠시 뒤에'});
       await cart.memberChanged(member: true);
       expect(await _device(), isNotNull);
+      // 점검 화면(200 HTML) · 앞단의 403(코드 없음)은 서버로 옮기지 못한 것이라 유지한다.
+      _html.add('PUT /pickup/me/cart');
+      await expectLater(cart.open(), throwsA(isA<ApiException>()));
+      expect(await _device(), isNotNull);
+      _html.clear();
+      _routes['PUT /pickup/me/cart'] = (_) => (403, {'message': 'Forbidden'});
+      await expectLater(cart.open(), throwsA(isA<ApiException>()));
+      expect(await _device(), isNotNull);
+      // 서버가 오류 코드를 붙여 거절하면 버린다.
       _routes['PUT /pickup/me/cart'] = (_) =>
           (409, {'code': 'X', 'message': '처리하지 못했습니다.'});
       await cart.open();
@@ -380,12 +401,12 @@ void main() {
   });
 
   group('화면', () {
-    Future<void> openCart(WidgetTester tester) async {
+    Future<void> openCart(WidgetTester tester, {bool guest = false}) async {
       tester.view
         ..physicalSize = const Size(1170, 2532)
         ..devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(memberApp());
+      await tester.pumpWidget(guest ? guestApp() : memberApp());
       await tester.pumpAndSettle();
       appNav.push<void>(AppScreen.cart);
       await tester.pumpAndSettle();
@@ -493,6 +514,73 @@ void main() {
       expect(_calls, contains('DELETE /pickup/me/cart/items/11'));
       expect(find.text('아메리카노'), findsNothing);
       expect(find.text('라떼'), findsOneWidget);
+    });
+
+    testWidgets('비회원이 고치는 동안 서버 답이 늦어도 목록을 그대로 보인다', (tester) async {
+      await tester.runAsync(() async {
+        await _add(1, quantity: 1);
+        await _add(2);
+      });
+      _routes.addAll(info);
+      await openCart(tester, guest: true);
+      expect(find.text('메뉴1'), findsOneWidget);
+      _delays['POST /pickup/cart/check'] = const Duration(milliseconds: 500);
+      await tester.tap(find.bySemanticsLabel(RegExp('더하기')).last);
+      await tester.pump(const Duration(milliseconds: 250));
+      // 답을 기다리는 동안에도 연결 실패 안내 대신 앞의 목록이 보인다.
+      expect(find.text(ApiClient.offlineMessage), findsNothing);
+      expect(find.text('메뉴1'), findsOneWidget);
+      // 늦춘 답이 모두 오게 시간을 넘긴다.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('메뉴1'), findsOneWidget);
+      _delays.clear();
+    });
+
+    testWidgets('다른 점포로 바꿔 담을 때 서버가 빨리 답해도 메뉴 상세를 닫는다', (tester) async {
+      var replaced = false;
+      _routes['GET /pickup/stores/8/menus/5'] = (_) => <String, Object?>{
+        'name': '말차라떼',
+        'description': null,
+        'imageUrl': null,
+        'badges': <Object>[],
+        'priceAmount': 5000,
+        'listPriceAmount': null,
+        'isSoldOut': false,
+        'isOpen': true,
+        'optionSets': <Object>[],
+      };
+      _routes['POST /pickup/me/cart/items'] = (body) {
+        if ((body! as Map)['replaceOtherStore'] != true) {
+          return (
+            409,
+            {'code': 'CART_OTHER_STORE', 'message': otherStoreMessage},
+          );
+        }
+        replaced = true;
+        return _cart(8, [_line(31, 5, '말차라떼', price: 5000)]);
+      };
+      tester.view
+        ..physicalSize = const Size(1170, 2532)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(memberApp());
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.menuDetail, args: (storeId: 8, productId: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('5,000원 장바구니 담기'));
+      await tester.pumpAndSettle();
+      expect(find.text(otherStoreMessage), findsOneWidget);
+      // 확인창이 닫히는 움직임(약 200ms) 중에 답이 오게 한다. 시계를 한 프레임씩 넘긴다.
+      _delays['POST /pickup/me/cart/items'] = const Duration(milliseconds: 60);
+      await tester.tap(find.text('담기'));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(replaced, isTrue);
+      // 확인창이 닫히는 동안 답이 와도 메뉴 상세는 닫힌다.
+      expect(find.text('5,000원 장바구니 담기'), findsNothing);
     });
   });
   group('결제하기', () {

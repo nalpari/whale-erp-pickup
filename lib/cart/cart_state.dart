@@ -185,12 +185,12 @@ class CartState extends ChangeNotifier {
     }
     final next = Cart(storeId: storeId, lines: lines);
     await _writeDevice(next);
-    _set(next);
-    // 가격을 채운다. 실패해도 담은 것은 저장돼 있어 넘긴다.
+    // 가격을 받은 뒤에 알린다 — 가격 없는 장바구니를 먼저 알리면 열려 있는 장바구니 화면이 연결 실패로 바뀐다.
+    // 받지 못하면 담은 것은 저장돼 있으니 가격 없이 알리고 넘긴다(장바구니를 열 때 다시 묻는다).
     try {
       await _open();
     } on ApiException {
-      // 장바구니를 열 때 다시 묻는다.
+      _set(next);
     }
     return (
       otherStore: false,
@@ -263,9 +263,15 @@ class CartState extends ChangeNotifier {
     final notice = device(lines, i);
     final next = Cart(storeId: saved.storeId, lines: lines);
     await _writeDevice(next);
-    _set(next);
-    if (next.isEmpty) return Cart.empty;
-    final priced = await _open();
+    if (next.isEmpty) return _set(Cart.empty);
+    // 가격을 받은 뒤에 알린다. 받지 못하면 가격 없이 알리고(화면은 다시 시도) 실패를 올린다.
+    final Cart priced;
+    try {
+      priced = await _open();
+    } on ApiException {
+      _set(next);
+      rethrow;
+    }
     _pending.removeAll(priced.notices);
     return priced.withNotices([?notice, ...priced.notices]);
   });
@@ -281,14 +287,18 @@ class CartState extends ChangeNotifier {
       _set(c.quiet);
       return c.notices;
     } on ApiException catch (e) {
-      // 연결 실패 · 서버 오류 · 시간 초과 · 요청 많음처럼 잠깐인 실패만 유지하고 다시 옮긴다. 서버가 거절한 것(400 등)은
-      // 다시 보내도 같아 버린다 — 유지하면 회원 담기가 늘 먼저 옮기려다 막힌다. 401 은 접속이 끝난 것이라 회원 쪽이 처리한다.
-      final transient =
-          e.status == 0 ||
-          e.status >= 500 ||
-          e.status == 408 ||
-          e.status == 429;
-      if (transient || e.status == 401) rethrow;
+      // 서버가 요청을 거절한 것이 확실할 때만 버린다 — 요청 검사 실패(400)이거나, 서버 오류 코드를 붙인 4xx 다. 다시 보내도
+      // 같아서 유지하면 회원 담기가 늘 먼저 옮기려다 막힌다. 그 밖(연결 실패 · 5xx · 점검 화면 · 앞단의 403 · 404 등)은
+      // 서버로 옮기지 못한 것이라 유지하고 다시 옮긴다. 401 은 접속이 끝난 것이라 회원 쪽이 처리한다.
+      final rejected =
+          e.status == 400 ||
+          (e.code != null &&
+              e.status >= 400 &&
+              e.status < 500 &&
+              e.status != 401 &&
+              e.status != 408 &&
+              e.status != 429);
+      if (!rejected) rethrow;
       await _clearDevice();
       return const [];
     }
