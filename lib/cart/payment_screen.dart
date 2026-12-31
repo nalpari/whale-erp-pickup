@@ -171,7 +171,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
         _ => null,
       },
       child: switch (_step) {
-        _Step.window => paymentWindow(_fields!, _returned),
+        _Step.window => paymentWindow(
+          _fields!,
+          onReturned: _returned,
+          onFailed: (message) => _fail(null, message),
+        ),
         _Step.starting ||
         _Step.checking => _Checking(checking: _step == _Step.checking),
         _Step.failed => _failed(),

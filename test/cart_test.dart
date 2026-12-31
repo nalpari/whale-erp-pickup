@@ -666,7 +666,7 @@ void main() {
       };
       await tap(tester, '동의하고 결제');
       expect(_calls, contains('POST /pickup/me/orders'));
-      expect(find.text('결제창은 준비 중입니다.'), findsOneWidget);
+      expect(find.text('결제창'), findsOneWidget);
     });
 
     testWidgets('결제 전 확인에 걸리면 모두 한 번에 알리고, 짧아진 픽업시간은 풀고 줄에 표시한다', (
@@ -789,7 +789,7 @@ void main() {
 
     setUp(() {
       final before = paymentWindow;
-      paymentWindow = (fields, onReturned) {
+      paymentWindow = (fields, {required onReturned, required onFailed}) {
         returned = onReturned;
         return Center(child: Text('결제창 ${fields['P_MID']}'));
       };
