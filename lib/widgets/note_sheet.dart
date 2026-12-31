@@ -214,22 +214,6 @@ class _WriteSheetState extends State<_WriteSheet> {
 
   String get _note => _text.text.trim();
 
-  /// 넘치면 앞 80 코드 포인트까지만 남긴다(한 번에 붙여 넣어도 자른다).
-  static TextEditingValue _limitRunes(
-    TextEditingValue old,
-    TextEditingValue next,
-  ) {
-    final runes = next.text.runes;
-    if (runes.length <= _max) return next;
-    // 이미 80자면 더 넣지 않는다 — 가운데에 넣어도 맨 끝 글자가 지워지지 않게.
-    if (old.text.runes.length >= _max) return old;
-    final text = String.fromCharCodes(runes.take(_max));
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-
   @override
   void dispose() {
     _text.dispose();
@@ -281,7 +265,9 @@ class _WriteSheetState extends State<_WriteSheet> {
                 inputFormatters: [
                   FilteringTextInputFormatter.singleLineFormatter,
                   // 서버와 같게 코드 포인트로 센다 — 이모지는 보이는 한 글자가 여러 코드 포인트다.
-                  TextInputFormatter.withFunction(_limitRunes),
+                  TextInputFormatter.withFunction(
+                    (old, next) => limitNote(old, next, _max),
+                  ),
                 ],
                 onChanged: (_) => setState(() => _missing = false),
               ),
@@ -316,4 +302,37 @@ class _WriteSheetState extends State<_WriteSheet> {
       ),
     );
   }
+}
+
+/// 넘치면 새로 넣은 글만 남는 자리만큼 자른다. 앞뒤 글은 그대로 둬서, 가운데에 넣어도 끝 글자가 지워지지 않고
+/// 선택한 글을 더 긴 글로 바꿔 붙여 넣어도 자리만큼 들어간다.
+@visibleForTesting
+TextEditingValue limitNote(
+  TextEditingValue old,
+  TextEditingValue next,
+  int max,
+) {
+  final n = next.text.runes.toList();
+  if (n.length <= max) return next;
+  final o = old.text.runes.toList();
+  var head = 0;
+  while (head < o.length && head < n.length && o[head] == n[head]) {
+    head++;
+  }
+  var tail = 0;
+  while (tail < o.length - head &&
+      tail < n.length - head &&
+      o[o.length - 1 - tail] == n[n.length - 1 - tail]) {
+    tail++;
+  }
+  final inserted = n.sublist(head, n.length - tail);
+  final kept = o.length - (o.length - head - tail);
+  final room = (max - kept).clamp(0, inserted.length);
+  final before = String.fromCharCodes(o.sublist(0, head));
+  final put = String.fromCharCodes(inserted.take(room));
+  final text = before + put + String.fromCharCodes(o.sublist(o.length - tail));
+  return TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: before.length + put.length),
+  );
 }

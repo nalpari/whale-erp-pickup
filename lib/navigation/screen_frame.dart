@@ -31,6 +31,8 @@ class ScreenFrame extends StatelessWidget {
     this.dirty = false,
     this.busy = false,
     this.busyMessage,
+    this.holdBack = false,
+    this.onBack,
     this.action,
     this.background = AppColors.page,
     this.bottom,
@@ -58,6 +60,12 @@ class ScreenFrame extends StatelessWidget {
   final bool dirty;
   final bool busy;
   final String? busyMessage;
+
+  /// 누르기는 받고 뒤로가기만 막는다(PG 결제창 · 결제 확인 중, NAV-08). 누르면 [busyMessage] 토스트다.
+  final bool holdBack;
+
+  /// 바로 전 화면이 아닌 곳으로 가는 뒤로가기(NAV-08 결제 실패 → 장바구니). 흐름 끝 화면에서 쓴다.
+  final VoidCallback? onBack;
   final Widget? action;
   final Color background;
 
@@ -75,8 +83,9 @@ class ScreenFrame extends StatelessWidget {
     return BackScope(
       screen: screen,
       dirty: dirty,
-      busy: busy,
+      busy: busy || holdBack,
       busyMessage: busyMessage,
+      onBack: onBack,
       child: Scaffold(
         backgroundColor: background,
         extendBodyBehindAppBar: overPhoto,

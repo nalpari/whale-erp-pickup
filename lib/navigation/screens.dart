@@ -26,6 +26,10 @@ enum AppScreen {
   search(ScreenKind.sub, '검색하기', fallback: home),
   cart(ScreenKind.sub, '장바구니', fallback: home),
   optionChange(ScreenKind.popup, '옵션변경', fallback: home),
+  // 결제창 · 결제 확인 · 결제 실패(NAV-08). ← 없이 뒤로가기는 결제 확인 중에는 막고, 실패면 장바구니다.
+  payment(ScreenKind.flowEnd, '결제', fallback: home),
+  // 바로 열었을 때 갈 주문 상세는 아직 없어 홈이다(NAV-15).
+  orderDone(ScreenKind.flowEnd, '주문 완료', fallback: home),
   addressSearch(ScreenKind.popup, '주소검색', fallback: home);
 
   const AppScreen(this.kind, this.title, {this.fallback});

@@ -1,10 +1,13 @@
 package kr.co.whaleerp.pickup
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -13,6 +16,16 @@ import android.os.SystemClock
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.net.URISyntaxException
+
+/** intent:// 가 아닌 결제 앱 주소의 패키지(이니시스 매뉴얼 「앱 웹뷰 연동」). 앱이 없으면 이 패키지로 마켓을 연다. */
+private val payAppPackages = mapOf(
+    "ispmobile" to "kvp.jjy.MispAndroid320",
+    "kftc-bankpay" to "com.kftc.bankpay.android",
+    "kakaotalk" to "com.kakao.talk",
+    "supertoss" to "viva.republica.toss",
+    "naversearchapp" to "com.nhn.android.search",
+)
 
 class MainActivity : FlutterActivity() {
     // 진행 중인 위치 요청을 끝내는 함수들. 화면이 끝나면 모두 부른다.
@@ -28,6 +41,45 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kr.co.whaleerp.pickup/payapp")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "open") return@setMethodCallHandler result.notImplemented()
+                result.success(openPayApp(call.argument<String>("url") ?: ""))
+            }
+    }
+
+    /**
+     * 결제창이 부른 카드사 · 간편결제 앱 주소(intent:// · ispmobile:// 등)를 연다(이니시스 매뉴얼 「앱 웹뷰 연동」).
+     * 앱이 없으면 intent 의 패키지로 마켓을 연다. 못 열면 false.
+     * 다른 앱의 내부 화면을 열지 못하게 BROWSABLE 로만 열고 component · selector 는 지운다.
+     */
+    private fun openPayApp(url: String): Boolean {
+        // 읽은 intent 를 그대로 실행하지 않는다 — 주소(data)와 패키지만 꺼내 새 ACTION_VIEW 를 만든다.
+        // 결제창이 넣은 액션 · 부가 데이터 · 대상 화면 · 권한 플래그는 쓰지 않는다.
+        val parsed = try {
+            if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+            else Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        } catch (e: URISyntaxException) {
+            return false
+        }
+        val data = parsed.data ?: return false
+        val intent = Intent(Intent.ACTION_VIEW, data).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            parsed.`package`?.let { setPackage(it) }
+        }
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            // intent:// 는 패키지를 싣고 오고, ispmobile:// 같은 앱 주소는 이니시스 매뉴얼의 패키지로 마켓을 연다.
+            val pkg = parsed.`package` ?: payAppPackages[data.scheme] ?: return false
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+                true
+            } catch (e: ActivityNotFoundException) {
+                false
+            }
+        }
     }
 
     override fun onDestroy() {

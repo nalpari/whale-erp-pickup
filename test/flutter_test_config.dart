@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
+import 'package:flutter/widgets.dart';
 import 'package:pickup/cart/cart_state.dart';
+import 'package:pickup/cart/payment_window.dart';
 import 'package:pickup/favorites/favorite_state.dart';
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
@@ -34,6 +36,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       ),
     );
     cart.reset();
+    // 시험에는 웹뷰가 없어 결제창을 가짜로 둔다.
+    paymentWindow = (fields, {required onReturned, required onFailed}) =>
+        const Text('결제창');
   });
   await testMain();
 }

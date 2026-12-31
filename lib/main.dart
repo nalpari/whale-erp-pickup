@@ -5,6 +5,8 @@ import 'api/api_client.dart';
 import 'cart/cart_screen.dart';
 import 'cart/cart_state.dart';
 import 'cart/option_change_screen.dart';
+import 'cart/order_done_screen.dart';
+import 'cart/payment_screen.dart';
 import 'design/design_switch.dart';
 import 'favorites/favorite_state.dart';
 import 'home/address_search_screen.dart';
@@ -110,6 +112,8 @@ class _PickupAppState extends State<PickupApp> {
     AppScreen.addressSearch => const AddressSearchScreen(),
     AppScreen.cart => const CartScreen(),
     AppScreen.optionChange => OptionChangeScreen(args! as OptionChangeArgs),
+    AppScreen.payment => PaymentScreen(args! as PaymentArgs),
+    AppScreen.orderDone => OrderDoneScreen(args! as OrderDoneArgs),
   };
 
   @override

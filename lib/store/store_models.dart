@@ -161,7 +161,8 @@ class StoreInfo {
       amenities = [
         for (final a in j['amenities'] as List) (a as Json)['label'] as String,
       ],
-      snsUrl = j['snsUrl'] as String?;
+      snsUrl = j['snsUrl'] as String?,
+      minPickupMinutes = j['minPickupMinutes'] as int?;
 
   final int storeId;
   final String name;
@@ -180,6 +181,9 @@ class StoreInfo {
   /// 편의시설 한글 이름(목록 순서).
   final List<String> amenities;
   final String? snsUrl;
+
+  /// 점포의 지금 도착 최소 시간(분). 장바구니가 여섯 칸 중 이 값 이상만 보인다(F-PCKREQ). 옛 서버면 null.
+  final int? minPickupMinutes;
 }
 
 /// 옵션 하나.

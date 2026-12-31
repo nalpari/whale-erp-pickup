@@ -30,9 +30,11 @@ import '../widgets/store_list.dart' show InfoButton;
 import 'cart_models.dart';
 import 'cart_state.dart';
 import 'order_api.dart';
+import 'payment_api.dart';
+import 'payment_screen.dart';
 
 /// 장바구니(F-CRTEDT) — 점포 · 담은 메뉴(수량 · 옵션변경 · 삭제) · [메뉴추가] · 예상 픽업시간 · 요청사항(F-PCKREQ) · 결제수단과
-/// [결제하기](F-PAYMNT · S-PYCHCK). 결제창은 다음 단계에서 붙인다.
+/// [결제하기](F-PAYMNT · S-PYCHCK)와 결제(S-PYAPPR · S-PYFAIL).
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
@@ -133,7 +135,15 @@ class _CartScreenState extends State<CartScreen> {
     _infoOf = id;
     try {
       final info = await StoreApi.info(id);
-      if (mounted) setState(() => _info = (id: id, info: info));
+      if (!mounted) return;
+      setState(() {
+        _info = (id: id, info: info);
+        // 장바구니를 열 때부터 고를 수 있는 픽업시간만 보인다. 결제 전 확인이 새로 알려 주면 그 값이 먼저다.
+        if (info.minPickupMinutes case final min? when _min?.storeId != id) {
+          _min = (storeId: id, min: min);
+          if ((_minutes ?? min) < min) _minutes = null;
+        }
+      });
     } on ApiException {
       if (_infoOf == id) _infoOf = null;
     }
@@ -246,6 +256,11 @@ class _CartScreenState extends State<CartScreen> {
   /// 선택하지 않은 것을 알리고 그 영역으로 옮긴다(S-PRTIME · S-PYAPPR).
   Future<void> _ask(String message, GlobalKey section) async {
     await appNav.alert(message);
+    await _moveTo(section);
+  }
+
+  /// 그 영역이 보이게 옮긴다.
+  Future<void> _moveTo(GlobalKey section) async {
     final at = section.currentContext;
     if (at == null || !at.mounted) return;
     await Scrollable.ensureVisible(
@@ -257,7 +272,7 @@ class _CartScreenState extends State<CartScreen> {
 
   /// [결제하기](S-PYCHCK) — 앱이 먼저 선택을 확인하고, 서버가 점포 · 메뉴 · 가격을 다시 확인한 뒤 취소 제한 동의를 받는다.
   Future<void> _pay() async {
-    // 확인을 기다리는 동안 다시 눌러도 한 번만 보낸다(다음 단계에서는 주문을 만든다).
+    // 확인 · 주문 만들기를 기다리는 동안 다시 눌러도 한 번만 보낸다.
     if (_busy) return;
     if (_minutes == null) {
       return _ask('예상 픽업시간이 선택되지 않았습니다.', _timeKey);
@@ -273,45 +288,14 @@ class _CartScreenState extends State<CartScreen> {
     setState(() => _busy = true);
     try {
       final sent = cart.value;
-      final check = await OrderApi.check(
-        OrderApi.requestOf(sent, minutes: _minutes!, note: _note),
-      );
+      final request = OrderApi.requestOf(sent, minutes: _minutes!, note: _note);
+      final check = await OrderApi.check(request);
       if (!mounted) return;
-      final timeGone = check.issues.contains('PICKUP_MINUTES_UNAVAILABLE');
-      setState(() {
-        _min = (storeId: sent.storeId!, min: check.minPickupMinutes);
-        if (timeGone) _minutes = null;
-      });
-      if (!check.isOrderable) {
-        // 가격 · 지워진 메뉴를 바로잡게 장바구니를 다시 연다. 실패해도 확인 결과는 알린다.
-        var notices = const <String>[];
-        try {
-          notices = (await cart.open()).notices;
-        } on Object catch (e, st) {
-          // 다음에 열 때 다시 바로잡는다.
-          if (e is! ApiException) _report(e, st);
-        }
-        if (!mounted) return;
-        // 다시 열면 장바구니가 바뀌어 표시가 지워지므로 그 뒤에 붙인다.
-        setState(() {
-          _busy = false;
-          _checked = {
-            for (final (i, l) in check.lines.indexed)
-              if (i < sent.lines.length && sent.lines[i].cartItemId != null)
-                sent.lines[i].cartItemId!: ?OrderCheck.lineAlert(l.issues),
-          };
-        });
-        final messages = {...check.messages(sent.lines), ...notices};
-        if (timeGone) {
-          await _ask(messages.join('\n'), _timeKey);
-          return;
-        }
-        await appNav.alert(messages.join('\n'));
-        return;
-      }
+      if (!check.isOrderable) return await _checkFailed(check, sent);
       // 통과했으니 앞 확인이 붙인 표시는 지운다.
       setState(() {
         _busy = false;
+        _min = (storeId: sent.storeId!, min: check.minPickupMinutes);
         _checked = const {};
       });
       final agreed = await appNav.popup(
@@ -319,14 +303,79 @@ class _CartScreenState extends State<CartScreen> {
         ok: '동의하고 결제',
       );
       if (!agreed || !mounted) return;
-      // 주문 만들기와 결제창은 다음 단계에서 붙인다.
-      appNav.toast('결제는 준비 중입니다.');
+      await _order(sent, request);
     } on ApiException catch (e) {
       // 접속이 끝났으면 회원 쪽이 홈에서 알리니 여기서 다시 알리지 않는다.
       if (mounted && e.status != 401) await appNav.alert(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// [동의하고 결제] — 결제 대기 주문을 만들고 결제 화면을 연다(S-PYCHCK · S-PYAPPR). 동의한 사이 바뀐 것이 있으면
+  /// 서버가 다시 막고 확인 결과를 준다.
+  Future<void> _order(Cart sent, Map<String, dynamic> request) async {
+    setState(() => _busy = true);
+    final ({int orderId, int paymentAmount}) created;
+    try {
+      created = await PaymentApi.create(request);
+    } on OrderCheckFailed catch (e) {
+      if (mounted) await _checkFailed(e.check, sent);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final exit = await appNav.push<PaymentExit>(
+      AppScreen.payment,
+      args: (
+        orderId: created.orderId,
+        method: _method!,
+        summary: (
+          // 같은 점포의 정보일 때만 쓴다. 받지 못했으면 주문완료에서 「매장」 줄을 숨긴다.
+          storeName: _info?.id == sent.storeId ? _info!.info.name : '',
+          firstMenu: sent.lines.first.productName,
+          count: sent.count,
+          amount: created.paymentAmount,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    // [다른 수단으로 결제] — 결제수단 선택을 풀고 그 영역으로 옮긴다(S-PYFAIL). 예상 픽업시간은 유지한다.
+    if (exit == PaymentExit.otherMethod) {
+      setState(() => _method = null);
+      // 알림 없이 바로 옮긴다. [결제하기]의 안내는 그대로다.
+      await _moveTo(_payKey);
+    }
+  }
+
+  /// 결제 전 확인에 걸렸다 — 걸린 것을 한 번에 알리고, 장바구니를 다시 열어 가격 · 지워진 메뉴를 바로잡고, 줄에 표시한다.
+  Future<void> _checkFailed(OrderCheck check, Cart sent) async {
+    final timeGone = check.issues.contains('PICKUP_MINUTES_UNAVAILABLE');
+    setState(() {
+      _min = (storeId: sent.storeId!, min: check.minPickupMinutes);
+      if (timeGone) _minutes = null;
+    });
+    // 실패해도 확인 결과는 알린다.
+    var notices = const <String>[];
+    try {
+      notices = (await cart.open()).notices;
+    } on Object catch (e, st) {
+      // 다음에 열 때 다시 바로잡는다.
+      if (e is! ApiException) _report(e, st);
+    }
+    if (!mounted) return;
+    // 다시 열면 장바구니가 바뀌어 표시가 지워지므로 그 뒤에 붙인다.
+    setState(() {
+      _busy = false;
+      _checked = {
+        for (final (i, l) in check.lines.indexed)
+          if (i < sent.lines.length && sent.lines[i].cartItemId != null)
+            sent.lines[i].cartItemId!: ?OrderCheck.lineAlert(l.issues),
+      };
+    });
+    final messages = {...check.messages(sent.lines), ...notices};
+    if (timeGone) return _ask(messages.join('\n'), _timeKey);
+    await appNav.alert(messages.join('\n'));
   }
 
   @override
