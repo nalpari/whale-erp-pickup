@@ -55,10 +55,14 @@ class _CartScreenState extends State<CartScreen> {
   ApiException? _error;
   bool _busy = false;
 
-  /// 예상 픽업시간 · 요청사항 · 결제수단. 장바구니에 넣지 않고 화면이 있는 동안만 가진다(S-PRTIME · S-PRNOTE).
-  int? _minutes;
-  String? _note;
-  PayMethod? _method;
+  /// 예상 픽업시간 · 요청사항 · 결제수단. 장바구니에 넣지 않고 앱을 끄기 전까지 `cart.choice` 에 둔다(S-PRTIME · S-PRNOTE).
+  /// [메뉴추가]로 다녀오거나 장바구니를 나갔다 와도 유지된다.
+  int? get _minutes => cart.choice.minutes;
+  set _minutes(int? v) => cart.choice.minutes = v;
+  String? get _note => cart.choice.note;
+  set _note(String? v) => cart.choice.note = v;
+  PayMethod? get _method => cart.choice.method;
+  set _method(PayMethod? v) => cart.choice.method = v;
 
   /// 점포의 도착 최소 시간 — 결제 전 확인이 알려 준다. 모르면 여섯 칸을 모두 보인다.
   ({int storeId, int min})? _min;
@@ -204,6 +208,8 @@ class _CartScreenState extends State<CartScreen> {
       try {
         recent = await OrderApi.recentNotes();
       } on ApiException catch (e) {
+        // 접속이 끝났으면 회원 쪽이 홈으로 옮기고 알리니 시트를 열지 않는다.
+        if (e.status == 401) return;
         // 최근 목록을 받지 못해도 직접 입력은 할 수 있게 시트를 연다.
         appNav.toast(e.message);
       } finally {
@@ -257,6 +263,8 @@ class _CartScreenState extends State<CartScreen> {
       await appNav.push<bool>(AppScreen.login);
       return;
     }
+    // 로그인하며 기기 장바구니를 옮기는 중이거나 옮기지 못했으면 결제로 넘어가지 않는다.
+    if (cart.syncing || cart.unmoved) return;
     setState(() => _busy = true);
     try {
       final sent = cart.value;
@@ -350,8 +358,10 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final c = cart.value;
-    // 처음 열기 전이거나, 가격을 받지 못한 줄이 있으면(연결 실패) 불러오기 · 다시 시도를 보인다.
-    final shown = _opened && !c.unpriced ? c : null;
+    // 처음 열기 전 · 로그인하며 옮기는 중 · 옮기지 못함 · 가격을 받지 못한 줄이 있으면(연결 실패) 불러오기 · 다시 시도를 보인다.
+    final shown = _opened && !c.unpriced && !cart.syncing && !cart.unmoved
+        ? c
+        : null;
     final total = c.totalAmount;
     return ScreenFrame(
       screen: AppScreen.cart,
@@ -393,7 +403,9 @@ class _CartScreenState extends State<CartScreen> {
             ),
       child: Loading<Cart>(
         data: shown,
-        error: shown == null && _opened && _error == null
+        error: cart.syncing
+            ? null
+            : shown == null && _opened && _error == null
             ? const ApiException(0, ApiClient.offlineMessage)
             : _error,
         onRetry: () {

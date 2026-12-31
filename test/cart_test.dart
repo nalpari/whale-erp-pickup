@@ -10,6 +10,7 @@ import 'package:pickup/cart/cart_state.dart';
 import 'package:pickup/cart/payment_window.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/widgets/choice_box.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
@@ -730,6 +731,77 @@ void main() {
       await tap(tester, '결제하기');
       expect(_calls, isNot(contains('POST /pickup/me/orders/check')));
       expect(find.text('예상 픽업시간이 선택되지 않았습니다.'), findsNothing);
+    });
+
+    testWidgets('선택한 픽업시간 · 결제수단은 장바구니를 나갔다 와도 유지되고, 점포가 바뀌면 비운다', (
+      tester,
+    ) async {
+      await openCart(tester);
+      await tap(tester, '10분');
+      await tap(tester, '카카오페이');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+      bool selected(String t) =>
+          tester.widget<ChoiceBox>(find.widgetWithText(ChoiceBox, t)).selected;
+      expect(selected('10분'), isTrue);
+      expect(cart.choice.method?.code, 'KAKAO_PAY');
+      // 다른 점포 장바구니가 되면 비운다.
+      _routes['POST /pickup/me/cart/items'] = (_) =>
+          _cart(8, [_line(31, 5, '말차라떼', price: 5000)]);
+      await tester.runAsync(() => _add(5, storeId: 8, replace: true));
+      await tester.pumpAndSettle();
+      expect(cart.choice.minutes, isNull);
+      expect(cart.choice.method, isNull);
+    });
+
+    testWidgets('로그인하며 장바구니를 옮기는 동안은 불러오는 중이고, 옮기지 못하면 다시 불러오기를 보이고 결제하지 않는다', (
+      tester,
+    ) async {
+      await tester.runAsync(() => _add(1, storeId: 7));
+      _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
+        'storeId': 7,
+        'name': '테스트 강남점',
+        'address': null,
+        'latitude': null,
+        'longitude': null,
+        'phone': null,
+        'businessHours': <Object>[],
+        'breakTimes': {'weekday': null, 'weekend': null},
+        'introduction': null,
+        'notice': null,
+        'amenities': <Object>[],
+        'snsUrl': null,
+      };
+      await openCart(tester, guest: true);
+      expect(find.text('메뉴1'), findsOneWidget);
+      // 로그인(회원 바뀜)과 같다. 옮기기는 늦게 오다가 503 으로 실패한다.
+      _delays['PUT /pickup/me/cart'] = const Duration(milliseconds: 500);
+      _routes['PUT /pickup/me/cart'] = (_) => (503, {'message': 'x'});
+      _routes['GET /pickup/me/cart'] = (_) =>
+          _cart(9, [_line(41, 9, '다른 점포 메뉴')]);
+      final changing = cart.memberChanged(member: true);
+      await tester.pump(const Duration(milliseconds: 100));
+      // 옮기는 동안 빈 장바구니나 다른 점포 장바구니가 보이지 않는다.
+      expect(find.text('장바구니에 담은 메뉴가 없습니다.'), findsNothing);
+      expect(find.text('다른 점포 메뉴'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(() => changing);
+      await tester.pumpAndSettle();
+      expect(cart.unmoved, isTrue);
+      expect(find.text('다른 점포 메뉴'), findsNothing);
+      expect(find.text('결제하기'), findsNothing);
+      expect(find.text('다시 불러오기'), findsOneWidget);
+      // 다시 불러오면 옮기고 보인다.
+      _delays.clear();
+      _routes['PUT /pickup/me/cart'] = (_) => _cart(7, [_line(21, 1, '메뉴1')]);
+      _routes['GET /pickup/me/cart'] = (_) => _cart(7, [_line(21, 1, '메뉴1')]);
+      await tester.tap(find.text('다시 불러오기'));
+      await tester.pumpAndSettle();
+      expect(cart.unmoved, isFalse);
+      expect(find.text('메뉴1'), findsOneWidget);
+      expect(find.text('결제하기'), findsOneWidget);
     });
 
     testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {

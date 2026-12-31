@@ -214,6 +214,20 @@ class _WriteSheetState extends State<_WriteSheet> {
 
   String get _note => _text.text.trim();
 
+  /// 넘치면 앞 80 코드 포인트까지만 남긴다(한 번에 붙여 넣어도 자른다).
+  static TextEditingValue _limitRunes(
+    TextEditingValue old,
+    TextEditingValue next,
+  ) {
+    final runes = next.text.runes;
+    if (runes.length <= _max) return next;
+    final text = String.fromCharCodes(runes.take(_max));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
   @override
   void dispose() {
     _text.dispose();
@@ -227,7 +241,7 @@ class _WriteSheetState extends State<_WriteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final length = _text.text.characters.length;
+    final length = _text.text.runes.length;
     return BackScope(
       dirty: _note.isNotEmpty,
       child: LayerSheet(
@@ -264,10 +278,8 @@ class _WriteSheetState extends State<_WriteSheet> {
                 inputAction: TextInputAction.done,
                 inputFormatters: [
                   FilteringTextInputFormatter.singleLineFormatter,
-                  LengthLimitingTextInputFormatter(
-                    _max,
-                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                  ),
+                  // 서버와 같게 코드 포인트로 센다 — 이모지는 보이는 한 글자가 여러 코드 포인트다.
+                  TextInputFormatter.withFunction(_limitRunes),
                 ],
                 onChanged: (_) => setState(() => _missing = false),
               ),
