@@ -858,11 +858,13 @@ void main() {
   });
   group('결제', () {
     late void Function() returned;
+    late void Function(String) failed;
 
     setUp(() {
       final before = paymentWindow;
       paymentWindow = (fields, {required onReturned, required onFailed}) {
         returned = onReturned;
+        failed = onFailed;
         return Center(child: Text('결제창 ${fields['P_MID']}'));
       };
       addTearDown(() => paymentWindow = before);
@@ -996,6 +998,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(_calls, contains('POST /pickup/me/orders/77/abandon'));
       expect(find.text('결제하기'), findsOneWidget);
+    });
+
+    testWidgets('결제창을 불러오지 못하면 실패로 알리고 [다시 시도]는 새 결제창을 연다', (tester) async {
+      await pay(tester);
+      failed('결제창을 불러오지 못했습니다.');
+      await tester.pumpAndSettle();
+      expect(find.text('결제에 실패했습니다'), findsOneWidget);
+      expect(find.text('결제창을 불러오지 못했습니다.'), findsOneWidget);
+      // 실패에서 뒤로가기는 장바구니다.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('결제하기'), findsOneWidget);
+    });
+
+    testWidgets('결제창 열기가 409 면 결과를 다시 묻고, 결제 기록이 없으면(404) 실패로 알린다', (
+      tester,
+    ) async {
+      _routes['POST /pickup/me/orders/77/payments'] = (_) =>
+          (409, {'code': 'PAYMENT_UNCONFIRMED', 'message': '확인 중인 결제가 있습니다.'});
+      _routes['GET /pickup/me/orders/77/payment'] = (_) =>
+          (404, {'code': 'PAYMENT_NOT_FOUND', 'message': '결제 내역이 없습니다.'});
+      tester.view
+        ..physicalSize = const Size(1170, 2532)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(memberApp());
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+      for (final t in ['10분', '카카오페이', '결제하기', '동의하고 결제']) {
+        final f = find.text(t).last;
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+      expect(_calls, contains('GET /pickup/me/orders/77/payment'));
+      expect(find.text('결제에 실패했습니다'), findsOneWidget);
+      expect(find.text('결제 내역이 없습니다.'), findsOneWidget);
     });
 
     testWidgets('1분이 지나도 결과를 모르면 다시 결제하게 하지 않고 주문내역 · 홈을 보인다', (tester) async {

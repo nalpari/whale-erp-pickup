@@ -149,7 +149,12 @@ class CartState extends ChangeNotifier {
   /// 결제가 승인됐다 — 서버가 승인하며 회원 장바구니를 비웠다(S-OCDONE). 앱 표시만 맞춘다.
   void paid() {
     _pending.clear();
+    choice.clear();
     _set(Cart.empty);
+    // 앞서 보낸 열기의 늦은 응답이 비운 장바구니를 다시 채우지 않게 차례 끝에서 한 번 더 비운다.
+    _serial(() async {
+      _set(Cart.empty);
+    });
   }
 
   /// 장바구니 화면을 열었다. 정리하고 알릴 문구까지 준다.

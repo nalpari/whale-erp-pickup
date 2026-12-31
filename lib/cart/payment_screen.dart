@@ -46,6 +46,11 @@ const _blockedCodes = {
   'CUSTOMER_INACTIVE',
   'ORDER_ABANDONED',
   'ORDER_ALREADY_PAID',
+  // 승인 뒤 쓸 수 없어 돌려준 결제 — 같은 주문으로 다시 결제해도 같은 결과다.
+  'ORDER_NOT_PAYABLE',
+  'PAID_ORDER_ABANDONED',
+  'ORDER_PAID_BY_ANOTHER',
+  'ARRIVAL_PASSED',
 };
 
 enum _Step { starting, window, checking, failed, unknown }
@@ -114,7 +119,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
         if (!mounted || attempt != _attempt) return;
         if (o.paid case final paid?) return _done(paid);
         if (o.isFailed) return _fail(o.code, o.message);
-      } on ApiException {
+      } on ApiException catch (e) {
+        if (!mounted || attempt != _attempt) return;
+        // 결제 기록이 없으면(결제창을 열지 못함 · 다른 기기가 주문을 버림) 결제한 적이 없으니 실패로 알린다.
+        if (e.status == 404) return _fail(e.code, e.message);
+        // 접속이 끝났으면 회원 쪽이 홈으로 옮기고 알린다.
+        if (e.status == 401) return;
         // 끊겼으면 다음 차례에 다시 묻는다.
       }
       await Future<void>.delayed(outcomePollEvery);
@@ -164,7 +174,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       busy: _busy,
       // 결제 응답을 기다리는 동안 뒤로가기를 막는다(NAV-08). 실패면 장바구니로, 결과를 모르면 홈으로.
       holdBack: waiting,
-      busyMessage: '결제를 처리하고 있습니다.',
+      busyMessage: waiting ? '결제를 처리하고 있습니다.' : null,
       onBack: switch (_step) {
         _Step.failed => () => appNav.close(),
         _Step.unknown => () => appNav.goTab(AppScreen.home),

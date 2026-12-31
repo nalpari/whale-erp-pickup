@@ -47,5 +47,28 @@ void main() {
       isTrue,
     );
     expect(isReturnUrl('https://mobile.inicis.com/smart/payment/'), isFalse);
+    // 서버 바깥 주소에 경로 앞부분이 있어도 맞다.
+    expect(
+      isReturnUrl('https://example.test/api/pickup/payments/inicis/return'),
+      isTrue,
+    );
+  });
+
+  test('iOS 의 이동 취소(-999) · 앱으로 넘긴 이동(102)은 실패로 보지 않는다', () {
+    expect(isIgnoredError(-999), isTrue);
+    expect(isIgnoredError(102), isTrue);
+    expect(isIgnoredError(-1009), isFalse);
+  });
+
+  test('blob · file 은 웹 주소라 앱 밖으로 넘기지 않는다', () {
+    expect(isAppUrl('blob:https://mobile.inicis.com/x'), isFalse);
+    expect(isAppUrl('file:///x.html'), isFalse);
+  });
+
+  test('JS 를 불러오지 못하거나 결제창을 열다 오류가 나면 앱에 알린다', () {
+    final html = inicisPage({'P_MID': 'INIpayTest'});
+    expect(html, contains("onerror=\"PickupPay.postMessage('failed')\""));
+    expect(html, contains('typeof INIPayPro === "undefined"'));
+    expect(html, contains('PickupPay.postMessage("failed")'));
   });
 }

@@ -54,6 +54,11 @@ class MainActivity : FlutterActivity() {
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         intent.component = null
         intent.selector = null
+        // 결제창이 준 주소가 우리 앱의 파일 · 데이터 권한을 넘기지 못하게 한다.
+        intent.flags = intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()
         return try {
             startActivity(intent)
             true

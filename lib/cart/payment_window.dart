@@ -42,23 +42,44 @@ String inicisPage(Map<String, String> fields) {
   ].join();
   return '<!DOCTYPE html><html><head><meta charset="utf-8">'
       '<meta name="viewport" content="width=device-width, initial-scale=1">'
-      '<script src="$inicisScript" charset="UTF-8"></script></head><body>'
+      // JS 를 불러오지 못했거나 결제창을 열다 오류가 나면 앱에 알린다(빈 화면에 갇히지 않게).
+      '<script src="$inicisScript" charset="UTF-8"'
+      ' onerror="$_channel.postMessage(\'failed\')"></script></head><body>'
       '<form id="pay" method="POST" accept-charset="UTF-8">$inputs</form>'
       '<script>window.addEventListener("load", function () {'
-      ' INIPayPro.pay(document.getElementById("pay")); });</script>'
+      ' try { if (typeof INIPayPro === "undefined") throw 0;'
+      ' INIPayPro.pay(document.getElementById("pay")); }'
+      ' catch (e) { $_channel.postMessage("failed"); } });</script>'
       '</body></html>';
 }
 
-/// 웹뷰가 열지 않고 앱 밖으로 넘길 주소인지 — http · https · 빈 화면이 아니면 카드사 · 간편결제 앱 주소다.
+/// 결제창 페이지가 앱에 알리는 이름.
+const _channel = 'PickupPay';
+
+/// 웹뷰가 열지 않고 앱 밖으로 넘길 주소인지 — 웹 주소가 아니면 카드사 · 간편결제 앱 주소다.
 @visibleForTesting
 bool isAppUrl(String url) {
   final scheme = Uri.tryParse(url)?.scheme ?? '';
-  return !{'http', 'https', 'about', 'data', 'javascript'}.contains(scheme);
+  return !{
+    'http',
+    'https',
+    'about',
+    'data',
+    'javascript',
+    'blob',
+    'file',
+  }.contains(scheme);
 }
 
-/// 인증 결과 화면인지(P_NEXT_URL).
+/// 인증 결과 화면인지(P_NEXT_URL). 서버 바깥 주소에 경로 앞부분이 있어도 맞게 끝부분으로 본다.
 @visibleForTesting
-bool isReturnUrl(String url) => Uri.tryParse(url)?.path == inicisReturnPath;
+bool isReturnUrl(String url) =>
+    Uri.tryParse(url)?.path.endsWith(inicisReturnPath) ?? false;
+
+/// 결제창 오류 가운데 실패로 보지 않을 것 — iOS 가 다음 이동에 밀린 이동(-999)과 앱 스킴으로 넘긴 이동(102)을
+/// 메인 프레임 오류로 보낸다. 결제가 이어지는 중이다.
+@visibleForTesting
+bool isIgnoredError(int code) => code == -999 || code == 102;
 
 const _payApp = MethodChannel('kr.co.whaleerp.pickup/payapp');
 
@@ -105,6 +126,10 @@ class _InicisWindowState extends State<InicisWindow> {
     super.initState();
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        _channel,
+        onMessageReceived: (_) => _failed('결제창을 불러오지 못했습니다.'),
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
@@ -122,12 +147,25 @@ class _InicisWindowState extends State<InicisWindow> {
           onWebResourceError: (error) {
             // 결제창 페이지 자체를 불러오지 못했을 때만 끝낸다. 광고 · 이미지 같은 하위 요청 실패는 넘긴다.
             if (_ended || error.isForMainFrame != true) return;
-            _ended = true;
-            widget.onFailed('결제창을 불러오지 못했습니다.');
+            if (isIgnoredError(error.errorCode)) return;
+            // 인증 결과 화면을 받다 끊겼으면 서버는 이미 승인했을 수 있다 — 실패로 두면 [다른 수단으로 결제]로
+            // 두 번 결제될 수 있어 결과를 묻는다.
+            if (isReturnUrl(error.url ?? '')) {
+              _ended = true;
+              widget.onReturned();
+              return;
+            }
+            _failed('결제창을 불러오지 못했습니다.');
           },
         ),
       );
     _setUp();
+  }
+
+  void _failed(String message) {
+    if (_ended) return;
+    _ended = true;
+    widget.onFailed(message);
   }
 
   Future<void> _setUp() async {
