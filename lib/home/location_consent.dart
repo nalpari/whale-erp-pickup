@@ -24,6 +24,7 @@ class LocationConsent extends ChangeNotifier {
   bool? _value;
 
   /// 바뀔 때마다 올린다. 바뀌기 전에 보낸 확인의 답은 쓰지 않는다.
+  int get generation => _seq;
   int _seq = 0;
 
   /// 철회를 회원 정보에 저장하지 못했다. 서버에는 동의로 되어 있어도 앱을 쓰는 동안 위치를 읽지 않는다.
@@ -58,9 +59,9 @@ class LocationConsent extends ChangeNotifier {
     }
     if (seq != _seq) return _value;
     if (_stopped && next == true) next = false;
-    // 다른 기기에서 철회했거나 약관이 바뀌었다.
-    if (_value == true && next == false) {
-      _set(false);
+    // 다른 기기에서 철회했거나, 약관이 바뀌었거나, 확인하지 못했다. 홈이 현재 위치를 버리게 알린다.
+    if (_value == true && next != true) {
+      _set(next);
     } else {
       _value = next;
     }
@@ -171,6 +172,13 @@ class LocationConsent extends ChangeNotifier {
       if (seq != _seq) return;
       if (apply) {
         try {
+          // 묻는 사이 다른 기기에서 동의하거나 철회했으면 그 값을 바꾸지 않는다.
+          final latest = await session.api.locationConsent();
+          if (seq != _seq) return;
+          if (latest.agreed || latest.changedAt != null) {
+            _set(null);
+            return;
+          }
           await agree(version);
         } on MemberError catch (e) {
           if (e != MemberError.signedOut) await appNav.alert(e.message);
@@ -199,6 +207,7 @@ late LocationConsent locationConsent;
 /// 위치기반서비스 이용약관을 보이고 동의를 받아 저장한다. 그사이 약관이 바뀌었으면 새 약관으로 다시 받는다(MBR-47).
 /// 동의하지 않으면 null 이다.
 Future<DateTime?> askLocationConsent(BuildContext context) async {
+  final member = locationConsent.member;
   while (true) {
     if (!context.mounted) return null;
     final terms = await showTermsSheet(
@@ -207,7 +216,8 @@ Future<DateTime?> askLocationConsent(BuildContext context) async {
       agree: true,
       late: true,
     );
-    if (terms == null) return null;
+    // 약관을 보는 사이 로그아웃했거나 회원이 바뀌었으면 지금 고객의 동의가 아니다.
+    if (terms == null || locationConsent.member != member) return null;
     try {
       return await locationConsent.agree(terms.version);
     } on MemberError catch (e) {

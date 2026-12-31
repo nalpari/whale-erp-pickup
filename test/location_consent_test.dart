@@ -18,16 +18,21 @@ const _b = Member(email: 'b@whale.test', name: '이민수', phone: '01087654321'
 /// 서버에 저장된 동의를 직접 바꾸고, 약관 조회와 저장을 붙잡는다.
 class _Api extends DemoMemberApi {
   bool agreed = true;
+  DateTime? changedAt = DateTime(2026);
+  bool fail = false;
   Completer<void>? holdTerms;
   Completer<void>? holdSave;
 
   @override
   Future<({bool agreed, DateTime? changedAt, String? version})>
-  locationConsent() async => (
-    agreed: agreed,
-    changedAt: DateTime(2026),
-    version: agreed ? DemoMemberApi.termsVersion : null,
-  );
+  locationConsent() async {
+    if (fail) throw MemberError.network;
+    return (
+      agreed: agreed,
+      changedAt: changedAt,
+      version: agreed ? DemoMemberApi.termsVersion : null,
+    );
+  }
 
   @override
   Future<Terms> terms(TermsType type) async {
@@ -166,5 +171,42 @@ void main() {
     expect(await LocationStore.records(member: _a.email), hasLength(1));
     final p = await SharedPreferences.getInstance();
     expect(p.getKeys().where((k) => k.contains('@')), isEmpty);
+  });
+
+  test('위치를 읽는 사이 회원이 바뀌면 새 회원이 동의했어도 버리고 기록하지 않는다', () async {
+    await start(member: _a);
+    final hold = device.hold = Completer<void>();
+    final reading = homeLocation.relocate();
+    await pumpEventQueue();
+    device.hold = null;
+    session.value = _b;
+    await locationConsent.check();
+    expect(locationConsent.value, isTrue);
+    hold.complete();
+    await reading;
+    await pumpEventQueue();
+    // B 의 것은 바뀐 뒤 새로 읽은 한 건뿐이다.
+    expect(await LocationStore.records(member: _b.email), hasLength(1));
+    expect(await LocationStore.records(member: _a.email), hasLength(1));
+  });
+
+  test('고른 주소를 쓰는 중에 돌아와도 다른 기기의 철회를 확인해 확인자료를 파기한다', () async {
+    await start(member: _a);
+    const chosen = Place.address('서울 종로구 세종로 1', 37.57, 126.97);
+    homeLocation.set((place: chosen, failed: false), chosen: true);
+    api.agreed = false;
+    homeLocation.onResume();
+    await pumpEventQueue();
+    expect(await LocationStore.records(member: _a.email), isEmpty);
+    expect(homeLocation.place, chosen);
+  });
+
+  test('쓰던 동의를 확인하지 못하면 현재 위치를 버린다', () async {
+    await start(member: _a);
+    api.fail = true;
+    await locationConsent.check();
+    await pumpEventQueue();
+    expect(locationConsent.value, isNull);
+    expect(homeLocation.place!.address, '서울 중구 무교로 16');
   });
 }

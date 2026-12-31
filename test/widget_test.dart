@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart' show LocationPermission;
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/home/location.dart';
+import 'package:pickup/home/location_consent.dart';
 import 'package:pickup/home/location_sheet.dart';
 import 'package:pickup/main.dart';
 import 'package:pickup/member/demo_member_api.dart';
@@ -1042,6 +1043,30 @@ void main() {
       await tap(t, button('적용'));
       expect(find.text(MemberError.network.message), findsOneWidget);
       expect(await LocationStore.offered(), isFalse);
+    });
+
+    testWidgets('묻는 사이 다른 기기에서 철회했으면 [적용]이 덮어쓰지 않는다', (t) async {
+      final other = DemoMemberApi();
+      await start(t, use: other);
+      await LocationStore.agree(DemoMemberApi.termsVersion);
+      await login(t);
+      expect(find.text(ask), findsOneWidget);
+      await other.saveConsent(Consent.location, false);
+      await tap(t, button('적용'));
+      expect((await other.locationConsent()).agreed, isFalse);
+    });
+
+    testWidgets('약관을 보는 사이 로그아웃하면 [동의]를 기기의 동의로 저장하지 않는다', (t) async {
+      await start(t, member: true);
+      unawaited(askLocationConsent(appNav.navigatorKey.currentContext!));
+      await t.pumpAndSettle();
+      await t.ensureVisible(button('동의'));
+      await t.pump(LocationSheet.answerWait);
+      session.value = null;
+      await t.pump();
+      await tap(t, button('동의'));
+      expect(await LocationStore.agreedVersion(), isNull);
+      expect(locationConsent.value, isNot(isTrue));
     });
 
     testWidgets('회원이 철회했거나 약관이 바뀌었거나 기기에 동의가 없으면 묻지 않는다', (t) async {

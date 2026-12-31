@@ -59,10 +59,15 @@ Future<bool> currentUsable() async =>
 /// [keep] 이 거짓이면(읽는 사이 철회 · 일시 중지 · 시트 닫힘) 좌표를 버리고 확인자료도 남기지 않는다.
 Future<Place?> _read(Future<bool> Function() keep) async {
   if (!await keep()) return null;
+  final generation = locationConsent.generation;
+  final member = locationConsent.member;
   final r = await deviceLocation.read();
-  if (r == null || !await keep()) return null;
+  // 읽는 사이 회원이나 동의가 바뀌었으면 새 회원이 동의했어도 버린다.
+  if (r == null || !await keep() || generation != locationConsent.generation) {
+    return null;
+  }
   try {
-    await LocationStore.record(member: locationConsent.member);
+    await LocationStore.record(member: member);
   } catch (e, st) {
     reportLocationError(e, st, 'LocationStore.record');
   }
@@ -219,6 +224,8 @@ class _LocationSheetState extends State<LocationSheet> {
     )) {
       return;
     }
+    // 묻는 사이 회원이 됐으면 비회원의 철회가 아니다.
+    if (locationConsent.isMember) return;
     try {
       await locationConsent.withdraw();
       appNav.close(LocationAction.withdrawn);

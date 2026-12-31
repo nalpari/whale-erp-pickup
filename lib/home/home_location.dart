@@ -83,7 +83,12 @@ class HomeLocation extends ChangeNotifier {
   /// 고객이 정한 주소는 바꾸지 않는다.
   void onResume() {
     if (locationFlowBusy) return;
-    if (place == null || place!.isCurrent || _loc!.failed) relocate();
+    if (place == null || place!.isCurrent || _loc!.failed) {
+      relocate();
+    } else {
+      // 주소를 쓰는 중이어도 다른 기기에서 철회했으면 확인자료를 삭제해야 한다.
+      locationConsent.check();
+    }
   }
 
   /// 동의나 회원이 바뀌었다. 동의가 없으면 읽어 둔 현재 위치를 버리고 마지막 주소를 쓴다.
