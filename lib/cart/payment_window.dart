@@ -8,7 +8,6 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../api/api_client.dart';
-import '../navigation/app_nav.dart';
 
 /// 결제창. [fields] 를 이니시스 결제 JS 에 넘기고, 인증 결과 화면(P_NEXT_URL)을 다 불러오면 [onReturned] 를,
 /// 결제창을 불러오지 못하면 [onFailed] 를 부른다.
@@ -71,10 +70,19 @@ bool isAppUrl(String url) {
   }.contains(scheme);
 }
 
-/// 인증 결과 화면인지(P_NEXT_URL). 서버 바깥 주소에 경로 앞부분이 있어도 맞게 끝부분으로 본다.
+/// 인증 결과 화면인지 — 서버가 결제창 칸에 넣은 P_NEXT_URL 과 스킴 · 호스트 · 포트 · 경로가 모두 같아야 한다.
+/// 다른 호스트의 같은 경로로 가도 결과로 보지 않는다. P_NEXT_URL 이 없으면(옛 서버) 경로 끝부분으로 본다.
 @visibleForTesting
-bool isReturnUrl(String url) =>
-    Uri.tryParse(url)?.path.endsWith(inicisReturnPath) ?? false;
+bool isReturnUrl(String url, {String? nextUrl}) {
+  final u = Uri.tryParse(url);
+  if (u == null) return false;
+  final next = nextUrl == null ? null : Uri.tryParse(nextUrl);
+  if (next == null) return u.path.endsWith(inicisReturnPath);
+  return u.scheme == next.scheme &&
+      u.host == next.host &&
+      u.port == next.port &&
+      u.path == next.path;
+}
 
 /// 결제창 오류 가운데 실패로 보지 않을 것 — iOS 가 다음 이동에 밀린 이동(-999)과 앱 스킴으로 넘긴 이동(102)을
 /// 메인 프레임 오류로 보낸다. 결제가 이어지는 중이다.
@@ -141,8 +149,9 @@ class _InicisWindowState extends State<InicisWindow> {
         NavigationDelegate(
           onNavigationRequest: (request) {
             if (!isAppUrl(request.url)) return NavigationDecision.navigate;
+            // 결제 앱도 마켓도 열지 못하면 결제창이 더 나아가지 않는다 — 뒤로가기가 막혀 있어 실패로 넘긴다.
             openPayApp(request.url).then((opened) {
-              if (!opened) appNav.toast('결제 앱을 열지 못했습니다.');
+              if (!opened) _failed('결제 앱을 열지 못했습니다.');
             });
             return NavigationDecision.prevent;
           },
@@ -152,7 +161,7 @@ class _InicisWindowState extends State<InicisWindow> {
             }
           },
           onPageFinished: (url) {
-            if (_ended || !isReturnUrl(url)) return;
+            if (_ended || !isReturnUrl(url, nextUrl: _nextUrl)) return;
             _ended = true;
             widget.onReturned();
           },
@@ -162,7 +171,7 @@ class _InicisWindowState extends State<InicisWindow> {
             if (isIgnoredError(error.errorCode)) return;
             // 인증 결과 화면을 받다 끊겼으면 서버는 이미 승인했을 수 있다 — 실패로 두면 [다른 수단으로 결제]로
             // 두 번 결제될 수 있어 결과를 묻는다.
-            if (isReturnUrl(error.url ?? '')) {
+            if (isReturnUrl(error.url ?? '', nextUrl: _nextUrl)) {
               _ended = true;
               widget.onReturned();
               return;
@@ -174,16 +183,29 @@ class _InicisWindowState extends State<InicisWindow> {
     _setUp();
   }
 
+  String? get _nextUrl => widget.fields['P_NEXT_URL'];
+
   void _failed(String message) {
     if (_ended) return;
     _ended = true;
     widget.onFailed(message);
   }
 
+  /// 웹뷰 설정이나 페이지 불러오기가 플랫폼 오류로 실패해도 빈 결제창에 갇히지 않게 실패로 넘긴다.
   Future<void> _setUp() async {
+    try {
+      await _prepare();
+    } on Object catch (e) {
+      debugPrint('InicisWindow: $e');
+      if (mounted) _failed('결제창을 불러오지 못했습니다.');
+    }
+  }
+
+  Future<void> _prepare() async {
     final platform = _web.platform;
     if (platform is AndroidWebViewController) {
-      // 결과 주소가 https 여도 결제창 안의 카드사 화면이 섞인 콘텐츠를 쓸 수 있다(매뉴얼 권장).
+      // 결과 주소가 https 여도 결제창 안의 카드사 화면이 섞인 콘텐츠를 쓸 수 있다 — 이니시스 매뉴얼이 Android 웹뷰에
+      // MIXED_CONTENT_ALWAYS_ALLOW 를 권장한다. 실제 결제 확인 때 막아도 되는지 PG 와 확인한다.
       await platform.setMixedContentMode(MixedContentMode.alwaysAllow);
       final cookies = WebViewCookieManager().platform;
       if (cookies is AndroidWebViewCookieManager) {

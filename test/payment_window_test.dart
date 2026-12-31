@@ -54,6 +54,25 @@ void main() {
     );
   });
 
+  test('P_NEXT_URL 이 있으면 스킴 · 호스트 · 포트 · 경로가 모두 같아야 결과 화면이다', () {
+    const next = 'https://api-dev.whaleerp.co.kr/pickup/payments/inicis/return';
+    expect(isReturnUrl(next, nextUrl: next), isTrue);
+    expect(
+      isReturnUrl(
+        'https://evil.test/pickup/payments/inicis/return',
+        nextUrl: next,
+      ),
+      isFalse,
+    );
+    expect(
+      isReturnUrl(
+        'http://api-dev.whaleerp.co.kr/pickup/payments/inicis/return',
+        nextUrl: next,
+      ),
+      isFalse,
+    );
+  });
+
   test('iOS 의 이동 취소(-999) · 앱으로 넘긴 이동(102)은 실패로 보지 않는다', () {
     expect(isIgnoredError(-999), isTrue);
     expect(isIgnoredError(102), isTrue);

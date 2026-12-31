@@ -54,26 +54,25 @@ class MainActivity : FlutterActivity() {
      * 다른 앱의 내부 화면을 열지 못하게 BROWSABLE 로만 열고 component · selector 는 지운다.
      */
     private fun openPayApp(url: String): Boolean {
-        val intent = try {
+        // 읽은 intent 를 그대로 실행하지 않는다 — 주소(data)와 패키지만 꺼내 새 ACTION_VIEW 를 만든다.
+        // 결제창이 넣은 액션 · 부가 데이터 · 대상 화면 · 권한 플래그는 쓰지 않는다.
+        val parsed = try {
             if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
             else Intent(Intent.ACTION_VIEW, Uri.parse(url))
         } catch (e: URISyntaxException) {
             return false
         }
-        intent.addCategory(Intent.CATEGORY_BROWSABLE)
-        intent.component = null
-        intent.selector = null
-        // 결제창이 준 주소가 우리 앱의 파일 · 데이터 권한을 넘기지 못하게 한다.
-        intent.flags = intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()
+        val data = parsed.data ?: return false
+        val intent = Intent(Intent.ACTION_VIEW, data).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            parsed.`package`?.let { setPackage(it) }
+        }
         return try {
             startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) {
             // intent:// 는 패키지를 싣고 오고, ispmobile:// 같은 앱 주소는 이니시스 매뉴얼의 패키지로 마켓을 연다.
-            val pkg = intent.`package` ?: payAppPackages[intent.scheme] ?: return false
+            val pkg = parsed.`package` ?: payAppPackages[data.scheme] ?: return false
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
                 true
