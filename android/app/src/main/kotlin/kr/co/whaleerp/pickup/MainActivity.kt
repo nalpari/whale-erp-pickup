@@ -18,6 +18,15 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.net.URISyntaxException
 
+/** intent:// 가 아닌 결제 앱 주소의 패키지(이니시스 매뉴얼 「앱 웹뷰 연동」). 앱이 없으면 이 패키지로 마켓을 연다. */
+private val payAppPackages = mapOf(
+    "ispmobile" to "kvp.jjy.MispAndroid320",
+    "kftc-bankpay" to "com.kftc.bankpay.android",
+    "kakaotalk" to "com.kakao.talk",
+    "supertoss" to "viva.republica.toss",
+    "naversearchapp" to "com.nhn.android.search",
+)
+
 class MainActivity : FlutterActivity() {
     // 진행 중인 위치 요청을 끝내는 함수들. 화면이 끝나면 모두 부른다.
     private val pending = mutableSetOf<() -> Unit>()
@@ -63,7 +72,8 @@ class MainActivity : FlutterActivity() {
             startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) {
-            val pkg = intent.`package` ?: return false
+            // intent:// 는 패키지를 싣고 오고, ispmobile:// 같은 앱 주소는 이니시스 매뉴얼의 패키지로 마켓을 연다.
+            val pkg = intent.`package` ?: payAppPackages[intent.scheme] ?: return false
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
                 true

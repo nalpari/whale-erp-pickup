@@ -121,6 +121,10 @@ class _InicisWindowState extends State<InicisWindow> {
   late final WebViewController _web;
   bool _ended = false;
 
+  /// 아직 우리가 만든 결제창 페이지에 있는지. 결제창(이니시스 · 카드사) 주소로 넘어가면 그 뒤로는 앱 채널의 알림을
+  /// 받지 않는다 — 다른 페이지가 같은 이름을 불러 결제를 실패로 끝내지 못하게.
+  bool _onOurPage = true;
+
   @override
   void initState() {
     super.initState();
@@ -128,7 +132,10 @@ class _InicisWindowState extends State<InicisWindow> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
         _channel,
-        onMessageReceived: (_) => _failed('결제창을 불러오지 못했습니다.'),
+        onMessageReceived: (message) {
+          if (!_onOurPage || message.message != 'failed') return;
+          _failed('결제창을 불러오지 못했습니다.');
+        },
       )
       ..setNavigationDelegate(
         NavigationDelegate(
@@ -138,6 +145,11 @@ class _InicisWindowState extends State<InicisWindow> {
               if (!opened) appNav.toast('결제 앱을 열지 못했습니다.');
             });
             return NavigationDecision.prevent;
+          },
+          onPageStarted: (url) {
+            if (Uri.tryParse(url)?.host != Uri.tryParse(apiUrl)?.host) {
+              _onOurPage = false;
+            }
           },
           onPageFinished: (url) {
             if (_ended || !isReturnUrl(url)) return;

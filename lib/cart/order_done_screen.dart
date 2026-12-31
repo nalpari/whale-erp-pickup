@@ -97,7 +97,8 @@ class OrderDoneScreen extends StatelessWidget {
     child: Column(
       spacing: 8,
       children: [
-        _row('매장', args.summary.storeName),
+        if (args.summary.storeName.isNotEmpty)
+          _row('매장', args.summary.storeName),
         _row('주문 메뉴', _menus),
         _row('결제 금액', won(args.summary.amount), bold: true),
       ],

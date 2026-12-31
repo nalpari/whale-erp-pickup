@@ -128,7 +128,15 @@ class _CartScreenState extends State<CartScreen> {
     _infoOf = id;
     try {
       final info = await StoreApi.info(id);
-      if (mounted) setState(() => _info = (id: id, info: info));
+      if (!mounted) return;
+      setState(() {
+        _info = (id: id, info: info);
+        // 장바구니를 열 때부터 고를 수 있는 픽업시간만 보인다. 결제 전 확인이 새로 알려 주면 그 값이 먼저다.
+        if (info.minPickupMinutes case final min? when _min?.storeId != id) {
+          _min = (storeId: id, min: min);
+          if ((_minutes ?? min) < min) _minutes = null;
+        }
+      });
     } on ApiException {
       if (_infoOf == id) _infoOf = null;
     }
@@ -310,7 +318,8 @@ class _CartScreenState extends State<CartScreen> {
         orderId: created.orderId,
         method: _method!,
         summary: (
-          storeName: _info?.info.name ?? '',
+          // 같은 점포의 정보일 때만 쓴다. 받지 못했으면 주문완료에서 「매장」 줄을 숨긴다.
+          storeName: _info?.id == sent.storeId ? _info!.info.name : '',
           firstMenu: sent.lines.first.productName,
           count: sent.count,
           amount: created.paymentAmount,

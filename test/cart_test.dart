@@ -804,6 +804,29 @@ void main() {
       expect(find.text('결제하기'), findsOneWidget);
     });
 
+    testWidgets('점포 정보의 도착 최소 시간으로 장바구니를 열 때부터 그 이상만 보인다', (tester) async {
+      _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
+        'storeId': 7,
+        'name': '테스트 강남점',
+        'address': null,
+        'latitude': null,
+        'longitude': null,
+        'phone': null,
+        'businessHours': <Object>[],
+        'breakTimes': {'weekday': null, 'weekend': null},
+        'introduction': null,
+        'notice': null,
+        'amenities': <Object>[],
+        'snsUrl': null,
+        'minPickupMinutes': 10,
+      };
+      await openCart(tester);
+      expect(find.text('지금'), findsNothing);
+      expect(find.text('5분'), findsNothing);
+      expect(find.text('10분'), findsOneWidget);
+      expect(find.text('30분'), findsOneWidget);
+    });
+
     testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {
       await tester.runAsync(() => _add(1, storeId: 7));
       _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
@@ -1052,6 +1075,39 @@ void main() {
       expect(find.text('결제 결과를 아직 확인하지 못했습니다.'), findsOneWidget);
       expect(find.text('다시 시도'), findsNothing);
       expect(find.text('주문내역'), findsWidgets);
+    });
+
+    testWidgets('결과를 묻는 응답이 느려도 1분이 지나면 멈춘다', (tester) async {
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+        'status': 'CONFIRMING',
+      };
+      await pay(tester);
+      _delays['GET /pickup/me/orders/77/payment'] = const Duration(seconds: 14);
+      returned();
+      for (var i = 0; i < 31; i++) {
+        await tester.pump(const Duration(seconds: 2));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('결제 결과를 아직 확인하지 못했습니다.'), findsOneWidget);
+      // 늦은 응답이 모두 오게 시간을 넘긴다.
+      await tester.pump(const Duration(seconds: 20));
+      _delays.clear();
+    });
+
+    testWidgets('같은 주문이 다른 결제로 이미 결제됐으면 실패로 보이지 않고 주문내역에서 보게 한다', (
+      tester,
+    ) async {
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+        'status': 'FAILED',
+        'code': 'ORDER_ALREADY_PAID',
+        'message': '이미 결제된 주문입니다.',
+      };
+      await pay(tester);
+      returned();
+      await tester.pumpAndSettle();
+      expect(find.text('결제에 실패했습니다'), findsNothing);
+      expect(find.text('주문 취소'), findsNothing);
+      expect(find.text('결제 결과를 아직 확인하지 못했습니다.'), findsOneWidget);
     });
 
     testWidgets('동의한 사이 바뀌어 주문을 만들지 못하면 확인 결과를 알린다', (tester) async {

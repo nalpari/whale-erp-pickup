@@ -37,7 +37,7 @@ enum PaymentExit {
 
 /// 승인 결과를 다시 묻는 간격과 횟수 — 2초씩 1분(서버 문서 「앱이 지킬 것」, F-PAYMNT).
 const outcomePollEvery = Duration(seconds: 2);
-const outcomePollTimes = 30;
+const outcomeWaitFor = Duration(minutes: 1);
 
 /// 승인 직전 확인에서 막힌 까닭. 같은 주문으로는 다시 막히므로 [주문 취소]만 보인다(S-PYFAIL · S-PYAPPR).
 const _blockedCodes = {
@@ -45,7 +45,6 @@ const _blockedCodes = {
   'SOLD_OUT',
   'CUSTOMER_INACTIVE',
   'ORDER_ABANDONED',
-  'ORDER_ALREADY_PAID',
   // 승인 뒤 쓸 수 없어 돌려준 결제 — 같은 주문으로 다시 결제해도 같은 결과다.
   'ORDER_NOT_PAYABLE',
   'PAID_ORDER_ABANDONED',
@@ -111,27 +110,62 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   /// 「결제를 확인하고 있습니다.」 — 2초마다 1분까지 묻는다.
+  /// 횟수가 아니라 시간으로 끝낸다 — 응답이 느려도(한 번에 15초까지) 1분이 지나면 멈춘다.
   Future<void> _check(int attempt) async {
     setState(() => _step = _Step.checking);
-    for (var i = 0; i < outcomePollTimes; i++) {
-      try {
-        final o = await PaymentApi.outcome(widget.args.orderId);
+    final over = Completer<void>();
+    final deadline = Timer(outcomeWaitFor, over.complete);
+    try {
+      while (!over.isCompleted) {
+        if (await _askOnce(attempt, over.future) case final done? when done) {
+          return;
+        }
         if (!mounted || attempt != _attempt) return;
-        if (o.paid case final paid?) return _done(paid);
-        if (o.isFailed) return _fail(o.code, o.message);
-      } on ApiException catch (e) {
+        await Future.any([Future<void>.delayed(outcomePollEvery), over.future]);
         if (!mounted || attempt != _attempt) return;
-        // 결제 기록이 없으면(결제창을 열지 못함 · 다른 기기가 주문을 버림) 결제한 적이 없으니 실패로 알린다.
-        if (e.status == 404) return _fail(e.code, e.message);
-        // 접속이 끝났으면 회원 쪽이 홈으로 옮기고 알린다.
-        if (e.status == 401) return;
-        // 끊겼으면 다음 차례에 다시 묻는다.
       }
-      await Future<void>.delayed(outcomePollEvery);
-      if (!mounted || attempt != _attempt) return;
+    } finally {
+      deadline.cancel();
     }
     // 승인됐을 수 있어 다시 결제하게 하지 않는다(F-PAYMNT).
-    setState(() => _step = _Step.unknown);
+    if (mounted && attempt == _attempt) setState(() => _step = _Step.unknown);
+  }
+
+  /// 한 번 묻는다. 끝났으면(주문완료 · 실패로 옮김 · 접속 끝) true, 다시 물어야 하면 false, 기한이 지났으면 null.
+  Future<bool?> _askOnce(int attempt, Future<void> over) async {
+    try {
+      final o = await Future.any<PaymentOutcome?>([
+        PaymentApi.outcome(widget.args.orderId),
+        over.then((_) => null),
+      ]);
+      if (o == null) return null;
+      if (!mounted || attempt != _attempt) return true;
+      if (o.paid case final paid?) {
+        _done(paid);
+        return true;
+      }
+      if (o.isFailed) {
+        // 같은 주문이 다른 결제로 이미 결제됐다 — 실패가 아니니 주문내역에서 보게 한다.
+        if (o.code == 'ORDER_ALREADY_PAID') {
+          setState(() => _step = _Step.unknown);
+        } else {
+          _fail(o.code, o.message);
+        }
+        return true;
+      }
+      return false;
+    } on ApiException catch (e) {
+      if (!mounted || attempt != _attempt) return true;
+      // 결제 기록이 없으면(결제창을 열지 못함 · 다른 기기가 주문을 버림) 결제한 적이 없으니 실패로 알린다.
+      if (e.status == 404) {
+        _fail(e.code, e.message);
+        return true;
+      }
+      // 접속이 끝났으면 회원 쪽이 홈으로 옮기고 알린다.
+      if (e.status == 401) return true;
+      // 끊겼으면 다음 차례에 다시 묻는다.
+      return false;
+    }
   }
 
   void _done(PaidOrder paid) {
