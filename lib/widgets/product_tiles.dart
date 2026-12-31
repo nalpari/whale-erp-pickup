@@ -356,6 +356,7 @@ class OrderTile extends StatelessWidget {
     required this.onDelete,
     this.onAddMenu,
     this.line = true,
+    this.alert,
   });
 
   final String name;
@@ -364,7 +365,12 @@ class OrderTile extends StatelessWidget {
 
   /// 옵션 이름과 화면에 보일 금액 글자.
   final List<(String, String)> options;
-  final int total;
+
+  /// 총가격. 셈할 수 없는 줄(필수옵션 미선택 등)이면 null 이고 「-」로 보인다.
+  final int? total;
+
+  /// 이름 아래 빨간 글(「필수옵션 미선택」 등).
+  final String? alert;
   final int count;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
@@ -407,6 +413,11 @@ class OrderTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   KeepWordsText(name, style: AppText.itemName),
+                  if (alert case final alert?)
+                    KeepWordsText(
+                      alert,
+                      style: AppText.itemSub.copyWith(color: AppColors.alert),
+                    ),
                   PriceLine(
                     price,
                     originalPrice,
@@ -449,7 +460,12 @@ class OrderTile extends StatelessWidget {
             ),
           ],
           SizedBox(height: options.isEmpty ? 8 : 16),
-          _pair('총가격', won(total), totalStyle, totalStyle),
+          _pair(
+            '총가격',
+            total == null ? '-' : won(total!),
+            totalStyle,
+            totalStyle,
+          ),
           const SizedBox(height: 19),
           CountStepper.filled(count: count, onMinus: onMinus, onPlus: onPlus),
           if (onAddMenu != null) ...[

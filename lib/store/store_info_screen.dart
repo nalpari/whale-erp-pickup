@@ -80,8 +80,8 @@ Uri? _snsUri(String url) {
       : null;
 }
 
-/// 앱 안 점포 지도 창(SIF-03). 좌표가 없으면 창이 주소와 안내를 보인다.
-void _openMap(StoreInfo i) => showStoreMap((
+/// 앱 안 점포 지도 창(SIF-03). 좌표가 없으면 창이 주소와 안내를 보인다. 장바구니 [지도보기]도 이것을 부른다.
+void openStoreMap(StoreInfo i) => showStoreMap((
   storeId: i.storeId,
   name: i.name,
   address: i.address,
@@ -120,7 +120,7 @@ class _InfoBody extends StatelessWidget {
               '지도보기',
               iconSize: 17,
               iconColor: null,
-              onTap: () => _openMap(i),
+              onTap: () => openStoreMap(i),
             ),
           ),
         ],
