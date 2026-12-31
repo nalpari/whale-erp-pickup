@@ -142,7 +142,8 @@ TimeRange? _range(Object? j) => j == null
 /// 점포 정보(API `GET /pickup/stores/:id/info`).
 class StoreInfo {
   StoreInfo.fromJson(Json j)
-    : name = j['name'] as String,
+    : storeId = j['storeId'] as int,
+      name = j['name'] as String,
       ceoName = j['bizCeoName'] as String?,
       bizNumber = j['bizRegistrationNumber'] as String?,
       address = j['address'] as String?,
@@ -163,6 +164,7 @@ class StoreInfo {
       snsUrl = j['snsUrl'] as String?,
       minPickupMinutes = j['minPickupMinutes'] as int?;
 
+  final int storeId;
   final String name;
   final String? ceoName;
   final String? bizNumber;

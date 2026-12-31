@@ -10,6 +10,7 @@ import 'package:pickup/cart/cart_state.dart';
 import 'package:pickup/cart/payment_window.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/store/store_map_sheet.dart';
 import 'package:pickup/widgets/choice_box.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -495,6 +496,25 @@ void main() {
       expect(find.text('점포 둘러보기'), findsOneWidget);
     });
 
+    testWidgets('[지도보기]는 앱 안 점포 지도 창을 연다', (tester) async {
+      final pages = <Uri>[];
+      final before = storeMapView;
+      addTearDown(() => storeMapView = before);
+      storeMapView =
+          (page, {required onReady, required onFail, required onGone}) {
+            pages.add(page);
+            return const SizedBox();
+          };
+      _routes.addAll(info);
+      _routes['GET /pickup/me/cart'] = (_) => _cart(7, [_line(11, 1, '아메리카노')]);
+      await openCart(tester);
+      await tester.tap(find.text('지도보기'));
+      await tester.pumpAndSettle();
+      // 카카오맵 앱이 아니라 그 점포의 지도 페이지를 띄운 창이다
+      expect(pages, [Uri.parse('http://t/pickup/stores/7/map')]);
+      expect(find.text(mapOpenKakaoText), findsOneWidget);
+    });
+
     testWidgets('보는 사이 다른 곳에서 담으면 새 줄을 보이고, 누른 줄을 줄 번호로 고친다', (tester) async {
       var lines = [_line(11, 1, '아메리카노')];
       _routes.addAll(info);
@@ -825,6 +845,29 @@ void main() {
       expect(find.text('5분'), findsNothing);
       expect(find.text('10분'), findsOneWidget);
       expect(find.text('30분'), findsOneWidget);
+    });
+
+    testWidgets('장바구니 화면이 둘 열려 있어도 뒤에서 바꾼 선택을 앞 화면이 보이고 보낸다', (tester) async {
+      _routes['POST /pickup/me/orders/check'] = (_) => check();
+      await openCart(tester);
+      await tap(tester, '5분');
+      await tap(tester, '카카오페이');
+      // [메뉴추가] → [장바구니 보기]처럼 장바구니를 하나 더 연다.
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+      await tap(tester, '20분');
+      await tap(tester, '토스페이');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      bool selected(String t) => tester
+          .widget<ChoiceBox>(find.widgetWithText(ChoiceBox, t).last)
+          .selected;
+      expect(selected('20분'), isTrue);
+      expect(selected('5분'), isFalse);
+      await tap(tester, '결제하기');
+      final body =
+          _bodies[_calls.lastIndexOf('POST /pickup/me/orders/check')]! as Map;
+      expect(body['pickupMinutes'], 20);
     });
 
     testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {

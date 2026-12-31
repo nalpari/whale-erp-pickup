@@ -221,6 +221,8 @@ class _WriteSheetState extends State<_WriteSheet> {
   ) {
     final runes = next.text.runes;
     if (runes.length <= _max) return next;
+    // 이미 80자면 더 넣지 않는다 — 가운데에 넣어도 맨 끝 글자가 지워지지 않게.
+    if (old.text.runes.length >= _max) return old;
     final text = String.fromCharCodes(runes.take(_max));
     return TextEditingValue(
       text: text,

@@ -37,9 +37,9 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   http: ^1.6.0
   url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
   geolocator: ^14.2.0
   shared_preferences: ^2.5.6
-  webview_flutter: ^4.14.1
   webview_flutter_android: ^4.14.1
 
 dev_dependencies:

@@ -25,19 +25,35 @@ const otherStoreMessage =
 
 /// 장바구니에서 선택한 예상 픽업시간 · 요청사항 · 결제수단. 장바구니에 넣지 않고 앱을 끄기 전까지 기기 메모리에만 둔다
 /// (S-PRTIME · S-PRNOTE). 장바구니의 점포가 바뀌거나 로그아웃하면 비운다.
-class CheckoutChoice {
-  int? minutes;
-  String? note;
-  PayMethod? method;
+///
+/// 바꾸면 알린다 — 장바구니 화면이 둘 열려 있어도([메뉴추가] → [장바구니 보기]) 모두 같은 값을 보이고 보낸다.
+class CheckoutChoice extends ChangeNotifier {
+  int? _minutes;
+  String? _note;
+  PayMethod? _method;
 
   /// 선택한 때의 장바구니 점포.
   int? storeId;
 
+  int? get minutes => _minutes;
+  set minutes(int? v) => _change(() => _minutes = v);
+  String? get note => _note;
+  set note(String? v) => _change(() => _note = v);
+  PayMethod? get method => _method;
+  set method(PayMethod? v) => _change(() => _method = v);
+
+  void _change(VoidCallback f) {
+    f();
+    notifyListeners();
+  }
+
   void clear() {
-    minutes = null;
-    note = null;
-    method = null;
     storeId = null;
+    _change(() {
+      _minutes = null;
+      _note = null;
+      _method = null;
+    });
   }
 }
 
@@ -386,8 +402,9 @@ class CartState extends ChangeNotifier {
 
   Cart _set(Cart c) {
     _cart = c;
-    // 장바구니의 점포가 바뀌면 그 점포에 맞춰 선택한 픽업시간 · 요청사항 · 결제수단을 비운다.
-    if (!c.isEmpty && c.storeId != choice.storeId) {
+    // 장바구니의 점포가 바뀌면 그 점포에 맞춰 선택한 픽업시간 · 요청사항 · 결제수단을 비운다. 기기 장바구니를 아직 옮기지
+    // 못했으면(서버의 예전 장바구니가 잠깐 보임) 비우지 않는다 — 옮기고 나면 같은 점포로 돌아온다.
+    if (!c.isEmpty && c.storeId != choice.storeId && !_unmoved) {
       choice.clear();
       choice.storeId = c.storeId;
     }

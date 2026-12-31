@@ -76,6 +76,7 @@ class _CartScreenState extends State<CartScreen> {
   void initState() {
     super.initState();
     cart.addListener(_onCart);
+    cart.choice.addListener(_onChoice);
     homeLocation.addListener(_onPlace);
     _load();
   }
@@ -83,8 +84,14 @@ class _CartScreenState extends State<CartScreen> {
   @override
   void dispose() {
     cart.removeListener(_onCart);
+    cart.choice.removeListener(_onChoice);
     homeLocation.removeListener(_onPlace);
     super.dispose();
+  }
+
+  /// 다른 장바구니 화면에서 선택을 바꿨다. 줄 표시(`_checked`)는 그대로 둔 채 다시 그린다.
+  void _onChoice() {
+    if (mounted) setState(() {});
   }
 
   /// 기준 위치가 바뀌면 거리 · 도보 시간을 다시 그린다.
@@ -293,7 +300,8 @@ class _CartScreenState extends State<CartScreen> {
       if (!agreed || !mounted) return;
       await _order(sent, request);
     } on ApiException catch (e) {
-      if (mounted) await appNav.alert(e.message);
+      // 접속이 끝났으면 회원 쪽이 홈에서 알리니 여기서 다시 알리지 않는다.
+      if (mounted && e.status != 401) await appNav.alert(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

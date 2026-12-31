@@ -1,7 +1,7 @@
 ## 이 저장소
 
 WHALE ERP 픽업오더 **고객 앱**(Flutter, Android · iOS)이다. 앱 전용이라 웹으로 주문하는 화면은 없고,
-화면은 모두 Flutter 로 만든다(모바일 웹을 웹뷰로 감싸지 않는다). 서버는 whale-erp-api 의 `/pickup/*` 모듈이다.
+화면은 모두 Flutter 로 만든다(모바일 웹을 웹뷰로 감싸지 않는다). 예외는 점포 지도 창의 지도 칸 하나로, 서버의 카카오 지도 페이지를 웹뷰로 띄운다(`docs/plans/2026-12-30-점포-지도.md`). 서버는 whale-erp-api 의 `/pickup/*` 모듈이다.
 요구사항 · 기능 · 명세 · 정책은 명세 보관소 whale-erp-pickup 프로젝트(PRD · 기술 구조 DC-PKTECH · 디자인 샘플 비교 DC-PKSAMP)가 기준이다.
 
 ## 기본 설정

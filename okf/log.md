@@ -6,6 +6,7 @@
 
 ## 2026-12-30
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니 2단계(픽업시간 · 요청사항 · 결제수단 · 결제 전 확인)와 `note_sheet.dart` · `PayMethod` 를 옮긴 것을 Layout 에 반영했다.
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 점포 지도 창(`store_map_sheet.dart`)과 의존성 `webview_flutter` 를 Dependencies · Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니(`lib/cart/`)와 `ApiException.code` 를 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 즐겨찾기가 다시 받은 목록의 카드를 먼저 받은 뒤 바꾸게 했다. 구조가 그대로라 본문은 바꾸지 않았다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 홈 · 검색 · 즐겨찾기 정렬이 `openFirst` 로 영업중 점포를 먼저 보이는 것을 Layout 에 반영했다.
