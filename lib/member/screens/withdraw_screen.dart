@@ -9,7 +9,7 @@ import '../../widgets/form_parts.dart';
 import '../../home/home_location.dart';
 import '../../home/location.dart';
 import '../../home/location_consent.dart';
-import '../../search/search_screen.dart';
+import '../../search/search_screen.dart' show RecentSearches;
 import '../member_api.dart';
 import '../member_rules.dart';
 import '../member_scope.dart';
@@ -62,17 +62,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         reportLocationError(e, st, 'purge');
       }
       homeLocation.set((place: null, failed: false));
-      try {
-        await RecentSearches.clear();
-      } catch (e, st) {
-        FlutterError.reportError(
-          FlutterErrorDetails(
-            exception: e,
-            stack: st,
-            library: 'RecentSearches',
-          ),
-        );
-      }
+      // 알림이 떠 있는 사이 접속 만료로 먼저 비회원이 되면 MemberSession 이 지우지 않으므로 여기서 지운다.
+      await RecentSearches.signedOut();
       await appNav.alert('회원탈퇴가 완료되었습니다.');
       appNav.goTab(AppScreen.home);
       session.value = null;
