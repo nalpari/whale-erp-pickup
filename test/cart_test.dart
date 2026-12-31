@@ -9,6 +9,7 @@ import 'package:pickup/cart/cart_models.dart';
 import 'package:pickup/cart/cart_state.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/store/store_map_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
@@ -489,6 +490,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('장바구니에 담은 메뉴가 없습니다.'), findsOneWidget);
       expect(find.text('점포 둘러보기'), findsOneWidget);
+    });
+
+    testWidgets('[지도보기]는 앱 안 점포 지도 창을 연다', (tester) async {
+      final pages = <Uri>[];
+      final before = storeMapView;
+      addTearDown(() => storeMapView = before);
+      storeMapView =
+          (page, {required onReady, required onFail, required onGone}) {
+            pages.add(page);
+            return const SizedBox();
+          };
+      _routes.addAll(info);
+      _routes['GET /pickup/me/cart'] = (_) => _cart(7, [_line(11, 1, '아메리카노')]);
+      await openCart(tester);
+      await tester.tap(find.text('지도보기'));
+      await tester.pumpAndSettle();
+      // 카카오맵 앱이 아니라 그 점포의 지도 페이지를 띄운 창이다
+      expect(pages, [Uri.parse('http://t/pickup/stores/7/map')]);
+      expect(find.text(mapOpenKakaoText), findsOneWidget);
     });
 
     testWidgets('보는 사이 다른 곳에서 담으면 새 줄을 보이고, 누른 줄을 줄 번호로 고친다', (tester) async {
