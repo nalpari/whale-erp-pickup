@@ -157,6 +157,43 @@ void main() {
     ));
   });
 
+  test(
+    '다른 서버 호출에 실을 토큰 — 비회원은 null, 거절된 토큰은 한 번만 갱신, 접속이 끝났으면 로그아웃하고 null',
+    () async {
+      expect(await api.accessToken(), isNull);
+      expect(server.calls, isEmpty);
+      await login();
+      expect(await api.accessToken(), 'a1');
+      final renewed = await Future.wait([
+        api.accessToken(expired: 'a1'),
+        api.accessToken(expired: 'a1'),
+      ]);
+      expect(renewed, ['a2', 'a2']);
+      expect(server.calls.where((c) => c == 'POST auth/refresh'), hasLength(1));
+      // 다른 요청이 이미 갱신했으면 다시 갱신하지 않는다.
+      expect(await api.accessToken(expired: 'a1'), 'a2');
+      expect(server.calls.where((c) => c == 'POST auth/refresh'), hasLength(1));
+      server.replies['POST auth/refresh'] = (_) =>
+          FakeServer.json(401, {'statusCode': 401, 'message': '만료'});
+      expect(await api.accessToken(expired: 'a2'), isNull);
+      expect(signedOut, 1);
+      expect(await api.accessToken(), isNull);
+    },
+  );
+
+  test('그사이 로그아웃하고 다시 로그인했으면 앞 회원의 거절된 토큰으로 새 회원 토큰을 주지 않는다', () async {
+    await login();
+    final before = await api.accessToken();
+    await api.logout();
+    server.replies['POST auth/login'] = (_) =>
+        FakeServer.json(200, {..._login, 'accessToken': 'b1'});
+    await login();
+    expect(await api.accessToken(), 'b1');
+    expect(await api.accessToken(expired: before), isNull);
+    expect(server.calls.where((c) => c == 'POST auth/refresh'), isEmpty);
+    expect(await api.accessToken(), 'b1');
+  });
+
   test('서버의 거절을 앱 오류로 바꾼다', () async {
     void reply(int status, Object body) =>
         server.replies['POST auth/login'] = (_) =>

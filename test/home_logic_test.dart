@@ -77,8 +77,8 @@ void main() {
         sort: StoreSort.orders,
         openOnly: false,
       );
-      // 중간 · 닫힘은 주문 · 찜이 같아 이름 순이다.
-      expect(_names(rows), ['닫힘', '중간', '가까운']);
+      // 준비중인 닫힘은 주문 · 찜이 중간과 같아도 영업중 뒤다.
+      expect(_names(rows), ['중간', '가까운', '닫힘']);
     });
 
     test('찜 많은 순', () {
@@ -88,7 +88,7 @@ void main() {
         sort: StoreSort.favorites,
         openOnly: false,
       );
-      expect(_names(rows), ['가까운', '닫힘', '중간']);
+      expect(_names(rows), ['가까운', '중간', '닫힘']);
     });
 
     test('위치가 없으면 거리 제한 없이 주문많은 순 > 찜 > 이름, 거리는 없다', () {
@@ -98,8 +98,52 @@ void main() {
         sort: StoreSort.near,
         openOnly: false,
       );
-      expect(_names(rows), ['먼', '좌표없음', '닫힘', '중간', '가까운']);
+      expect(_names(rows), ['먼', '좌표없음', '중간', '가까운', '닫힘']);
       expect(rows.every((r) => r.$2 == null), isTrue);
+    });
+
+    test('어느 정렬이든 영업중이 먼저, 같은 상태끼리는 그 정렬 순서다', () {
+      final mixed = [
+        _s(11, '준비가', km: 0.1, open: false, orders: 5, favorites: 1),
+        _s(12, '영업다', km: 0.9, orders: 5, favorites: 1),
+        _s(13, '준비나', km: 0.5, open: false, orders: 7, favorites: 7),
+        _s(14, '영업가', km: 0.4, orders: 9, favorites: 0),
+        _s(15, '영업나', km: 2.5, orders: 5, favorites: 3),
+        _s(16, '준비다', km: 3, open: false, orders: 1, favorites: 9),
+        // 영업다와 주문 · 찜이 같아 이름으로 가른다.
+        _s(17, '영업라', km: 0.2, orders: 5, favorites: 1),
+      ];
+      for (final place in [_here, null]) {
+        for (final sort in StoreSort.values) {
+          List<String> run(List<StoreSummary> s) =>
+              _names(arrange(s, place: place, sort: sort, openOnly: false));
+          final rows = run(mixed);
+          final open = run([
+            for (final s in mixed)
+              if (s.isOpen) s,
+          ]);
+          final ready = run([
+            for (final s in mixed)
+              if (!s.isOpen) s,
+          ]);
+          expect(rows, [...open, ...ready], reason: '$place $sort');
+          expect(open, hasLength(4));
+        }
+      }
+      // 영업중끼리도 정렬을 따른다: 가까운순이면 영업라(0.2) · 영업가(0.4) · 영업다(0.9) · 영업나(2.5).
+      expect(
+        _names(
+          arrange(mixed, place: _here, sort: StoreSort.near, openOnly: false),
+        ),
+        ['영업라', '영업가', '영업다', '영업나', '준비가', '준비나', '준비다'],
+      );
+      // 주문 · 찜이 같은 영업다 · 영업라는 이름 순이다.
+      expect(
+        _names(
+          arrange(mixed, place: _here, sort: StoreSort.orders, openOnly: false),
+        ).take(4),
+        ['영업가', '영업나', '영업다', '영업라'],
+      );
     });
 
     test('[영업중]이면 준비중 점포를 뺀다', () {

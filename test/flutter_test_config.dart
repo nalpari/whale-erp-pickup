@@ -23,7 +23,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     storeCards = StoreCards();
     api = ApiClient(
       'http://t',
-      customerId: null,
       client: MockClient(
         (_) async => http.Response('{"items":[],"total":0}', 200),
       ),

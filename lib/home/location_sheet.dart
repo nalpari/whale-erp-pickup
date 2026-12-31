@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -5,7 +7,10 @@ import '../member/member_api.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
-import '../widgets/sheet_frame.dart';
+import '../widgets/keep_words.dart';
+import '../widgets/layer_sheet.dart';
+import '../widgets/small_button.dart';
+import '../widgets/store_list.dart';
 import 'location.dart';
 import 'location_consent.dart';
 
@@ -20,11 +25,11 @@ String placeLabel(Place? place, {required bool failed}) => switch (place) {
 /// 기준 위치를 정한 결과. [failed] 는 현재 위치를 읽으려다 못 읽은 것이다.
 typedef Located = ({Place? place, bool failed});
 
-/// 앱을 열 때 · 앱으로 돌아올 때. 묻지 않고, 동의 · 권한이 있으면 현재 위치, 아니면 마지막 주소다.
+/// 앱을 열 때 · 앱으로 돌아올 때. 동의를 확인한 뒤(LocationConsent.check) 부른다. 묻지 않고, 동의 · 권한이 있으면 현재 위치, 아니면 마지막 주소다.
 Future<Located> locate() async {
   final saved = await LocationStore.savedAddress();
   // 동의를 확인하지 못했으면 위치를 읽지 않고, 앱으로 돌아올 때 다시 확인한다.
-  if (await locationConsent.check() == null) {
+  if (locationConsent.value == null) {
     return (place: saved, failed: true);
   }
   if (!await _allowed() || !granted(await deviceLocation.permission())) {
@@ -103,12 +108,17 @@ Future<Located> _useCurrentLocation(
   }
   var p = await deviceLocation.permission();
   if (p == LocationPermission.denied) {
-    if (await appNav.sheet<bool>(const _PermissionGuide()) != true) return stop;
+    if (await appNav.layerSheet<bool>(const _PermissionGuide()) != true) {
+      return stop;
+    }
     p = await deviceLocation.request();
   }
-  // iOS 는 한 번, Android 는 두 번 거부하면 다시 묻지 못해 설정으로 보낸다.
-  if (p == LocationPermission.deniedForever) {
-    if (await appNav.confirm('위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.', ok: '설정 열기')) {
+  // 권한 창에서 거부하면 설정으로 안내한다. Android 는 첫 거부가 denied, iOS 는 deniedForever 로 온다.
+  if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
+    if (await appNav.popup(
+      title: '위치 권한이 꺼져 있어 현재 위치를 쓸 수 없습니다.',
+      ok: '설정 열기',
+    )) {
       await deviceLocation.openAppSettings();
     }
     return stop;
@@ -118,7 +128,7 @@ Future<Located> _useCurrentLocation(
     return stop;
   }
   if (!await deviceLocation.serviceOn()) {
-    if (await appNav.confirm('기기의 위치 서비스가 꺼져 있습니다.', ok: '설정 열기')) {
+    if (await appNav.popup(title: '기기의 위치 서비스가 꺼져 있습니다.', ok: '설정 열기')) {
       await deviceLocation.openLocationSettings();
     }
     return stop;
@@ -145,12 +155,25 @@ class LocationSheet extends StatefulWidget {
     super.key,
     required this.saved,
     required this.canWithdraw,
+    required this.current,
     required this.paused,
+    this.late = false,
   });
 
   final Place? saved;
   final bool canWithdraw;
+
+  /// 지금 기준 위치. 마지막 주소이면 그 줄을 강조한다.
+  final Place? current;
   final bool paused;
+
+  /// 정렬 시트의 [가까운 순]에서 열었다. 그 줄 자리에 아래 버튼이나 [다시 켜기] · [일시 중지]가 올 수 있어
+  /// 시트 전체가 [answerWait] 뒤에 누른 것을 받는다.
+  final bool late;
+
+  /// 앞 시트에서 누른 자리에 뜨는 버튼은, 시트가 올라오고(AppMotion.sheet) 이만큼 지나야 누른 것을 받는다.
+  /// 빠르게 두 번 누르면 보지 못한 채 넘어가기 때문이다. 「동작 줄이기」로 올라오는 시간이 0이어도 같다.
+  static const answerWait = Duration(milliseconds: 600);
 
   @override
   State<LocationSheet> createState() => _LocationSheetState();
@@ -190,8 +213,8 @@ class _LocationSheetState extends State<LocationSheet> {
 
   /// 비회원의 동의 철회. 회원은 환경설정에서 철회한다(F-LOCSET).
   Future<void> _withdraw() async {
-    if (!await appNav.confirm(
-      '위치기반서비스 이용 동의를 철회하면 현재 위치를 읽지 않습니다.',
+    if (!await appNav.popup(
+      title: '위치기반서비스 이용 동의를 철회하면 현재 위치를 읽지 않습니다.',
       ok: '철회',
     )) {
       return;
@@ -212,60 +235,81 @@ class _LocationSheetState extends State<LocationSheet> {
     final agreed = locationConsent.value == true;
     final canWithdraw =
         widget.canWithdraw || agreed && !locationConsent.isMember;
-    return AbsorbPointer(
-      absorbing: _busy,
-      child: SheetFrame(
-        title: '위치 설정',
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.side,
-            0,
-            AppSpace.side,
-            16,
+    final current = widget.current;
+    final picked =
+        saved != null &&
+        current != null &&
+        !current.isCurrent &&
+        current.address == saved.address;
+    return LateTap(
+      on: widget.late,
+      child: AbsorbPointer(
+        absorbing: _busy,
+        child: LayerSheet(
+          title: '위치 설정',
+          bottom: Row(
+            spacing: AppSpace.buttons,
+            children: [
+              Expanded(
+                child: AppButton.look(
+                  _busy ? '현재 위치를 읽는 중' : '현재 위치 사용',
+                  ButtonLook.dark,
+                  onTap: _current,
+                ),
+              ),
+              Expanded(
+                child: AppButton.look(
+                  '주소 검색',
+                  ButtonLook.active,
+                  onTap: () => appNav.close(LocationAction.search),
+                ),
+              ),
+            ],
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('선택한 위치에서 가까운 매장을 보여 줍니다.', style: AppText.small),
-              const SizedBox(height: 16),
-              AppButton(
-                _busy ? '현재 위치를 읽는 중' : '현재 위치 사용',
-                icon: Icons.my_location,
-                onTap: _current,
+              Padding(
+                padding: saved == null
+                    ? const EdgeInsets.symmetric(vertical: 42 - itemTrim)
+                    : const EdgeInsets.only(top: 24 - itemTrim),
+                child: KeepWordsText(
+                  '선택한 위치에서 가까운 매장을 보여 줍니다.',
+                  textAlign: saved == null ? TextAlign.center : null,
+                  style: AppText.item.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.sub,
+                  ),
+                ),
               ),
-              const SizedBox(height: 8),
-              AppButton.outline(
-                '주소 검색',
-                icon: Icons.search,
-                onTap: () => appNav.close(LocationAction.search),
-              ),
-              if (saved != null) ...[
-                const SizedBox(height: 16),
-                const Text('마지막에 정한 주소', style: AppText.small),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(saved.address!, style: AppText.body),
+              // 마지막에 정한 주소 하나(F-LOCSET).
+              if (saved != null)
+                PlaceRow(
+                  saved.address!,
+                  selected: picked,
                   onTap: () => appNav.close(saved),
                 ),
-              ],
+              // 시안이 없어 작은 버튼으로 보인다.
               if (agreed || canWithdraw)
-                Row(
-                  children: [
-                    // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
-                    if (agreed)
-                      TextButton(
-                        onPressed: widget.paused ? _current : _pause,
-                        child: Text(widget.paused ? '다시 켜기' : '일시 중지'),
-                      ),
-                    if (canWithdraw)
-                      TextButton(
-                        onPressed: _withdraw,
-                        child: const Text('위치기반서비스 동의 철회'),
-                      ),
-                  ],
-                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 34 - 24 + itemTrim),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      // 일시 중지(MBR-46): 멈춘 동안은 주소로 찾는다.
+                      if (agreed)
+                        SmallButton.line(
+                          widget.paused ? '다시 켜기' : '일시 중지',
+                          onTap: widget.paused ? _current : _pause,
+                        ),
+                      if (canWithdraw)
+                        SmallButton.line('위치기반서비스 동의 철회', onTap: _withdraw),
+                    ],
+                  ),
+                )
+              // 마지막 줄과 버튼 사이는 34 다. 줄이 가진 만큼을 뺀다.
+              else if (saved != null)
+                const SizedBox(height: 34 - 24 + itemTrim),
             ],
           ),
         ),
@@ -278,19 +322,55 @@ class _PermissionGuide extends StatelessWidget {
   const _PermissionGuide();
 
   @override
-  Widget build(BuildContext context) => SheetFrame(
+  Widget build(BuildContext context) => LayerSheet(
     title: '위치 권한 안내',
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.side, 0, AppSpace.side, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.', style: AppText.body),
-          const SizedBox(height: 20),
-          AppButton('계속', onTap: () => appNav.close(true)),
-        ],
+    bottom: LateTap(
+      child: AppButton.look(
+        '계속',
+        ButtonLook.active,
+        onTap: () => appNav.close(true),
       ),
     ),
+    child: const Padding(
+      padding: EdgeInsets.only(top: 24 - itemTrim, bottom: 34 - itemTrim),
+      child: KeepWordsText('내 주변 매장을 찾기 위해 위치 정보가 필요합니다.', style: AppText.item),
+    ),
   );
+}
+
+/// [LocationSheet.answerWait] 가 지나야 누른 것을 받는다. [on] 이 아니면 바로 받는다.
+class LateTap extends StatefulWidget {
+  const LateTap({super.key, this.on = true, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<LateTap> createState() => _LateState();
+}
+
+class _LateState extends State<LateTap> {
+  late var _ready = !widget.on;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_ready) {
+      _timer = Timer(
+        LocationSheet.answerWait,
+        () => setState(() => _ready = true),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      IgnorePointer(ignoring: !_ready, child: widget.child);
 }

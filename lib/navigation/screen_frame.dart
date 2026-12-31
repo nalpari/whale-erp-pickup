@@ -1,6 +1,10 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../widgets/app_theme.dart';
+import '../widgets/top_nav.dart';
 import 'app_nav.dart';
 import 'screens.dart';
 
@@ -22,6 +26,7 @@ class ScreenFrame extends StatelessWidget {
     required this.screen,
     required this.child,
     this.title,
+    this.logo,
     this.header = HeaderLook.plain,
     this.dirty = false,
     this.busy = false,
@@ -31,14 +36,24 @@ class ScreenFrame extends StatelessWidget {
     this.bottom,
   });
 
-  /// 머리줄 높이. 상태 표시줄은 따로 더한다.
-  static const headerHeight = 60.0;
+  /// 머리줄 높이(`TopNav`). 상태 표시줄은 따로 더한다.
+  static const headerHeight = 54.0;
+
+  /// 글자를 키우면 제목 줄만큼 머리줄도 커진다.
+  static double headerHeightOf(BuildContext context) {
+    final title = AppText.headline;
+    final line = MediaQuery.textScalerOf(context).scale(title.fontSize!);
+    return max(headerHeight, line * title.height!);
+  }
 
   final AppScreen screen;
   final Widget child;
 
   /// 데이터로 정해지는 화면 이름(메뉴 이름 등). 비면 화면 목록의 이름이다.
   final String? title;
+
+  /// 있으면 제목 대신 가운데에 보인다(홈의 가로 로고). 낭독기는 로고 대신 화면 이름을 읽는다.
+  final Widget? logo;
   final HeaderLook header;
   final bool dirty;
   final bool busy;
@@ -46,7 +61,9 @@ class ScreenFrame extends StatelessWidget {
   final Widget? action;
   final Color background;
 
-  /// 화면 아래에 붙는 버튼 등. 홈 표시줄을 피하고, 하위 화면이면 키보드 위로 올라간다.
+  /// 화면 아래에 붙는 버튼 등. 하위 화면이면 키보드 위로 올라간다.
+  /// 홈 표시줄은 넣은 위젯이 스스로 피한다(`BottomNav` · `BottomBar`). 가이드의 아래 여백이
+  /// 「12, 안전 영역이 더 크면 그만큼」이라 바깥에서 안전 영역을 더하면 두 번 띄워진다.
   final Widget? bottom;
 
   @override
@@ -55,7 +72,6 @@ class ScreenFrame extends StatelessWidget {
     final clear = header == HeaderLook.overPhoto;
     final sub = screen.kind == ScreenKind.sub;
     final popup = screen.kind == ScreenKind.popup;
-    final iconColor = clear ? Colors.white : AppColors.ink;
     return BackScope(
       screen: screen,
       dirty: dirty,
@@ -64,103 +80,49 @@ class ScreenFrame extends StatelessWidget {
       child: Scaffold(
         backgroundColor: background,
         extendBodyBehindAppBar: overPhoto,
-        appBar: AppBar(
-          toolbarHeight: headerHeight,
-          automaticallyImplyLeading: false,
-          backgroundColor: clear ? Colors.transparent : Colors.white,
-          // 사진이 밝거나 없어도(기본 그림) 흰 상태 표시줄 · 아이콘이 읽히게 위쪽을 어둡게 한다.
-          // flexibleSpace 는 느슨한 제약을 받아 채우게 한다.
-          flexibleSpace: clear
-              ? const SizedBox.expand(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
+        appBar: PreferredSize(
+          preferredSize: Size.fromHeight(headerHeightOf(context)),
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            // light · dark 에는 바탕색이 없어 Android 14 이하에서 엔진 기본값(회색)이 깔린다.
+            value:
+                (clear ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                    .copyWith(statusBarColor: Colors.transparent),
+            child: Container(
+              // 선은 흰 머리줄(`TopNav`) 위에 그려야 보인다.
+              foregroundDecoration: clear
+                  ? null
+                  : const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: AppColors.page)),
+                    ),
+              decoration: BoxDecoration(
+                color: clear ? null : Colors.white,
+                // 사진이 밝거나 없어도(기본 그림) 흰 상태 표시줄이 읽히게 위쪽을 어둡게 한다.
+                gradient: clear
+                    ? const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [Color(0x66000000), Color(0x00000000)],
-                      ),
-                    ),
-                  ),
-                )
-              : null,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          shape: clear
-              ? null
-              : const Border(bottom: BorderSide(color: AppColors.page)),
-          titleSpacing: sub ? 8 : 22,
-          title: Row(
-            children: [
-              if (sub)
-                IconButton(
-                  onPressed: appNav.back,
-                  tooltip: '뒤로',
-                  constraints: const BoxConstraints.tightFor(
-                    width: 44,
-                    height: 44,
-                  ),
-                  padding: EdgeInsets.zero,
-                  style: clear
-                      ? IconButton.styleFrom(backgroundColor: AppColors.shade)
-                      : null,
-                  icon: Icon(
-                    Icons.arrow_back_ios_new,
-                    size: 24,
-                    color: iconColor,
-                  ),
-                ),
-              if (sub) const SizedBox(width: 14),
-              Expanded(
-                child: clear
-                    ? const SizedBox()
-                    : Text(
-                        title ?? screen.title,
-                        style: AppText.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      )
+                    : null,
               ),
-            ],
+              child: SafeArea(
+                bottom: false,
+                child: TopNav(
+                  title: title ?? screen.title,
+                  logo: logo,
+                  onPhoto: clear,
+                  // AppBar 처럼 Android 에서만 제목을 화면 이름으로 읽게 한다. 사진 위는 제목이 없다.
+                  namesRoute: !clear && _namesRoute(Theme.of(context).platform),
+                  onBack: sub ? appNav.back : null,
+                  // 풀팝업은 오른쪽 위 X 로 닫는다(NAV-01). ← 와 함께 두지 않는다(NAV-02).
+                  onClose: popup ? appNav.back : null,
+                  action: action == null
+                      ? null
+                      : AbsorbPointer(absorbing: busy, child: action),
+                ),
+              ),
+            ),
           ),
-          actions: [
-            // 풀팝업은 오른쪽 위 X 로 닫는다(NAV-01). ← 와 함께 두지 않는다(NAV-02).
-            if (popup)
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: IconButton(
-                  onPressed: appNav.back,
-                  tooltip: '닫기',
-                  constraints: const BoxConstraints.tightFor(
-                    width: 44,
-                    height: 44,
-                  ),
-                  icon: const Icon(Icons.close, size: 24, color: AppColors.ink),
-                ),
-              ),
-            if (action != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: Center(
-                  child: IconTheme.merge(
-                    data: IconThemeData(color: iconColor),
-                    child: AbsorbPointer(
-                      absorbing: busy,
-                      // 사진 위에서는 ← 처럼 어두운 원을 깔아 밝은 사진에서도 보이게 한다.
-                      child: clear
-                          ? DecoratedBox(
-                              decoration: const BoxDecoration(
-                                color: AppColors.shade,
-                                shape: BoxShape.circle,
-                              ),
-                              child: action,
-                            )
-                          : action,
-                    ),
-                  ),
-                ),
-              ),
-          ],
         ),
         body: AbsorbPointer(
           absorbing: busy,
@@ -181,10 +143,14 @@ class ScreenFrame extends StatelessWidget {
                         ? 0
                         : MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  child: SafeArea(top: false, child: bottom!),
+                  child: bottom,
                 ),
               ),
       ),
     );
   }
 }
+
+/// AppBar 와 같은 조건: iOS · macOS 는 화면 이름을 따로 붙이지 않는다.
+bool _namesRoute(TargetPlatform p) =>
+    p != TargetPlatform.iOS && p != TargetPlatform.macOS;

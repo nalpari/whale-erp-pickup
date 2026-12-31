@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
@@ -17,6 +17,9 @@ class HomeLocation extends ChangeNotifier {
   /// 마지막 바뀜이 앱 복귀 때 다시 읽은 것인지. 그때는 화면이 보던 자리 · 개수를 유지한다.
   bool keepView = false;
 
+  /// 처음 현재 위치를 읽는 중이고 마지막 주소가 없다. 홈은 기준 위치 없는 목록을 먼저 보인다.
+  bool reading = false;
+
   /// 바꿀 때마다 올린다. 스스로 읽는 동안 고객이 위치를 정했으면 읽은 값을 버린다.
   int _seq = 0;
 
@@ -28,6 +31,7 @@ class HomeLocation extends ChangeNotifier {
     _seq++;
     _chosen = chosen;
     _loc = loc;
+    reading = false;
     this.keepView = keepView;
     notifyListeners();
   }
@@ -35,15 +39,45 @@ class HomeLocation extends ChangeNotifier {
   /// 묻지 않고 다시 읽는다. 겹쳐 부르면 앞의 것을 기다린다(위치를 두 번 읽지 않는다).
   Future<void> relocate() => _relocating ??= () async {
     final seq = _seq;
+    // 처음 읽을 때는 위치를 읽는 동안(최대 10초) 마지막 주소로 목록을 먼저 보인다.
+    // 주소가 없으면 기준 위치 없는 목록을 먼저 보인다.
+    // 고객이 정한 것이 아니라 seq 를 올리지 않는다 — 읽은 현재 위치가 이어서 바꾼다.
+    // 동의를 먼저 확인해야 현재 위치를 읽을지 정할 수 있다.
+    await locationConsent.check();
+    final pre = _loc == null ? await _preview() : null;
+    final early = pre?.saved;
+    final shown = pre != null && seq == _seq && _loc == null;
+    if (shown) {
+      if (early != null) {
+        _loc = (place: early, failed: false);
+      } else {
+        reading = true;
+      }
+      keepView = false;
+      notifyListeners();
+    }
     Located r;
     try {
       r = await locate();
     } catch (e, st) {
       reportLocationError(e, st, 'locate');
-      r = (place: null, failed: true);
+      r = (place: early, failed: true);
     }
-    if (seq == _seq) set(r, keepView: true);
+    // 먼저 보인 목록이 현재 위치 기준으로 바뀌면 맨 위부터 보인다.
+    if (seq == _seq) set(r, keepView: !shown || r.place == early);
   }().whenComplete(() => _relocating = null);
+
+  /// 현재 위치를 읽을 수 있을 때만 마지막 주소(없으면 saved 가 null). 읽지 않으면 null — locate 가 바로 답한다.
+  Future<({Place? saved})?> _preview() async {
+    try {
+      if (!await currentUsable()) return null;
+      return (saved: await LocationStore.savedAddress());
+    } catch (e, st) {
+      // 먼저 보일 목록을 정하지 못해도 현재 위치 읽기는 이어 간다.
+      reportLocationError(e, st, 'preview');
+      return null;
+    }
+  }
 
   /// 앱으로 돌아오면 현재 위치를 다시 본다 — 그사이 권한이나 기기 위치를 껐을 수 있다.
   /// 고객이 정한 주소는 바꾸지 않는다.
@@ -79,16 +113,26 @@ class HomeLocation extends ChangeNotifier {
   }
 
   /// 위치 설정 바텀시트(와 주소검색)를 열어 기준 위치를 바꾼다.
-  Future<void> open() async {
+  /// [late] 는 정렬 시트에서 열 때다(LocationSheet.late).
+  Future<void> open({bool late = false}) async {
     final saved = await LocationStore.savedAddress();
     // 비회원은 약관이 바뀌었거나 서버에 확인하지 못해도 철회할 수 있어야 한다. 회원은 환경설정에서 철회한다(F-APPSET).
     final canWithdraw =
         !locationConsent.isMember &&
         await LocationStore.agreedVersion() != null;
     final paused = await LocationStore.paused();
-    final r = await appNav.sheet<Object>(
-      LocationSheet(saved: saved, canWithdraw: canWithdraw, paused: paused),
-      drag: true,
+    final r = await appNav.layerSheet<Object>(
+      // 열린 동안 현재 위치를 다시 읽으면 강조도 따라 바뀐다.
+      ListenableBuilder(
+        listenable: this,
+        builder: (_, _) => LocationSheet(
+          saved: saved,
+          current: place,
+          canWithdraw: canWithdraw,
+          paused: paused,
+          late: late,
+        ),
+      ),
     );
     switch (r) {
       case Place p:

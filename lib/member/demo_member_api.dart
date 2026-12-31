@@ -35,6 +35,10 @@ class DemoMemberApi implements MemberApi {
   @override
   Future<Member?> restore() async => null;
 
+  /// 로컬 확인용이라 서버 호출에는 비회원으로 부른다.
+  @override
+  Future<String?> accessToken({String? expired}) async => null;
+
   @override
   Future<Member> login(
     String email,

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../home/location_sheet.dart';
 import '../../navigation/app_nav.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/buttons.dart';
@@ -35,11 +36,13 @@ Future<T?> _load<T>(BuildContext context, Future<T> Function() work) async {
 }
 
 /// 약관 본문 바텀시트. [agree] 면 [동의] 버튼이 있고, 누르면 동의한 약관을 준다. 아니면 null 이다.
+/// [late] 면 [동의] 가 앞에서 누른 자리에 떠도 눌리지 않게 잠시 뒤에 받는다.
 /// [shown] 을 주면 새로 받지 않고 그 본문을 보인다.
 Future<Terms?> showTermsSheet(
   BuildContext context,
   TermsType type, {
   bool agree = false,
+  bool late = false,
   Terms? shown,
 }) async {
   if (type == TermsType.openSource) {
@@ -68,7 +71,10 @@ Future<Terms?> showTermsSheet(
                 ),
         const SizedBox(height: 24),
         if (agree) ...[
-          AppButton('동의', onTap: () => appNav.close(true)),
+          LateTap(
+            on: late,
+            child: AppButton('동의', onTap: () => appNav.close(true)),
+          ),
           const SizedBox(height: 8),
         ],
         AppButton.outline('닫기', onTap: () => appNav.close(false)),

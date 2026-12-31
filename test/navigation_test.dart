@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,8 @@ import 'package:pickup/home/home_tab.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screen_frame.dart';
 import 'package:pickup/navigation/screens.dart';
+import 'package:pickup/widgets/pickup_logo.dart';
+import 'package:pickup/widgets/top_nav.dart';
 
 import 'app.dart';
 
@@ -19,6 +22,13 @@ Widget _plain(AppScreen s, Object? args) => s.kind == ScreenKind.tabRoot
 /// 안내(2초)가 사라질 때까지 기다린다 — 남은 타이머가 있으면 시험이 실패한다.
 Future<void> _toastGone(WidgetTester tester) =>
     tester.pump(const Duration(seconds: 3));
+
+/// 100ms 마다 한 장씩 [n] 장 그린다. 한 번에 건너뛰면 움직임이 진행되지 않는다.
+Future<void> _frames(WidgetTester tester, int n) async {
+  for (var i = 0; i < n; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
 
 Future<void> _start(WidgetTester tester) async {
   await tester.pumpWidget(memberApp());
@@ -46,15 +56,15 @@ void main() {
     await _start(tester);
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('뒤로'), findsOneWidget);
-    await tester.tap(find.byTooltip('뒤로'));
+    expect(find.bySemanticsLabel('뒤로가기'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('뒤로가기'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeTab), findsOneWidget);
 
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
     await _systemBack(tester);
-    expect(find.byTooltip('뒤로'), findsNothing);
+    expect(find.bySemanticsLabel('뒤로가기'), findsNothing);
   });
 
   testWidgets('바로 연 하위 화면의 ← 는 화면 목록의 바로 열었을 때 화면을 같은 값으로 연다(NAV-05)', (
@@ -132,7 +142,7 @@ void main() {
     await _start(tester);
     appNav.push<void>(AppScreen.storeMain);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('뒤로'));
+    await tester.tap(find.bySemanticsLabel('뒤로가기'));
     await tester.pump();
     expect(find.text('결제를 처리하고 있습니다.'), findsOneWidget);
     await _toastGone(tester);
@@ -165,6 +175,53 @@ void main() {
     await _toastGone(tester);
   });
 
+  testWidgets('토스트는 부른 때부터 2초 안에 사라지고, 다시 부르면 그때부터 2초다', (tester) async {
+    _override = _plain;
+    await _start(tester);
+    appNav.toast('안내');
+    await tester.pump();
+    await _frames(tester, 19);
+    expect(find.text('안내'), findsOneWidget);
+    // 2초가 지난 다음 장에서 사라진다(움직임은 다음 장부터 시작한다).
+    await _frames(tester, 2);
+    expect(find.text('안내'), findsNothing);
+
+    appNav.toast('처음');
+    await tester.pump();
+    await _frames(tester, 10);
+    appNav.toast('다음');
+    await tester.pump();
+    await _frames(tester, 19);
+    expect(find.text('다음'), findsOneWidget);
+    // 2초가 지난 다음 장에서 사라진다(움직임은 다음 장부터 시작한다).
+    await _frames(tester, 2);
+    expect(find.text('다음'), findsNothing);
+  });
+
+  testWidgets('홈 종료 안내가 사라진 뒤에 누르면 다시 안내한다(NAV-14)', (tester) async {
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (c) async {
+        calls.add(c);
+        return null;
+      },
+    );
+    await _start(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await _frames(tester, 21);
+    expect(find.text('한 번 더 누르면 앱이 종료됩니다.'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'SystemNavigator.pop'), isEmpty);
+    expect(find.text('한 번 더 누르면 앱이 종료됩니다.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'SystemNavigator.pop'), hasLength(1));
+    await _toastGone(tester);
+  });
+
   testWidgets('토스트는 바텀시트 위에 보인다', (tester) async {
     _override = _plain;
     await _start(tester);
@@ -185,6 +242,31 @@ void main() {
     expect(find.text('안내'), findsNothing);
   });
 
+  testWidgets('머리줄은 54 이고, 글자를 키우면 제목 줄만큼 커진다', (tester) async {
+    Future<double> height(double scale) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: const MaterialApp(
+            home: ScreenFrame(screen: AppScreen.search, child: SizedBox()),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(TopNav)).height;
+    }
+
+    expect(await height(1), ScreenFrame.headerHeight);
+    expect(await height(2), 20 * 2 * 1.5);
+    // 아래 선은 흰 머리줄에 가려지지 않게 그 위에 그린다.
+    final line = find.ancestor(
+      of: find.byType(TopNav),
+      matching: find.byWidgetPredicate(
+        (w) => w is Container && w.foregroundDecoration != null,
+      ),
+    );
+    expect(line, findsOneWidget);
+  });
+
   testWidgets('사진 위 머리줄은 위쪽을 어둡게 해 흰 상태 표시줄이 보인다', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -202,6 +284,95 @@ void main() {
           (w.decoration as BoxDecoration).gradient != null,
     );
     expect(tester.getSize(shade).height, ScreenFrame.headerHeight);
+  });
+
+  testWidgets('상태 표시줄 바탕은 흰 머리줄 · 사진 위 모두 투명하다', (tester) async {
+    for (final look in HeaderLook.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ScreenFrame(
+            screen: AppScreen.storeMain,
+            header: look,
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+      );
+      expect(region.value.statusBarColor, Colors.transparent, reason: '$look');
+    }
+  });
+
+  testWidgets('Android 에서는 머리줄 제목이 화면 이름으로 읽힌다', (tester) async {
+    Future<bool> names(TargetPlatform p) async {
+      debugDefaultTargetPlatformOverride = p;
+      // 같은 const 화면은 다시 그리지 않으므로 먼저 비운다.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ScreenFrame(screen: AppScreen.search, child: SizedBox()),
+        ),
+      );
+      debugDefaultTargetPlatformOverride = null;
+      final named = find.descendant(
+        of: find.byType(TopNav),
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.namesRoute == true,
+        ),
+      );
+      return named.evaluate().isNotEmpty;
+    }
+
+    expect(await names(TargetPlatform.android), isTrue);
+    expect(await names(TargetPlatform.iOS), isFalse);
+  });
+
+  testWidgets('홈 로고는 장바구니가 있어도 화면 가운데에 온다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [320.0, 375.0, 402.0]) {
+      tester.view.physicalSize = Size(width, 812);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ScreenFrame(
+            screen: AppScreen.home,
+            logo: PickupLogo.row(),
+            action: SizedBox.square(key: Key('cart'), dimension: 44),
+            child: SizedBox(),
+          ),
+        ),
+      );
+      final logo = tester.getRect(find.byType(PickupLogo));
+      final cart = tester.getRect(find.byKey(const Key('cart')));
+      expect(logo.size, const Size(109, 46));
+      expect(logo.center.dx, width / 2);
+      expect(cart.right, width - 24);
+      expect(logo.right, lessThan(cart.left));
+    }
+  });
+
+  testWidgets('홈은 로고를 보여도 화면 이름 「홈」으로 읽힌다', (tester) async {
+    final handle = tester.ensureSemantics();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ScreenFrame(
+          screen: AppScreen.home,
+          logo: PickupLogo.row(),
+          child: SizedBox(),
+        ),
+      ),
+    );
+    debugDefaultTargetPlatformOverride = null;
+    expect(
+      find.semantics.byPredicate(
+        (n) => n.label == '홈' && n.flagsCollection.namesRoute,
+      ),
+      findsOne,
+    );
+    expect(find.semantics.byLabel('WHALE PICKUP ORDER'), findsNothing);
+    handle.dispose();
   });
 }
 

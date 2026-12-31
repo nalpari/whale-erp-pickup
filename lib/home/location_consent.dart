@@ -205,6 +205,7 @@ Future<DateTime?> askLocationConsent(BuildContext context) async {
       context,
       TermsType.location,
       agree: true,
+      late: true,
     );
     if (terms == null) return null;
     try {

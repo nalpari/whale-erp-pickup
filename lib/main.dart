@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'design/design_switch.dart';
 import 'favorites/favorite_state.dart';
 import 'home/address_search_screen.dart';
 import 'home/location_consent.dart';
@@ -31,14 +32,16 @@ Future<void> main() async {
   if (apiUrl.isEmpty && kReleaseMode && !kIsWeb) {
     throw StateError('PICKUP_API_URL 없이 출시용으로 빌드했습니다.');
   }
-  api = ApiClient(apiUrl);
   // 서버 주소가 없으면 회원 화면은 로컬 확인용으로 실행한다.
   final MemberApi memberApi = apiUrl.isEmpty
       ? DemoMemberApi()
       : HttpMemberApi(apiUrl, SecureTokenStore());
-  runApp(
-    PickupApp(session: MemberSession(memberApi, await memberApi.restore())),
+  api = ApiClient(apiUrl, accessToken: memberApi.accessToken);
+  final app = PickupApp(
+    session: MemberSession(memberApi, await memberApi.restore()),
   );
+  // 개발용 실행에만 「디자인」 버튼을 넣는다. 배포판과 profile 에는 들어가지 않는다.
+  runApp(kDebugMode ? DesignSwitch(app: app) : app);
 }
 
 class PickupApp extends StatefulWidget {
@@ -109,6 +112,8 @@ class _PickupAppState extends State<PickupApp> {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorKey: appNav.navigatorKey,
+      navigatorObservers: [appNav.gate],
+      builder: appNav.gated,
       onGenerateRoute: (_) => null,
       // 로그인이 유효하면 홈, 아니면 로그인 화면으로 시작한다(App slide 5). 비회원은 ← 로 홈에 가서 둘러본다.
       onGenerateInitialRoutes: (_) => appNav.initialRoutes(
