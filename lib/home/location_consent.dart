@@ -127,7 +127,7 @@ class LocationConsent extends ChangeNotifier {
         true,
         termsVersion: version,
       );
-      // 답을 기다리는 사이 철회했으면 그 표시를 지우지 않는다. 로그아웃만 했으면 지운다.
+      // 답을 기다리는 사이 철회했으면 그 표시를 유지한다. 로그아웃만 했으면 삭제한다.
       if (change == _changes[email]) {
         await LocationStore.setUnsavedWithdrawal(email, false);
       }
