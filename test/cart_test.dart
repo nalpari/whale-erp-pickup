@@ -812,6 +812,29 @@ void main() {
       expect(find.text('결제하기'), findsOneWidget);
     });
 
+    testWidgets('장바구니 화면이 둘 열려 있어도 뒤에서 바꾼 선택을 앞 화면이 보이고 보낸다', (tester) async {
+      _routes['POST /pickup/me/orders/check'] = (_) => check();
+      await openCart(tester);
+      await tap(tester, '5분');
+      await tap(tester, '카카오페이');
+      // [메뉴추가] → [장바구니 보기]처럼 장바구니를 하나 더 연다.
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+      await tap(tester, '20분');
+      await tap(tester, '토스페이');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      bool selected(String t) => tester
+          .widget<ChoiceBox>(find.widgetWithText(ChoiceBox, t).last)
+          .selected;
+      expect(selected('20분'), isTrue);
+      expect(selected('5분'), isFalse);
+      await tap(tester, '결제하기');
+      final body =
+          _bodies[_calls.lastIndexOf('POST /pickup/me/orders/check')]! as Map;
+      expect(body['pickupMinutes'], 20);
+    });
+
     testWidgets('비회원은 [결제하기]를 누르면 로그인 화면을 연다', (tester) async {
       await tester.runAsync(() => _add(1, storeId: 7));
       _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
