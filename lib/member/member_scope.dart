@@ -11,6 +11,9 @@ import 'member_api.dart';
 class MemberSession extends ValueNotifier<Member?> {
   MemberSession(this.api, [super.member]) {
     api.onSignedOut = _onSignedOut;
+    // 자동로그인으로 복원된 회원도 기기의 회원 표시를 맞춘다.
+    final member = value;
+    if (member != null) unawaited(RecentSearches.signedIn(member.email));
   }
 
   final MemberApi api;

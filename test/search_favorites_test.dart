@@ -299,6 +299,18 @@ void main() {
       expect(await RecentSearches.load(), isEmpty);
     });
 
+    testWidgets('열려 있는 검색 화면도 회원이 바뀌어 지우면 목록을 다시 읽는다', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'search.recent': ['라떼'],
+      });
+      await _start(tester);
+      await _openSearch(tester);
+      expect(find.text('라떼'), findsOneWidget);
+      await tester.runAsync(RecentSearches.signedOut);
+      await tester.pumpAndSettle();
+      expect(find.text('최근 검색어'), findsNothing);
+    });
+
     testWidgets('X 를 빠르게 두 번 눌러도 올라온 다음 줄은 삭제하지 않는다', (tester) async {
       SharedPreferences.setMockInitialValues({
         'search.recent': ['라떼', '커피', '쿠키'],

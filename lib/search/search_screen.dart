@@ -88,18 +88,25 @@ abstract final class RecentSearches {
   /// 마지막으로 로그인한 회원. 다른 회원이 로그인했는지 가르는 데만 쓴다.
   static const _ownerKey = 'search.owner';
 
+  /// 회원이 바뀌어 지울 때마다 올라간다. 열려 있는 검색 화면이 목록을 다시 읽는다.
+  static final cleared = ValueNotifier<int>(0);
+
   /// 회원이 로그인했다. 앞에 로그인했던 다른 회원의 것이면 지운다. 비회원 때 찾은 것은 그대로다(F-STRSCH).
   static Future<void> signedIn(String email) => _guard((p) async {
     final owner = _ownerOf(email);
     final before = p.getString(_ownerKey);
-    if (before != null && before != owner) await p.remove(_key);
     await p.setString(_ownerKey, owner);
+    if (before != null && before != owner) {
+      await p.remove(_key);
+      cleared.value++;
+    }
   });
 
   /// 로그아웃 · 탈퇴 — 이 기기의 최근 검색어를 지운다(F-STRSCH · F-WTHDRW).
   static Future<void> signedOut() => _guard((p) async {
     await p.remove(_key);
     await p.remove(_ownerKey);
+    cleared.value++;
   });
 
   static Future<void> _guard(
@@ -166,10 +173,13 @@ class _SearchScreenState extends State<SearchScreen> {
     // 앱으로 돌아오면 오래된 카드(만료된 사진 주소)를 다시 받는다.
     _life = AppLifecycleListener(onResume: _fillCards);
     homeLocation.addListener(_onLocation);
-    RecentSearches.load().then((r) {
-      if (mounted) setState(() => _recent = r);
-    });
+    RecentSearches.cleared.addListener(_loadRecent);
+    _loadRecent();
   }
+
+  void _loadRecent() => RecentSearches.load().then((r) {
+    if (mounted) setState(() => _recent = r);
+  });
 
   final _deleteHold = DeleteHold();
 
@@ -178,6 +188,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _deleteHold.dispose();
     _life.dispose();
     homeLocation.removeListener(_onLocation);
+    RecentSearches.cleared.removeListener(_loadRecent);
     _input.dispose();
     _scroll.dispose();
     super.dispose();

@@ -67,6 +67,15 @@ void main() {
     expect(await settled(), isEmpty);
   });
 
+  test('자동로그인으로 복원된 회원도 기억해, 접속 만료 뒤 다른 회원이 들어오면 지운다', () async {
+    await RecentSearches.add('라떼');
+    session = MemberSession(DemoMemberApi(), a);
+    await settled();
+    session.api.onSignedOut!();
+    session.value = b;
+    expect(await settled(), isEmpty);
+  });
+
   test('이메일은 대소문자 · 앞뒤 빈칸이 달라도 같은 회원이다', () async {
     session.value = a;
     await settled();
