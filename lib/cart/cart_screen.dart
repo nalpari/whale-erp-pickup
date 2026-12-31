@@ -256,6 +256,11 @@ class _CartScreenState extends State<CartScreen> {
   /// 선택하지 않은 것을 알리고 그 영역으로 옮긴다(S-PRTIME · S-PYAPPR).
   Future<void> _ask(String message, GlobalKey section) async {
     await appNav.alert(message);
+    await _moveTo(section);
+  }
+
+  /// 그 영역이 보이게 옮긴다.
+  Future<void> _moveTo(GlobalKey section) async {
     final at = section.currentContext;
     if (at == null || !at.mounted) return;
     await Scrollable.ensureVisible(
@@ -338,7 +343,8 @@ class _CartScreenState extends State<CartScreen> {
     // [다른 수단으로 결제] — 결제수단 선택을 풀고 그 영역으로 옮긴다(S-PYFAIL). 예상 픽업시간은 유지한다.
     if (exit == PaymentExit.otherMethod) {
       setState(() => _method = null);
-      await _ask('결제수단이 선택되지 않았습니다.', _payKey);
+      // 알림 없이 바로 옮긴다. [결제하기]의 안내는 그대로다.
+      await _moveTo(_payKey);
     }
   }
 

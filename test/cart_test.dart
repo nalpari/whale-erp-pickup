@@ -1027,7 +1027,7 @@ void main() {
       expect(find.text('홈'), findsWidgets);
     });
 
-    testWidgets('실패하면 PG 문구를 보이고, [다른 수단으로 결제]는 장바구니 결제수단으로 간다', (
+    testWidgets('실패하면 PG 문구를 보이고, [다른 수단으로 결제]는 알림 없이 장바구니 결제수단으로 간다', (
       tester,
     ) async {
       _routes['GET /pickup/me/orders/77/payment'] = (_) => {
@@ -1043,7 +1043,10 @@ void main() {
       expect(find.text('다시 시도'), findsOneWidget);
       await tester.tap(find.text('다른 수단으로 결제'));
       await tester.pumpAndSettle();
-      expect(find.text('결제수단이 선택되지 않았습니다.'), findsOneWidget);
+      // 알림 없이 장바구니의 결제수단 영역으로 옮기고 선택을 푼다.
+      expect(find.text('결제수단이 선택되지 않았습니다.'), findsNothing);
+      expect(find.text('결제하기'), findsOneWidget);
+      expect(cart.choice.method, isNull);
     });
 
     testWidgets('승인 직전 확인에서 막히면 [주문 취소]만 있고, 누르면 주문을 버리고 장바구니로 간다', (
