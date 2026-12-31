@@ -187,3 +187,20 @@ class _AmountButton extends StatelessWidget {
     );
   }
 }
+
+/// 결제수단 4가지(F-PAYMNT). 카드사 · 할부는 PG 결제창에서 선택한다.
+enum PayMethod {
+  card('신용/체크카드', 'pay_card', 'pay_card_on', 'CARD'),
+  kakao('카카오페이', 'pay_kakao', 'pay_kakao_on', 'KAKAO_PAY'),
+  naver('네이버페이', 'pay_naver', 'pay_naver_on', 'NAVER_PAY'),
+  toss('토스페이', 'pay_toss', null, 'TOSS_PAY');
+
+  const PayMethod(this.label, this.icon, this.iconOn, this.code);
+
+  final String label;
+  final String icon;
+  final String? iconOn;
+
+  /// 서버의 결제수단 값(`PickupPaymentMethod`).
+  final String code;
+}

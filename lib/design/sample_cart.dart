@@ -7,6 +7,8 @@ import '../widgets/format.dart';
 import 'sample_options.dart';
 import 'sample_stores.dart';
 
+export '../widgets/pay_box.dart' show PayMethod;
+
 typedef SampleCartLine = ({
   String name,
   int price,
@@ -98,16 +100,3 @@ const sampleCartStore = (
 );
 const sampleCartAddress = '서울특별시 영등포구 연세로 775';
 const sampleCartWalk = '도보 3분';
-
-enum PayMethod {
-  card('신용/체크카드', 'pay_card', 'pay_card_on'),
-  kakao('카카오페이', 'pay_kakao', 'pay_kakao_on'),
-  naver('네이버페이', 'pay_naver', 'pay_naver_on'),
-  toss('토스페이', 'pay_toss', null);
-
-  const PayMethod(this.label, this.icon, this.iconOn);
-
-  final String label;
-  final String icon;
-  final String? iconOn;
-}

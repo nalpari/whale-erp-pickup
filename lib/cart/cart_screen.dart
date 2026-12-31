@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import '../api/api_client.dart';
 import '../home/home_location.dart';
 import '../home/home_models.dart' show distanceParts;
+import '../member/member_scope.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/screen_frame.dart';
 import '../navigation/screens.dart';
@@ -16,17 +17,22 @@ import '../store/store_widgets.dart' show Loading;
 import '../widgets/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/cart_section.dart';
+import '../widgets/choice_box.dart';
 import '../widgets/empty_view.dart';
 import '../widgets/format.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/motion.dart';
+import '../widgets/note_sheet.dart';
 import '../widgets/pay_box.dart';
 import '../widgets/product_tiles.dart';
+import '../widgets/select_box.dart';
 import '../widgets/store_list.dart' show InfoButton;
 import 'cart_models.dart';
 import 'cart_state.dart';
+import 'order_api.dart';
 
-/// 장바구니(F-CRTEDT) — 점포 · 담은 메뉴(수량 · 옵션변경 · 삭제) · [메뉴추가]. 예상 픽업시간과 결제는 다음 단계에서 붙인다.
+/// 장바구니(F-CRTEDT) — 점포 · 담은 메뉴(수량 · 옵션변경 · 삭제) · [메뉴추가] · 예상 픽업시간 · 요청사항(F-PCKREQ) · 결제수단과
+/// [결제하기](F-PAYMNT · S-PYCHCK). 결제창은 다음 단계에서 붙인다.
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
@@ -47,10 +53,28 @@ class _CartScreenState extends State<CartScreen> {
   ApiException? _error;
   bool _busy = false;
 
+  /// 예상 픽업시간 · 요청사항 · 결제수단. 장바구니에 넣지 않고 앱을 끄기 전까지 `cart.choice` 에 둔다(S-PRTIME · S-PRNOTE).
+  /// [메뉴추가]로 다녀오거나 장바구니를 나갔다 와도 유지된다.
+  int? get _minutes => cart.choice.minutes;
+  set _minutes(int? v) => cart.choice.minutes = v;
+  String? get _note => cart.choice.note;
+  set _note(String? v) => cart.choice.note = v;
+  PayMethod? get _method => cart.choice.method;
+  set _method(PayMethod? v) => cart.choice.method = v;
+
+  /// 점포의 도착 최소 시간 — 결제 전 확인이 알려 준다. 모르면 여섯 칸을 모두 보인다.
+  ({int storeId, int min})? _min;
+
+  /// 결제 전 확인이 줄에 붙인 표시(줄 번호 → 「일시품절」 등). 장바구니를 고치면 지운다.
+  Map<int, String> _checked = const {};
+  final _timeKey = GlobalKey();
+  final _payKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     cart.addListener(_onCart);
+    cart.choice.addListener(_onChoice);
     homeLocation.addListener(_onPlace);
     _load();
   }
@@ -58,8 +82,14 @@ class _CartScreenState extends State<CartScreen> {
   @override
   void dispose() {
     cart.removeListener(_onCart);
+    cart.choice.removeListener(_onChoice);
     homeLocation.removeListener(_onPlace);
     super.dispose();
+  }
+
+  /// 다른 장바구니 화면에서 선택을 바꿨다. 줄 표시(`_checked`)는 그대로 둔 채 다시 그린다.
+  void _onChoice() {
+    if (mounted) setState(() {});
   }
 
   /// 기준 위치가 바뀌면 거리 · 도보 시간을 다시 그린다.
@@ -69,7 +99,8 @@ class _CartScreenState extends State<CartScreen> {
 
   void _onCart() {
     if (!mounted) return;
-    setState(() {});
+    // 장바구니가 바뀌면 결제 전 확인이 붙인 옛 표시는 지운다([메뉴추가]로 담음 등).
+    setState(() => _checked = const {});
     unawaited(_loadInfo());
     unawaited(_loadOptions());
   }
@@ -134,7 +165,10 @@ class _CartScreenState extends State<CartScreen> {
 
   /// 고친다. 실패하면 알리고 다시 연다.
   Future<void> _run(Future<Cart> Function() change) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _checked = const {};
+    });
     try {
       final c = await change();
       await _tell(c.notices);
@@ -161,11 +195,147 @@ class _CartScreenState extends State<CartScreen> {
     await _run(() => cart.changeOptions(line, options));
   }
 
+  /// 선택할 수 있는 예상 픽업시간 — 여섯 칸 중 점포의 도착 최소 시간 이상(F-PCKREQ).
+  List<int> _choices(int storeId) {
+    final min = _min?.storeId == storeId ? _min!.min : 0;
+    return [
+      for (final m in pickupMinutes)
+        if (m >= min) m,
+    ];
+  }
+
+  Future<void> _chooseNote() async {
+    final member = MemberScope.read(context).value != null;
+    var recent = const <RecentNote>[];
+    // 최근 요청사항은 회원만 있다(S-PRNOTE). 비회원은 직접 입력만 한다.
+    if (member) {
+      setState(() => _busy = true);
+      try {
+        recent = await OrderApi.recentNotes();
+      } on ApiException catch (e) {
+        // 접속이 끝났으면 회원 쪽이 홈으로 옮기고 알리니 시트를 열지 않는다.
+        if (e.status == 401) return;
+        // 최근 목록을 받지 못해도 직접 입력은 할 수 있게 시트를 연다.
+        appNav.toast(e.message);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    }
+    if (!mounted) return;
+    final note = await chooseNote(
+      [for (final r in recent) r.note],
+      selected: _note,
+      // 서버에서 삭제한 뒤에만 시트에서 뺀다. 실패하면 그대로 두고 알린다.
+      onDelete: (text) async {
+        final id = recent.firstWhere((r) => r.note == text).requestNoteId;
+        try {
+          await OrderApi.deleteNote(id);
+          return true;
+        } on ApiException catch (e) {
+          appNav.toast(e.message);
+          return false;
+        }
+      },
+    );
+    // 「요청사항 없음」은 빈 글로 온다.
+    if (note != null && mounted) {
+      setState(() => _note = note.isEmpty ? null : note);
+    }
+  }
+
+  /// 선택하지 않은 것을 알리고 그 영역으로 옮긴다(S-PRTIME · S-PYAPPR).
+  Future<void> _ask(String message, GlobalKey section) async {
+    await appNav.alert(message);
+    final at = section.currentContext;
+    if (at == null || !at.mounted) return;
+    await Scrollable.ensureVisible(
+      at,
+      duration: AppMotion.move(at, AppMotion.travel),
+      curve: AppMotion.travelCurve,
+    );
+  }
+
+  /// [결제하기](S-PYCHCK) — 앱이 먼저 선택을 확인하고, 서버가 점포 · 메뉴 · 가격을 다시 확인한 뒤 취소 제한 동의를 받는다.
+  Future<void> _pay() async {
+    // 확인을 기다리는 동안 다시 눌러도 한 번만 보낸다(다음 단계에서는 주문을 만든다).
+    if (_busy) return;
+    if (_minutes == null) {
+      return _ask('예상 픽업시간이 선택되지 않았습니다.', _timeKey);
+    }
+    if (_method == null) return _ask('결제수단이 선택되지 않았습니다.', _payKey);
+    // 비회원은 로그인한 뒤 장바구니로 돌아온다. 선택한 값은 그대로다(S-PYCHCK).
+    if (MemberScope.read(context).value == null) {
+      await appNav.push<bool>(AppScreen.login);
+      return;
+    }
+    // 로그인하며 기기 장바구니를 옮기는 중이거나 옮기지 못했으면 결제로 넘어가지 않는다.
+    if (cart.syncing || cart.unmoved) return;
+    setState(() => _busy = true);
+    try {
+      final sent = cart.value;
+      final check = await OrderApi.check(
+        OrderApi.requestOf(sent, minutes: _minutes!, note: _note),
+      );
+      if (!mounted) return;
+      final timeGone = check.issues.contains('PICKUP_MINUTES_UNAVAILABLE');
+      setState(() {
+        _min = (storeId: sent.storeId!, min: check.minPickupMinutes);
+        if (timeGone) _minutes = null;
+      });
+      if (!check.isOrderable) {
+        // 가격 · 지워진 메뉴를 바로잡게 장바구니를 다시 연다. 실패해도 확인 결과는 알린다.
+        var notices = const <String>[];
+        try {
+          notices = (await cart.open()).notices;
+        } on Object catch (e, st) {
+          // 다음에 열 때 다시 바로잡는다.
+          if (e is! ApiException) _report(e, st);
+        }
+        if (!mounted) return;
+        // 다시 열면 장바구니가 바뀌어 표시가 지워지므로 그 뒤에 붙인다.
+        setState(() {
+          _busy = false;
+          _checked = {
+            for (final (i, l) in check.lines.indexed)
+              if (i < sent.lines.length && sent.lines[i].cartItemId != null)
+                sent.lines[i].cartItemId!: ?OrderCheck.lineAlert(l.issues),
+          };
+        });
+        final messages = {...check.messages(sent.lines), ...notices};
+        if (timeGone) {
+          await _ask(messages.join('\n'), _timeKey);
+          return;
+        }
+        await appNav.alert(messages.join('\n'));
+        return;
+      }
+      // 통과했으니 앞 확인이 붙인 표시는 지운다.
+      setState(() {
+        _busy = false;
+        _checked = const {};
+      });
+      final agreed = await appNav.popup(
+        title: '점포가 접수하면 앱에서 취소할 수 없습니다',
+        ok: '동의하고 결제',
+      );
+      if (!agreed || !mounted) return;
+      // 주문 만들기와 결제창은 다음 단계에서 붙인다.
+      appNav.toast('결제는 준비 중입니다.');
+    } on ApiException catch (e) {
+      // 접속이 끝났으면 회원 쪽이 홈에서 알리니 여기서 다시 알리지 않는다.
+      if (mounted && e.status != 401) await appNav.alert(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = cart.value;
-    // 처음 열기 전이거나, 가격을 받지 못한 줄이 있으면(연결 실패) 불러오기 · 다시 시도를 보인다.
-    final shown = _opened && !c.unpriced ? c : null;
+    // 처음 열기 전 · 로그인하며 옮기는 중 · 옮기지 못함 · 가격을 받지 못한 줄이 있으면(연결 실패) 불러오기 · 다시 시도를 보인다.
+    final shown = _opened && !c.unpriced && !cart.syncing && !cart.unmoved
+        ? c
+        : null;
     final total = c.totalAmount;
     return ScreenFrame(
       screen: AppScreen.cart,
@@ -183,14 +353,23 @@ class _CartScreenState extends State<CartScreen> {
                 AppSpace.edge,
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
-              // 금액 버튼은 받은 높이를 다 채우므로 제 높이로 줄인다. 결제는 다음 단계에서 붙인다.
+              // 금액 버튼은 받은 높이를 다 채우므로 제 높이로 줄인다. 셈할 수 없는 줄이 있거나 1,000원 미만이면 끈다.
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (total != null && total > 0 && total < minPaymentAmount)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: KeepWordsText(
+                        belowMinimumMessage,
+                        textAlign: TextAlign.center,
+                        style: AppText.itemSub.copyWith(color: AppColors.alert),
+                      ),
+                    ),
                   PayButton(
                     amount: total ?? 0,
-                    onTap: total != null && total > 0
-                        ? () => appNav.toast('결제는 준비 중입니다.')
+                    onTap: total != null && total >= minPaymentAmount
+                        ? _pay
                         : null,
                   ),
                 ],
@@ -198,7 +377,9 @@ class _CartScreenState extends State<CartScreen> {
             ),
       child: Loading<Cart>(
         data: shown,
-        error: shown == null && _opened && _error == null
+        error: cart.syncing
+            ? null
+            : shown == null && _opened && _error == null
             ? const ApiException(0, ApiClient.offlineMessage)
             : _error,
         onRetry: () {
@@ -210,31 +391,123 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _body(Cart c) => ListView(
-    children: [
-      // 점포가 바뀐 뒤 새 점포 정보를 받기 전에는 점포 줄을 빼 둔다.
-      if (_info case (:final id, :final info) when id == c.storeId)
-        _store(id, info),
-      const SizedBox(height: 10),
-      CartSection(
-        title: '주문 상품정보',
-        trailing: '테이크아웃',
-        line: true,
-        padding: const EdgeInsets.fromLTRB(AppSpace.edge, 0, AppSpace.edge, 32),
-        children: [
-          for (final (i, line) in c.lines.indexed)
-            _line(c, line, last: i == c.lines.length - 1),
-          const SizedBox(height: 16),
-          AddMenuButton(
-            onTap: () => appNav.push<void>(
-              AppScreen.storeMain,
-              args: (storeId: c.storeId!, productId: null),
+  // 줄은 20줄까지라 한 번에 다 그린다 — 안내 뒤 화면 밖의 픽업시간 · 결제수단 영역으로도 옮길 수 있게.
+  Widget _body(Cart c) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 점포가 바뀐 뒤 새 점포 정보를 받기 전에는 점포 줄을 빼 둔다.
+        if (_info case (:final id, :final info) when id == c.storeId)
+          _store(id, info),
+        const SizedBox(height: 10),
+        CartSection(
+          title: '주문 상품정보',
+          trailing: '테이크아웃',
+          line: true,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            0,
+            AppSpace.edge,
+            32,
+          ),
+          children: [
+            for (final (i, line) in c.lines.indexed)
+              _line(c, line, last: i == c.lines.length - 1),
+            const SizedBox(height: 16),
+            AddMenuButton(
+              onTap: () => appNav.push<void>(
+                AppScreen.storeMain,
+                args: (storeId: c.storeId!, productId: null),
+              ),
             ),
+          ],
+        ),
+        _pickup(c.storeId!),
+        _payment(),
+        _notice(),
+        const SizedBox(height: 24),
+      ],
+    ),
+  );
+
+  Widget _pickup(int storeId) {
+    final choices = _choices(storeId);
+    return CartSection(
+      key: _timeKey,
+      title: '예상 픽업시간',
+      star: true,
+      line: true,
+      padding: const EdgeInsets.fromLTRB(AppSpace.edge, 22, AppSpace.edge, 32),
+      children: [
+        for (var i = 0; i < choices.length; i += 3) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            spacing: 8,
+            children: [
+              for (var j = i; j < i + 3; j++)
+                Expanded(
+                  child: j < choices.length
+                      ? ChoiceBox(
+                          pickupLabel(choices[j]),
+                          selected: choices[j] == _minutes,
+                          onTap: () => setState(() => _minutes = choices[j]),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+            ],
           ),
         ],
-      ),
-      const SizedBox(height: 24),
+        const SizedBox(height: 20),
+        const CartLabel('요청사항'),
+        const SizedBox(height: 9.5),
+        SelectBox(_note ?? noNote, onTap: _chooseNote),
+      ],
+    );
+  }
+
+  Widget _payment() => CartSection(
+    key: _payKey,
+    title: '결제수단',
+    line: true,
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 24, AppSpace.edge, 32),
+    children: [
+      for (final m in PayMethod.values) ...[
+        if (m.index > 0) const SizedBox(height: 10),
+        PayBox(
+          m.label,
+          icon: m.icon,
+          iconOn: m.iconOn,
+          selected: m == _method,
+          onTap: () => setState(() => _method = m),
+        ),
+      ],
     ],
+  );
+
+  /// 취소 제한 안내(PL ORD-03).
+  Widget _notice() => Container(
+    color: Colors.white,
+    padding: const EdgeInsets.fromLTRB(AppSpace.edge, 16, AppSpace.edge, 24),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 3,
+          height: 3,
+          margin: const EdgeInsets.fromLTRB(2, 9, 7, 0),
+          decoration: const BoxDecoration(
+            color: AppColors.sub,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const Expanded(
+          child: KeepWordsText(
+            '점포가 접수하면 앱에서 취소할 수 없습니다.',
+            style: AppText.itemSub,
+          ),
+        ),
+      ],
+    ),
   );
 
   /// 기준 위치(홈과 같은 위치)에서 점포까지 거리와 도보 시간(F-CRTEDT). 위치나 점포 좌표가 없으면 null.
@@ -324,11 +597,14 @@ class _CartScreenState extends State<CartScreen> {
       name: line.productName,
       price: line.priceAmount ?? 0,
       originalPrice: line.listPriceAmount,
-      alert: invalid
-          ? '필수옵션 미선택'
-          : line.issues.isNotEmpty
-          ? '주문 불가'
-          : null,
+      // 결제 전 확인이 붙인 표시가 먼저다(일시품절 · 주문 불가 · 옵션 다시 선택).
+      alert:
+          _checked[line.cartItemId] ??
+          (invalid
+              ? '필수옵션 미선택'
+              : line.issues.isNotEmpty
+              ? '주문 불가'
+              : null),
       options: [
         for (final o in line.options)
           (
