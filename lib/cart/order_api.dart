@@ -68,8 +68,27 @@ class OrderCheck {
           issues.contains('ABOVE_MAXIMUM_AMOUNT'))
         '결제할 수 없는 금액입니다.',
     ];
-    // 앱이 모르는 까닭(서버에 새로 생긴 코드)이면 빈 알림 대신 기본 문구를 보인다.
-    return known.isEmpty ? const [ApiClient.failMessage] : known;
+    // 앱이 모르는 까닭(서버에 새로 생긴 코드)이 섞여 있으면 기본 문구도 보인다.
+    const knownIssues = {
+      'STORE_NOT_ACCEPTING',
+      'PICKUP_MINUTES_UNAVAILABLE',
+      'CART_FULL',
+      'ZERO_AMOUNT',
+      'BELOW_MINIMUM_AMOUNT',
+      'ABOVE_MAXIMUM_AMOUNT',
+    };
+    const knownLineIssues = {
+      'PRODUCT_REMOVED',
+      'PRODUCT_UNAVAILABLE',
+      'SOLD_OUT',
+      'OPTION_UNAVAILABLE',
+      'OPTION_INVALID',
+      'PRICE_CHANGED',
+    };
+    final unknown =
+        issues.any((i) => !knownIssues.contains(i)) ||
+        lineIssues.any((i) => !knownLineIssues.contains(i));
+    return [...known, if (unknown || known.isEmpty) ApiClient.failMessage];
   }
 
   /// 줄에 보일 표시(S-PYCHCK 예외). 없으면 null.

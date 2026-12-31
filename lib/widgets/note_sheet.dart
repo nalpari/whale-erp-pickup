@@ -227,7 +227,7 @@ class _WriteSheetState extends State<_WriteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final length = _text.text.characters.length;
+    final length = _text.text.runes.length;
     return BackScope(
       dirty: _note.isNotEmpty,
       child: LayerSheet(
@@ -264,9 +264,9 @@ class _WriteSheetState extends State<_WriteSheet> {
                 inputAction: TextInputAction.done,
                 inputFormatters: [
                   FilteringTextInputFormatter.singleLineFormatter,
-                  LengthLimitingTextInputFormatter(
-                    _max,
-                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                  // 서버와 같게 코드 포인트로 센다 — 이모지는 보이는 한 글자가 여러 코드 포인트다.
+                  TextInputFormatter.withFunction(
+                    (old, next) => next.text.runes.length > _max ? old : next,
                   ),
                 ],
                 onChanged: (_) => setState(() => _missing = false),
