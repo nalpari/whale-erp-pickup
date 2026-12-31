@@ -577,7 +577,8 @@ void main() {
     api = ApiClient(
       'http://t',
       client: MockClient((req) async {
-        // 아래에 깔린 홈의 점포 목록은 세지 않는다.
+        // 아래에 깔린 홈의 점포 목록과 앱을 시작할 때 받는 장바구니는 세지 않는다.
+        if (req.url.path.contains('/cart')) return http.Response('{}', 404);
         if (req.url.path == '/pickup/stores') {
           return http.Response('{"items":[],"total":0}', 200);
         }

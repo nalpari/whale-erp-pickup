@@ -209,4 +209,99 @@ void main() {
     expect(locationConsent.value, isNull);
     expect(homeLocation.place!.address, '서울 중구 무교로 16');
   });
+
+  test('회원이 철회하면 이 기기의 비회원 동의 · 확인자료도 없어져 로그아웃해도 위치를 읽지 않는다', () async {
+    await start();
+    session.value = _a;
+    await pumpEventQueue();
+    expect(await LocationStore.records(), isNotEmpty);
+    await locationConsent.withdraw();
+    session.value = null;
+    await pumpEventQueue();
+    final reads = device.reads;
+    homeLocation.onResume();
+    await pumpEventQueue();
+    expect(device.reads, reads);
+    expect(locationConsent.value, isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
+    expect(await LocationStore.records(), isEmpty);
+    expect(homeLocation.place!.address, '서울 중구 무교로 16');
+  });
+
+  test('비회원 동의가 없는 기기에서도 회원이 철회하면 공용 확인자료를 파기한다', () async {
+    await start(member: _a);
+    await LocationStore.withdraw();
+    await LocationStore.record();
+    await locationConsent.withdraw();
+    expect(await LocationStore.records(), isEmpty);
+  });
+
+  test('다른 기기에서 철회한 것은 이 기기의 비회원 동의에 영향이 없다', () async {
+    await start(member: _a);
+    api.agreed = false;
+    await locationConsent.check();
+    expect(await LocationStore.agreedVersion(), DemoMemberApi.termsVersion);
+  });
+
+  for (final saved in [true, false]) {
+    test(
+      '앱을 열 때 동의 확인이 늦어도 ${saved ? '마지막 주소' : '기준 위치 없는'} 목록을 먼저 보인다',
+      () async {
+        await start(member: _a);
+        if (!saved) {
+          final p = await SharedPreferences.getInstance();
+          await p.remove('place.address');
+        }
+        homeLocation = HomeLocation();
+        locationConsent = LocationConsent(session)
+          ..addListener(homeLocation.onConsent);
+        final reads = device.reads;
+        final hold = api.holdTerms = Completer<void>();
+        final opening = homeLocation.relocate();
+        await pumpEventQueue();
+        expect(homeLocation.place?.address, saved ? '서울 중구 무교로 16' : null);
+        expect(homeLocation.reading, !saved);
+        expect(device.reads, reads);
+        hold.complete();
+        await opening;
+        await pumpEventQueue();
+        expect(homeLocation.place!.isCurrent, isTrue);
+        expect(device.reads, reads + 1);
+      },
+    );
+  }
+
+  test('확인에 실패했다가 다시 확인되면 현재 위치로 돌아온다', () async {
+    await start(member: _a);
+    api.fail = true;
+    homeLocation.onResume();
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isFalse);
+    api.fail = false;
+    homeLocation.onResume();
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isTrue);
+  });
+
+  test('다른 기기에서 동의했으면 돌아왔을 때 현재 위치를 쓰고, 고른 주소는 유지한다', () async {
+    await start(member: _a);
+    api.agreed = false;
+    await locationConsent.check();
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isFalse);
+    api.agreed = true;
+    homeLocation.onResume();
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isTrue);
+
+    const chosen = Place.address('서울 종로구 세종로 1', 37.57, 126.97);
+    api.agreed = false;
+    await locationConsent.check();
+    await pumpEventQueue();
+    homeLocation.set((place: chosen, failed: false), chosen: true);
+    api.agreed = true;
+    homeLocation.onResume();
+    await pumpEventQueue();
+    expect(homeLocation.place, chosen);
+  });
 }

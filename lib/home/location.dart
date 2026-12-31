@@ -200,8 +200,8 @@ abstract final class LocationStore {
     return at;
   }
 
-  /// 회원이 동의를 철회했다. 회원으로 쓴 확인자료를 파기하고 일시 중지를 푼다.
-  static Future<void> clearRecords(String member) async {
+  /// 동의를 철회했다. [member] 로 쓴(null 이면 비회원) 확인자료를 파기하고 일시 중지를 푼다.
+  static Future<void> clearRecords(String? member) async {
     final p = await _prefs;
     await p.remove(_recordsOf(member));
     await p.remove(_paused);

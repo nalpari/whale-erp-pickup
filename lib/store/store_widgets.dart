@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../cart/cart_state.dart';
 import '../navigation/app_nav.dart';
+import '../navigation/screens.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/small_button.dart';
 import '../widgets/top_nav.dart' as nav;
 
-/// 머리줄 오른쪽 장바구니. 장바구니 화면은 주문 쪽 일감에서 만든다.
+/// 머리줄 오른쪽 장바구니 — 담긴 메뉴 수량의 합을 보이고 장바구니를 연다(F-CRTEDT).
 /// [round] 면 사진 위의 흰 원 안에 보인다.
 class CartButton extends StatelessWidget {
   const CartButton({super.key, this.round = false});
@@ -15,12 +17,15 @@ class CartButton extends StatelessWidget {
   final bool round;
 
   @override
-  Widget build(BuildContext context) {
-    void onTap() => appNav.toast('장바구니는 준비 중입니다.');
-    return round
-        ? nav.CartButton.round(count: 0, onTap: onTap)
-        : nav.CartButton(count: 0, onTap: onTap);
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: cart,
+    builder: (_, _) {
+      void onTap() => appNav.push<void>(AppScreen.cart);
+      return round
+          ? nav.CartButton.round(count: cart.count, onTap: onTap)
+          : nav.CartButton(count: cart.count, onTap: onTap);
+    },
+  );
 }
 
 /// 불러오기 · 실패 · 다시 시도. 화면 셋이 같이 쓴다.

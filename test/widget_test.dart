@@ -985,7 +985,17 @@ void main() {
     }
     appNav.push<void>(AppScreen.settings);
     await t.pumpAndSettle();
-    // 바뀐 약관에 동의하지 않고도 끌 수 있다.
+    // 끄지 않고 바로 다시 동의한다.
+    await tap(t, find.text('바뀐 약관 보기'));
+    await t.ensureVisible(button('동의'));
+    await t.pump(LocationSheet.answerWait);
+    await tap(t, button('동의'));
+    await toastGone(t);
+    expect(find.text('바뀐 약관 보기'), findsNothing);
+    expect(locationConsent.value, isTrue);
+    // 약관이 또 바뀌면 동의하지 않고도 끌 수 있다.
+    await api.saveConsent(Consent.location, true, termsVersion: '이전 버전');
+    await resume(t);
     await tap(t, find.byType(Switch).last);
     expect((await api.locationConsent()).agreed, isFalse);
     await toastGone(t);

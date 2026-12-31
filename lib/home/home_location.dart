@@ -27,6 +27,9 @@ class HomeLocation extends ChangeNotifier {
   bool _chosen = false;
   Future<void>? _relocating;
 
+  /// [relocate] 가 동의를 확인하는 중이다. 동의가 확인되면 이어서 읽으므로 다시 읽지 않는다.
+  bool _confirming = false;
+
   void set(Located loc, {bool keepView = false, bool chosen = false}) {
     _seq++;
     _chosen = chosen;
@@ -39,11 +42,9 @@ class HomeLocation extends ChangeNotifier {
   /// 묻지 않고 다시 읽는다. 겹쳐 부르면 앞의 것을 기다린다(위치를 두 번 읽지 않는다).
   Future<void> relocate() => _relocating ??= () async {
     final seq = _seq;
-    // 처음 읽을 때는 위치를 읽는 동안(최대 10초) 마지막 주소로 목록을 먼저 보인다.
+    // 처음에는 동의를 확인하고 위치를 읽는 동안 마지막 주소로 목록을 먼저 보인다.
     // 주소가 없으면 기준 위치 없는 목록을 먼저 보인다.
     // 고객이 정한 것이 아니라 seq 를 올리지 않는다 — 읽은 현재 위치가 이어서 바꾼다.
-    // 동의를 먼저 확인해야 현재 위치를 읽을지 정할 수 있다.
-    await locationConsent.check();
     final pre = _loc == null ? await _preview() : null;
     final early = pre?.saved;
     final shown = pre != null && seq == _seq && _loc == null;
@@ -56,6 +57,12 @@ class HomeLocation extends ChangeNotifier {
       keepView = false;
       notifyListeners();
     }
+    _confirming = true;
+    try {
+      await locationConsent.check();
+    } finally {
+      _confirming = false;
+    }
     Located r;
     try {
       r = await locate();
@@ -67,10 +74,13 @@ class HomeLocation extends ChangeNotifier {
     if (seq == _seq) set(r, keepView: !shown || r.place == early);
   }().whenComplete(() => _relocating = null);
 
-  /// 현재 위치를 읽을 수 있을 때만 마지막 주소(없으면 saved 가 null). 읽지 않으면 null — locate 가 바로 답한다.
+  /// 먼저 보일 마지막 주소(없으면 saved 가 null). 동의하지 않은 비회원은 기다릴 것이 없어 null 이다.
   Future<({Place? saved})?> _preview() async {
     try {
-      if (!await currentUsable()) return null;
+      if (!locationConsent.isMember &&
+          await LocationStore.agreedVersion() == null) {
+        return null;
+      }
       return (saved: await LocationStore.savedAddress());
     } catch (e, st) {
       // 먼저 보일 목록을 정하지 못해도 현재 위치 읽기는 이어 간다.
@@ -94,6 +104,7 @@ class HomeLocation extends ChangeNotifier {
   /// 동의나 회원이 바뀌었다. 동의가 없으면 읽어 둔 현재 위치를 버리고 마지막 주소를 쓴다.
   /// 고객이 정한 주소는 바꾸지 않는다.
   Future<void> onConsent() async {
+    if (_confirming && locationConsent.value == true) return;
     if (_chosen) {
       // 위치 시트가 동의 상태를 보이므로 확인만 한다.
       if (locationConsent.value == null) await locationConsent.check();
@@ -155,6 +166,11 @@ class HomeLocation extends ChangeNotifier {
     // 시트에서 위치 서비스 · 권한이 꺼진 것을 확인했으면 앞서 읽은 현재 위치를 더 쓰지 않는다.
     if ((place?.isCurrent ?? false) && !await currentUsable()) {
       set((place: saved, failed: true));
+    }
+    // 시트에서 동의만 하고 그만두면 처음 읽던 것을 버린 채로 있으므로 다시 읽는다.
+    if (_loc == null) {
+      await _relocating;
+      if (_loc == null) await relocate();
     }
   }
 }

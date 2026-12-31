@@ -104,7 +104,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (values == null || !mounted) return;
     // 다른 기기에서 바꿨으면 홈도 맞춘다.
     if (values[Consent.location] != locationConsent.value) {
-      unawaited(locationConsent.check());
+      unawaited(
+        locationConsent.check().then((_) {
+          if (mounted) setState(() {});
+        }),
+      );
     }
     setState(() => _values = values);
     try {
@@ -206,6 +210,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
+                // 꺼 두지 않고도 바뀐 약관에 바로 동의한다. 스위치로는 철회한다.
+                if (values[Consent.location]! &&
+                    locationConsent.termsChanged) ...[
+                  const SizedBox(height: 18),
+                  const Text(
+                    '위치기반서비스 이용약관이 바뀌어 다시 동의해야 현재 위치를 쓸 수 있습니다.',
+                    style: AppText.body,
+                  ),
+                  const SizedBox(height: 12),
+                  AppButton.soft(
+                    '바뀐 약관 보기',
+                    onTap: _busy ? null : () => _change(Consent.location, true),
+                  ),
+                ],
                 if (_locationOff) ...[
                   const SizedBox(height: 18),
                   const Text(

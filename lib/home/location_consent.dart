@@ -23,6 +23,10 @@ class LocationConsent extends ChangeNotifier {
   bool? get value => _value;
   bool? _value;
 
+  /// 동의했지만 그 뒤 약관이 바뀌어 다시 동의를 받아야 한다(MBR-46).
+  bool get termsChanged => _termsChanged;
+  bool _termsChanged = false;
+
   /// 바뀔 때마다 올린다. 바뀌기 전에 보낸 확인의 답은 쓰지 않는다.
   int get generation => _seq;
   int _seq = 0;
@@ -56,11 +60,13 @@ class LocationConsent extends ChangeNotifier {
       next = await _fetch();
     } on MemberError {
       next = null;
+    } catch (e, st) {
+      reportLocationError(e, st, 'LocationConsent.check');
     }
     if (seq != _seq) return _value;
     if (_stopped && next == true) next = false;
-    // 다른 기기에서 철회했거나, 약관이 바뀌었거나, 확인하지 못했다. 홈이 현재 위치를 버리게 알린다.
-    if (_value == true && next != true) {
+    // 읽어도 되는지가 바뀌었으면 홈이 현재 위치를 버리거나 다시 읽게 알린다.
+    if ((_value == true) != (next == true)) {
       _set(next);
     } else {
       _value = next;
@@ -72,6 +78,7 @@ class LocationConsent extends ChangeNotifier {
     final api = session.api;
     final email = member;
     final String? version;
+    _termsChanged = false;
     if (email == null) {
       version = await LocationStore.agreedVersion();
     } else {
@@ -87,8 +94,10 @@ class LocationConsent extends ChangeNotifier {
       version = saved.version;
     }
     // 약관이 바뀌었으면 다시 동의를 받는다(MBR-46).
-    return version != null &&
-        version == (await api.terms(TermsType.location)).version;
+    if (version == null) return false;
+    final now = (await api.terms(TermsType.location)).version;
+    _termsChanged = version != now;
+    return !_termsChanged;
   }
 
   /// 화면에 보인 약관 [version] 에 동의한다. 저장한 시각을 준다.
@@ -107,22 +116,27 @@ class LocationConsent extends ChangeNotifier {
     // 그사이 로그아웃했으면 지금 고객의 동의가 아니다.
     if (seq == _seq) {
       _stopped = false;
+      _termsChanged = false;
       _set(true);
     }
     return at;
   }
 
+  /// 회원이 철회하면 이 기기의 비회원 동의도 함께 철회한다(F-LOCSET). 로그아웃한 뒤 묻지 않고 위치를 읽지 않게 한다.
   /// 회원은 서버의 답을 기다리지 않고 먼저 위치 읽기를 멈춘다. 저장하지 못하면 [MemberError] 를 던진다.
   Future<DateTime> withdraw() async {
     final email = member;
-    if (email == null) {
-      final at = await LocationStore.withdraw();
-      _set(false);
-      return at;
-    }
-    _stopped = true;
+    // 읽는 중인 위치가 확인자료를 다시 쓰지 않게 먼저 멈춘다.
+    _stopped = email != null;
+    _termsChanged = false;
     _set(false);
+    if (email == null) return LocationStore.withdraw();
     final seq = _seq;
+    if (await LocationStore.agreedVersion() != null) {
+      await LocationStore.withdraw();
+    } else {
+      await LocationStore.clearRecords(null);
+    }
     final at = await session.api.saveConsent(Consent.location, false);
     await LocationStore.clearRecords(email);
     if (seq == _seq) {
@@ -146,6 +160,7 @@ class LocationConsent extends ChangeNotifier {
     final signedIn = _email == null;
     _email = email;
     _stopped = false;
+    _termsChanged = false;
     _set(null);
     if (signedIn) _offer();
   }

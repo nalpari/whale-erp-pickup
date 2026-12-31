@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
+import 'package:pickup/cart/cart_state.dart';
 import 'package:pickup/favorites/favorite_state.dart';
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/home_models.dart';
@@ -11,6 +12,9 @@ import 'package:pickup/home/location.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_location.dart';
+
+const _emptyCart =
+    '{"storeId":null,"lines":[],"totalAmount":null,"notices":[]}';
 
 /// 모든 시험: 기기 저장소는 비어 있고, 위치 권한은 아직 묻지 않았다.
 /// 서버는 점포가 없다고 답한다(시험마다 바꿔 끼운다). 기준 위치 · 찜 · 카드도 비운다.
@@ -24,9 +28,12 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     api = ApiClient(
       'http://t',
       client: MockClient(
-        (_) async => http.Response('{"items":[],"total":0}', 200),
+        (req) async => req.url.path.contains('/cart')
+            ? http.Response(_emptyCart, 200)
+            : http.Response('{"items":[],"total":0}', 200),
       ),
     );
+    cart.reset();
   });
   await testMain();
 }

@@ -15,6 +15,17 @@ class OptionPick {
           },
       ];
 
+  /// 장바구니 줄의 옵션을 선택한 채로 연다(옵션변경, S-CEOPTC). 메뉴에 없거나 지금 선택할 수 없는(일시품절) 옵션은
+  /// 선택하지 않은 채로 연다 — 선택된 채로 두면 해제할 수 없다.
+  OptionPick.picked(this.sets, Map<int, int> picked)
+    : _qty = [
+        for (final s in sets)
+          {
+            for (final o in s.options)
+              o.id: o.isSoldOut ? 0 : picked[o.id] ?? 0,
+          },
+      ];
+
   static const maxCount = 20;
 
   final List<OptionSet> sets;
@@ -74,6 +85,13 @@ class OptionPick {
     for (var i = 0; i < sets.length; i++)
       for (final o in sets[i].options) extraOf(o, qtyOf(i, o)),
   ].fold(0, (a, b) => a + b);
+
+  /// 선택한 옵션과 수량(장바구니에 넣을 값).
+  List<(MenuOption, int)> get picks => [
+    for (var i = 0; i < sets.length; i++)
+      for (final o in sets[i].options)
+        if (qtyOf(i, o) > 0) (o, qtyOf(i, o)),
+  ];
 
   /// 필수선택 SET 을 모두 선택했는지.
   bool get requiredPicked => [
