@@ -255,8 +255,8 @@ void main() {
       for (final tab in ['주문·제조', '픽업완료', '주문취소']) {
         await _choose(tester, tab);
         expect(find.byType(HistoryTile), findsNothing);
-        expect(_text('주문 내역이 없습니다.'), findsOneWidget);
-        expect(_text('매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.'), findsOneWidget);
+        expect(_text('주문 내역이 없습니다'), findsOneWidget);
+        expect(_text('매장에서 메뉴를 선택해 픽업 주문할 수 있습니다'), findsOneWidget);
       }
     });
 
@@ -295,13 +295,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        final last = _rect(tester, '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.');
+        final last = _rect(tester, '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다');
         final nav = tester.getRect(find.byType(BottomNav));
         expect(last.bottom, closeTo(nav.top - 24, 0.6));
       }
     });
 
-    testWidgets('서로 다른 메뉴는 「외 N개」로 보이고 상세와 영수증까지 이어진다', (tester) async {
+    testWidgets('서로 다른 메뉴는 「외 N건」로 보이고 상세와 영수증까지 이어진다', (tester) async {
       final mixed = _find((o) => o.number == 925);
       expect(mixed.count, 3);
       expect(mixed.amount, 7300 + 4800 * 2);
@@ -310,7 +310,7 @@ void main() {
 
       await _open(tester, _tabs, size: const Size(375, 1400));
       final tile = find.byType(HistoryTile).at(2);
-      final summary = _text('코튼크림말차라떼 외\u00A02개');
+      final summary = _text('코튼크림말차라떼 외\u00A02건');
       expect(find.descendant(of: tile, matching: summary), findsOneWidget);
       final photo = find.descendant(
         of: tile,
@@ -569,8 +569,8 @@ void main() {
         text: text,
       );
       await _choose(tester, '픽업완료');
-      // 이름이 길어도 줄임표 없이 「외 20개」까지 카드 안에 보인다.
-      final summary = _text('$long 외\u00A020개');
+      // 이름이 길어도 줄임표 없이 「외 20건」까지 카드 안에 보인다.
+      final summary = _text('$long 외\u00A020건');
       final line = tester.widget<Text>(summary);
       expect((line.maxLines, line.overflow), (null, null));
       expect(tester.getRect(summary).right, lessThanOrEqualTo(320 - 22));

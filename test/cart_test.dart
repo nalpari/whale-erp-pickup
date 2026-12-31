@@ -492,7 +492,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('삭제').first);
       await tester.pumpAndSettle();
-      expect(find.text('장바구니에 담은 메뉴가 없습니다.'), findsOneWidget);
+      expect(find.text('장바구니에 담은 메뉴가 없습니다'), findsOneWidget);
       expect(find.text('점포 둘러보기'), findsOneWidget);
     });
 
@@ -804,7 +804,7 @@ void main() {
       final changing = cart.memberChanged(member: true);
       await tester.pump(const Duration(milliseconds: 100));
       // 옮기는 동안 빈 장바구니나 다른 점포 장바구니가 보이지 않는다.
-      expect(find.text('장바구니에 담은 메뉴가 없습니다.'), findsNothing);
+      expect(find.text('장바구니에 담은 메뉴가 없습니다'), findsNothing);
       expect(find.text('다른 점포 메뉴'), findsNothing);
       await tester.pump(const Duration(seconds: 1));
       await tester.runAsync(() => changing);

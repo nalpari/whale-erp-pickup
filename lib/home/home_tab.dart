@@ -35,7 +35,7 @@ class _HomeTabState extends State<HomeTab> {
   List<StoreSummary>? _stores;
   ApiException? _error;
 
-  /// null 이면 기본 정렬(위치가 있으면 가까운순, 없으면 주문많은 순).
+  /// null 이면 기본 정렬(위치가 있으면 가까운 순, 없으면 주문많은 순).
   StoreSort? _sort;
   bool _openOnly = false;
 
@@ -198,7 +198,7 @@ class _HomeTabState extends State<HomeTab> {
       for (final s in StoreSort.values) s: s.label,
     }, _effectiveSort);
     if (s == null) return;
-    // 위치 없이 가까운순을 선택하면 위치부터 정한다. 정하지 않으면 정렬은 그대로다.
+    // 위치 없이 가까운 순을 선택하면 위치부터 정한다. 정하지 않으면 정렬은 그대로다.
     if (s == StoreSort.near && _place == null) {
       await homeLocation.open(late: true);
       if (!mounted || _place == null) return;

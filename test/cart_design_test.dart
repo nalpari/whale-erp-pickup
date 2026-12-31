@@ -29,7 +29,7 @@ import 'package:pickup/widgets/top_nav.dart';
 const _noTime = '예상 픽업시간이 선택되지 않았습니다.';
 const _noPay = '결제수단이 선택되지 않았습니다.';
 const _agree = '점포가 접수하면 앱에서 취소할 수 없습니다';
-const _emptyText = '장바구니에 담은 메뉴가 없습니다.';
+const _emptyText = '장바구니에 담은 메뉴가 없습니다';
 
 Future<void> _show(
   WidgetTester tester,

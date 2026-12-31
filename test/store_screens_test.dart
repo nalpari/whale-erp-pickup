@@ -232,7 +232,7 @@ void main() {
     };
     await _open(tester, AppScreen.storeMain);
     expect(find.text('준비중'), findsOneWidget);
-    expect(find.text('준비된 메뉴가 없습니다.'), findsOneWidget);
+    expect(find.text('준비된 메뉴가 없습니다'), findsOneWidget);
   });
 
   testWidgets('점포 메인: 없는 점포는 서버 문구를 보이고 다시 불러오기를 표시하지 않는다', (tester) async {
@@ -455,7 +455,7 @@ void main() {
     };
     await _open(tester, AppScreen.storeMain);
     expect(find.bySemanticsLabel('전체 카테고리'), findsNothing);
-    expect(find.text('준비된 메뉴가 없습니다.'), findsNothing);
+    expect(find.text('준비된 메뉴가 없습니다'), findsNothing);
     await _tap(tester, find.text('말차라떼'));
     await tester.pumpAndSettle();
     expect(find.text('옵션 설정'), findsOneWidget);

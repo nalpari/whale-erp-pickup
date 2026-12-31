@@ -129,7 +129,7 @@ class _NoteSheetState extends State<_NoteSheet> {
       ? Padding(
           padding: const EdgeInsets.symmetric(vertical: 32 - itemTrim),
           child: KeepWordsText(
-            '저장된 요청사항이 없습니다.',
+            '저장된 요청사항이 없습니다',
             textAlign: TextAlign.center,
             style: AppText.item.copyWith(
               fontWeight: FontWeight.w500,

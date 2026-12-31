@@ -170,7 +170,7 @@ class _HomeSampleScreenState extends State<HomeSampleScreen>
         const SizedBox(height: 22),
         if (stores.isEmpty)
           EmptyStores(
-            widget.stores.isEmpty ? '주변 매장이 없습니다.' : EmptyStores.closed,
+            widget.stores.isEmpty ? '주변 매장이 없습니다' : EmptyStores.closed,
           ),
         for (final s in stores) storeTile(s, menus: 3),
       ],

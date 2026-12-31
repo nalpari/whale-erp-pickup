@@ -195,7 +195,7 @@ void main() {
         expect(find.text('검색 예시'), findsOneWidget);
       }
       await _find(tester, '없는 주소');
-      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsOneWidget);
       expect(find.text('검색 결과 0건'), findsOneWidget);
     });
 
@@ -320,10 +320,10 @@ void main() {
       expect(find.text('이 메뉴를 파는 매장'), findsNothing);
       expect(_cards(tester), ['아메리카노 판교점']);
       await _tap(tester, '영업중');
-      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+      expect(find.text('영업중인 매장이 없습니다'), findsOneWidget);
 
       await _find(tester, '없는 메뉴');
-      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsOneWidget);
     });
 
     testWidgets('검색 전에는 결과가 없고 모두 지우면 검색 전으로 돌아간다', (tester) async {
@@ -390,10 +390,10 @@ void main() {
       for (final name in _stores(tester)) {
         await _close(tester, '$name 찜 삭제');
       }
-      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsOneWidget);
       await _tap(tester, '초기화');
       await _close(tester, '구름라떼 신촌점 찜 삭제');
-      expect(find.text('즐겨찾는 매장이 없습니다.'), findsOneWidget);
+      expect(find.text('즐겨찾는 매장이 없습니다'), findsOneWidget);
       expect(find.text('매장 화면의 찜으로 즐겨찾기에 추가합니다'), findsOneWidget);
     });
 
@@ -429,10 +429,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('검색 결과 1곳'), findsOneWidget);
       await _tap(tester, '영업중');
-      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+      expect(find.text('영업중인 매장이 없습니다'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '없는 매장');
       await tester.pumpAndSettle();
-      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsOneWidget);
     });
 
     testWidgets('위치가 없으면 최근 찜한 순이고 가까운 순은 위치부터 묻는다', (tester) async {

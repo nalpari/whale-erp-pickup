@@ -13,7 +13,7 @@ class MyPage extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     final session = MemberScope.read(context);
-    if (!await appNav.confirm('로그아웃 하시겠습니까?')) return;
+    if (!await appNav.confirm('로그아웃하시겠습니까?')) return;
     // 화면을 먼저 비회원으로 바꾼다 — 그사이 누른 화면이 만료 안내를 보이지 않게.
     session.value = null;
     appNav.goTab(AppScreen.home);

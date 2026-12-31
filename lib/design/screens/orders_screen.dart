@@ -132,9 +132,9 @@ class _OrdersSampleScreenState extends State<OrdersSampleScreen> {
     ),
     child: Center(
       child: EmptyStores(
-        '주문 내역이 없습니다.',
+        '주문 내역이 없습니다',
         icon: 'empty_orders',
-        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.',
+        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다',
         // 위 선(1)과 마지막 줄의 글자 아래 여백(5)을 더해, 보이는 위아래 여백이 같다.
         padding: EdgeInsets.fromLTRB(AppSpace.edge, 30, AppSpace.edge, 24),
       ),

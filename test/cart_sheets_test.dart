@@ -22,7 +22,7 @@ import 'package:pickup/widgets/select_box.dart';
 import 'package:pickup/widgets/select_options.dart';
 
 const _pickNote = '요청사항 없음';
-const _noNotes = '저장된 요청사항이 없습니다.';
+const _noNotes = '저장된 요청사항이 없습니다';
 const _noInput = '입력된 요청사항이 없습니다.';
 const _leave = '입력한 내용이 저장되지 않습니다. 나가시겠습니까?';
 

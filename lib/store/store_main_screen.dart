@@ -344,7 +344,7 @@ class _StoreMainScreenState extends State<StoreMainScreen>
                     horizontal: AppSpace.edge,
                     vertical: 40,
                   ),
-                  child: EmptyView(icon: 'empty_store', title: '준비된 메뉴가 없습니다.'),
+                  child: EmptyView(icon: 'empty_store', title: '준비된 메뉴가 없습니다'),
                 ),
               ),
             if (menus.sections.isNotEmpty) ...[

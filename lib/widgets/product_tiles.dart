@@ -25,7 +25,7 @@ class ReorderTile extends StatelessWidget {
   final Widget photo;
   final String name;
 
-  /// 예: 「아메리카노 외 2개, 9,300원」
+  /// 예: 「아메리카노 외 2건, 9,300원」
   final String summary;
   final VoidCallback onReorder;
 
@@ -537,7 +537,7 @@ class HistoryTile extends StatelessWidget {
   /// 「26.11.04 09:18」.
   final String date;
 
-  /// 「코튼크림말차라떼 3개」 · 「코튼크림말차라떼 외 2개」. 길면 줄이 바뀐다.
+  /// 「코튼크림말차라떼 3개」 · 「코튼크림말차라떼 외 2건」. 길면 줄이 바뀐다.
   final String summary;
   final String store;
 
