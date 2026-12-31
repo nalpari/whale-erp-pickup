@@ -12,7 +12,9 @@ import 'package:pickup/home/address_search_screen.dart';
 import 'package:pickup/home/home_location.dart';
 import 'package:pickup/home/location.dart';
 import 'package:pickup/home/location_sheet.dart';
+import 'package:pickup/member/demo_member_api.dart';
 import 'package:pickup/navigation/app_nav.dart';
+import 'package:pickup/navigation/screens.dart';
 import 'package:pickup/widgets/small_button.dart';
 import 'package:pickup/widgets/store_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -158,8 +160,16 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
       return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
     }),
   );
-  await tester.pumpWidget(memberApp());
-  settle ? await tester.pumpAndSettle() : await tester.pump();
+  await tester.pumpWidget(guestApp());
+  await tester.pump();
+  appNav.goTab(AppScreen.home);
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    // 읽는 중이면 멈추지 않으므로 화면이 넘어갈 만큼만 그린다.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
 }
 
 FakeLocation get _device => deviceLocation as FakeLocation;
@@ -168,7 +178,7 @@ FakeLocation get _device => deviceLocation as FakeLocation;
 Future<void> _allowed() async {
   SharedPreferences.setMockInitialValues({
     'location.agreed': true,
-    'location.version': LocationStore.termsVersion,
+    'location.version': DemoMemberApi.termsVersion,
   });
   deviceLocation = FakeLocation(
     current: LocationPermission.whileInUse,
@@ -284,11 +294,13 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    // 기기에서는 같은 자리에 올라온 [동의]를 곧바로 다시 누른다.
+    // 짧은 약관이면 [동의]가 같은 자리에 온다. 곧바로 다시 누른다.
+    await tester.ensureVisible(find.text('동의'));
+    await tester.pump();
     await tester.tap(find.text('동의'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
-    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
     await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
@@ -309,6 +321,8 @@ void main() {
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
     expect(find.text('위치기반서비스 이용약관'), findsOneWidget);
+    await tester.ensureVisible(find.text('동의'));
+    await tester.pumpAndSettle();
     await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
@@ -319,7 +333,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_device.requests, 1);
     expect(find.text('현재위치 사용 중'), findsOneWidget);
-    expect(await LocationStore.agreed(), isTrue);
+    expect(await LocationStore.agreedVersion(), isNotNull);
     expect(find.text('먼점'), findsNothing);
   });
 
@@ -332,7 +346,7 @@ void main() {
     await _closeSheet(tester);
     await tester.pumpAndSettle();
     expect(_device.requests, 0);
-    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
   });
 
   testWidgets('다시 묻지 못하는 거부면 설정 앱으로 안내한다', (tester) async {
@@ -384,7 +398,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
     expect(await LocationStore.records(), isEmpty);
-    expect(await LocationStore.agreed(), isFalse);
+    expect(await LocationStore.agreedVersion(), isNull);
   });
 
   testWidgets('점포 카드는 메뉴 이름을 3개까지 보인다', (tester) async {
@@ -433,7 +447,7 @@ void main() {
       await _allowed();
       SharedPreferences.setMockInitialValues({
         'location.agreed': true,
-        'location.version': LocationStore.termsVersion,
+        'location.version': DemoMemberApi.termsVersion,
         'location.paused': paused,
       });
       // 일시 중지가 아니면 현재 위치를 읽지 못해 기준 위치가 없다.
@@ -607,7 +621,7 @@ void main() {
           LocationSheet(
             saved: saved,
             current: current,
-            agreed: true,
+            canWithdraw: false,
             paused: false,
           ),
         ),
@@ -815,7 +829,7 @@ void main() {
     await tester.tap(find.text('일시 중지'));
     await tester.pumpAndSettle();
     expect(find.text('설정한 위치가 없습니다'), findsOneWidget);
-    expect(await LocationStore.agreed(), isTrue);
+    expect(await LocationStore.agreedVersion(), isNotNull);
     // 앞서 남긴 확인자료는 지우지 않고, 새로 남기지 않는다.
     expect(await LocationStore.records(), hasLength(1));
 
@@ -874,6 +888,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('현재 위치 사용'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('동의'));
+    await tester.pumpAndSettle();
     await tester.pump(LocationSheet.answerWait);
     await tester.tap(find.text('동의'));
     await tester.pumpAndSettle();
@@ -927,6 +943,26 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('읽는 동안 [가까운순]의 위치 창을 닫고 바꾼 정렬은 위치를 읽은 뒤에도 그대로다', (tester) async {
+    await startReadingNoAddress(tester);
+    Future<void> pick(String sort) async {
+      await tester.tap(find.text(sort).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('주문많은 순');
+    await pick('가까운순');
+    await tester.pump(LocationSheet.answerWait);
+    await _closeSheet(tester);
+    await tester.pumpAndSettle();
+    await pick('주문많은 순');
+    await pick('찜 많은 순');
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('찜 많은 순'), findsOneWidget);
+  });
+
   testWidgets('읽는 동안 고객이 바꾼 정렬은 위치를 읽은 뒤에도 그대로다', (tester) async {
     await startReadingNoAddress(tester);
     await tester.tap(find.text('주문많은 순'));
@@ -948,7 +984,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'place.address': '서울 중구 무교로 16',
       'place.lat': _lat + 0.02,
       'place.lng': _lng,
@@ -1008,7 +1044,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'place.address': '서울 중구 무교로 16',
       'place.lat': _lat,
       'place.lng': _lng,
@@ -1082,7 +1118,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'location.paused': true,
     });
     await _start(tester);
@@ -1135,7 +1171,7 @@ void main() {
     await _allowed();
     SharedPreferences.setMockInitialValues({
       'location.agreed': true,
-      'location.version': LocationStore.termsVersion,
+      'location.version': DemoMemberApi.termsVersion,
       'location.paused': true,
     });
     await _start(tester);
