@@ -382,6 +382,10 @@ class CartState extends ChangeNotifier {
       if (!rejected) rethrow;
       await _clearDevice();
       _unmoved = false;
+      // 버린 기기 장바구니에 맞춰 고른 값도 비운다 — 서버 장바구니 조회까지 실패해도 다른 점포 장바구니에 남지 않게.
+      if (choice.storeId != null && choice.storeId != _cart.storeId) {
+        choice.clear();
+      }
       return const [];
     }
   }
