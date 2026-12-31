@@ -132,7 +132,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : '저장되었습니다.\n${consent.title} ${agreed ? '' : '철회 '}· ${_format(at)}',
       );
     } on MemberError catch (e) {
-      if (mounted && e != MemberError.signedOut) await appNav.alert(e.message);
+      if (e == MemberError.signedOut) {
+        // 접속이 끝난 것은 MemberSession 이 알리지만, 철회가 저장되지 않은 것은 따로 알려야 한다.
+        if (consent == Consent.location && !agreed) {
+          await appNav.alert(
+            '위치기반서비스 동의 철회가 저장되지 않았습니다. 다시 로그인한 뒤 환경설정에서 꺼 주세요.',
+          );
+        }
+      } else if (mounted) {
+        await appNav.alert(e.message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -943,6 +943,26 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('읽는 동안 [가까운순]의 위치 창을 닫고 바꾼 정렬은 위치를 읽은 뒤에도 그대로다', (tester) async {
+    await startReadingNoAddress(tester);
+    Future<void> pick(String sort) async {
+      await tester.tap(find.text(sort).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('주문많은 순');
+    await pick('가까운순');
+    await tester.pump(LocationSheet.answerWait);
+    await _closeSheet(tester);
+    await tester.pumpAndSettle();
+    await pick('주문많은 순');
+    await pick('찜 많은 순');
+    _device.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('현재위치 사용 중'), findsOneWidget);
+    expect(find.text('찜 많은 순'), findsOneWidget);
+  });
+
   testWidgets('읽는 동안 고객이 바꾼 정렬은 위치를 읽은 뒤에도 그대로다', (tester) async {
     await startReadingNoAddress(tester);
     await tester.tap(find.text('주문많은 순'));

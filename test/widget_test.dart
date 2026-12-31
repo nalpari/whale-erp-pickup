@@ -122,6 +122,7 @@ class SlowApi extends DemoMemberApi {
 class FlakyApi extends DemoMemberApi {
   bool fail = false;
   bool failLocation = false;
+  bool expired = false;
 
   @override
   Future<({bool agreed, DateTime? changedAt, String? version})>
@@ -150,6 +151,10 @@ class FlakyApi extends DemoMemberApi {
     bool agreed, {
     String? termsVersion,
   }) {
+    if (expired) {
+      onSignedOut?.call();
+      throw MemberError.signedOut;
+    }
     if (fail) throw MemberError.network;
     return super.saveConsent(consent, agreed, termsVersion: termsVersion);
   }
@@ -999,6 +1004,24 @@ void main() {
     await tap(t, find.byType(Switch).last);
     expect((await api.locationConsent()).agreed, isFalse);
     await toastGone(t);
+  });
+
+  testWidgets('철회할 때 접속이 끝나 있으면 저장되지 않았다고 알린다', (t) async {
+    final flaky = FlakyApi();
+    await start(t, member: true, use: flaky);
+    await agreeAsMember(flaky);
+    appNav.push<void>(AppScreen.settings);
+    await t.pumpAndSettle();
+    flaky.expired = true;
+    await tap(t, find.byType(Switch).last);
+    expect(find.textContaining('철회가 저장되지 않았습니다'), findsOneWidget);
+    await tap(t, button('확인').last);
+    expect(find.text(MemberError.signedOut.message), findsOneWidget);
+    await tap(t, button('확인'));
+    expect(
+      await LocationStore.unsavedWithdrawal(DemoMemberApi.demoEmail),
+      isTrue,
+    );
   });
 
   testWidgets('동의를 확인하지 못하면 위치를 읽지 않고, 다시 확인되면 읽는다', (t) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../navigation/app_nav.dart';
@@ -27,8 +29,8 @@ class HomeLocation extends ChangeNotifier {
   bool _chosen = false;
   Future<void>? _relocating;
 
-  /// [relocate] 가 동의를 확인하는 중이다. 동의가 확인되면 이어서 읽으므로 다시 읽지 않는다.
-  bool _confirming = false;
+  /// [relocate] 가 동의를 확인하는 중이면 그때의 [_seq]. 그대로면 동의가 확인된 뒤 이어서 읽으므로 다시 읽지 않는다.
+  int? _confirming;
 
   void set(Located loc, {bool keepView = false, bool chosen = false}) {
     _seq++;
@@ -57,11 +59,11 @@ class HomeLocation extends ChangeNotifier {
       keepView = false;
       notifyListeners();
     }
-    _confirming = true;
+    _confirming = seq;
     try {
       await locationConsent.check();
     } finally {
-      _confirming = false;
+      _confirming = null;
     }
     Located r;
     try {
@@ -71,7 +73,9 @@ class HomeLocation extends ChangeNotifier {
       r = (place: early, failed: true);
     }
     // 먼저 보인 목록이 현재 위치 기준으로 바뀌면 맨 위부터 보인다.
-    if (seq == _seq) set(r, keepView: !shown || r.place == early);
+    final same =
+        !(r.place?.isCurrent ?? false) && r.place?.address == early?.address;
+    if (seq == _seq) set(r, keepView: !shown || same);
   }().whenComplete(() => _relocating = null);
 
   /// 먼저 보일 마지막 주소(없으면 saved 가 null). 동의하지 않은 비회원은 기다릴 것이 없어 null 이다.
@@ -104,7 +108,7 @@ class HomeLocation extends ChangeNotifier {
   /// 동의나 회원이 바뀌었다. 동의가 없으면 읽어 둔 현재 위치를 버리고 마지막 주소를 쓴다.
   /// 고객이 정한 주소는 바꾸지 않는다.
   Future<void> onConsent() async {
-    if (_confirming && locationConsent.value == true) return;
+    if (_confirming == _seq && locationConsent.value == true) return;
     if (_chosen) {
       // 위치 시트가 동의 상태를 보이므로 확인만 한다.
       if (locationConsent.value == null) await locationConsent.check();
@@ -168,10 +172,13 @@ class HomeLocation extends ChangeNotifier {
       set((place: saved, failed: true));
     }
     // 시트에서 동의만 하고 그만두면 처음 읽던 것을 버린 채로 있으므로 다시 읽는다.
-    if (_loc == null) {
-      await _relocating;
-      if (_loc == null) await relocate();
-    }
+    // 부른 화면이 기다리는 사이 고객이 정렬을 바꿀 수 있어 기다리지 않는다.
+    if (_loc == null) unawaited(_readAgain());
+  }
+
+  Future<void> _readAgain() async {
+    await _relocating;
+    if (_loc == null) await relocate();
   }
 }
 

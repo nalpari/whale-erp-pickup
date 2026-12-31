@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../navigation/app_nav.dart';
 import '../store/store_models.dart' show Json;
+import '../widgets/pay_box.dart' show PayMethod;
 import 'cart_models.dart';
 
 /// 앱 전체가 함께 보는 장바구니. 머리줄 숫자 · [장바구니 보기] · 장바구니 화면이 이 값을 그린다.
@@ -21,6 +22,40 @@ const cappedMessage = '한 메뉴는 최대 20개까지 담을 수 있습니다.
 const fullMessage = '장바구니가 가득 찼습니다. 최대 20개 항목까지 담을 수 있습니다.';
 const otherStoreMessage =
     '장바구니에는 같은 점포의 메뉴만 담을 수 있습니다. 이전에 담은 메뉴를 삭제하고, 선택한 메뉴를 장바구니에 담을까요?';
+
+/// 장바구니에서 선택한 예상 픽업시간 · 요청사항 · 결제수단. 장바구니에 넣지 않고 앱을 끄기 전까지 기기 메모리에만 둔다
+/// (S-PRTIME · S-PRNOTE). 장바구니의 점포가 바뀌거나 로그아웃하면 비운다.
+///
+/// 바꾸면 알린다 — 장바구니 화면이 둘 열려 있어도([메뉴추가] → [장바구니 보기]) 모두 같은 값을 보이고 보낸다.
+class CheckoutChoice extends ChangeNotifier {
+  int? _minutes;
+  String? _note;
+  PayMethod? _method;
+
+  /// 선택한 때의 장바구니 점포.
+  int? storeId;
+
+  int? get minutes => _minutes;
+  set minutes(int? v) => _change(() => _minutes = v);
+  String? get note => _note;
+  set note(String? v) => _change(() => _note = v);
+  PayMethod? get method => _method;
+  set method(PayMethod? v) => _change(() => _method = v);
+
+  void _change(VoidCallback f) {
+    f();
+    notifyListeners();
+  }
+
+  void clear() {
+    storeId = null;
+    _change(() {
+      _minutes = null;
+      _note = null;
+      _method = null;
+    });
+  }
+}
 
 /// [장바구니 담기] 결과. [otherStore] 면 다른 점포 메뉴가 있어 담지 않았다 — 물은 뒤 `replaceOtherStore` 로 다시 부른다.
 typedef AddOutcome = ({bool otherStore, List<String> notices});
@@ -42,6 +77,18 @@ class CartState extends ChangeNotifier {
 
   Cart get value => _cart;
   int get count => _cart.count;
+
+  /// 픽업시간 · 요청사항 · 결제수단(앱을 끄기 전까지).
+  final choice = CheckoutChoice();
+
+  bool _syncing = false;
+  bool _unmoved = false;
+
+  /// 로그인하며 기기 장바구니를 옮기고 서버 장바구니를 받는 중. 그동안 장바구니 화면은 불러오는 중이다.
+  bool get syncing => _syncing;
+
+  /// 회원인데 기기 장바구니를 아직 옮기지 못했다(연결 실패 등). 장바구니 화면은 [다시 불러오기]를 보이고 결제로 넘어가지 않는다.
+  bool get unmoved => _unmoved;
 
   Future<T> _serial<T>(Future<T> Function() task) {
     final before = _tail;
@@ -67,13 +114,31 @@ class CartState extends ChangeNotifier {
     }
   });
 
-  /// 로그인 · 로그아웃 · 탈퇴로 회원이 바뀌었다.
-  Future<void> memberChanged({required bool member}) => _serial(() async {
+  /// 로그인 · 로그아웃 · 탈퇴로 회원이 바뀌었다. 옮기는 동안 [syncing] 이다 — 차례를 기다리는 동안에도 켜 둔다.
+  Future<void> memberChanged({required bool member}) {
+    if (member != _member) {
+      _syncing = true;
+      notifyListeners();
+    }
+    return _serial(() async {
+      try {
+        await _memberChanged(member);
+      } finally {
+        _syncing = false;
+        notifyListeners();
+      }
+    });
+  }
+
+  Future<void> _memberChanged(bool member) async {
     if (member == _member) return;
     _member = member;
     _pending.clear();
+    _unmoved = false;
     _set(Cart.empty);
     if (!member) {
+      // 로그아웃하면 선택도 비운다. 로그인은 비회원이 고른 값을 그대로 둔다(S-PYCHCK — 로그인 뒤 장바구니로 돌아옴).
+      choice.clear();
       // 로그아웃하면 빈 장바구니로 시작한다. 서버 장바구니는 다음 로그인 때 다시 보인다.
       await _clearDevice();
       return;
@@ -95,7 +160,7 @@ class CartState extends ChangeNotifier {
     } else {
       _pending.addAll(moved);
     }
-  });
+  }
 
   /// 장바구니 화면을 열었다. 정리하고 알릴 문구까지 준다.
   Future<Cart> open() => _serial(() async {
@@ -280,13 +345,18 @@ class CartState extends ChangeNotifier {
   Future<List<String>> _move() async {
     if (!_member) return const [];
     final device = await _readDevice();
-    if (device.isEmpty) return const [];
+    if (device.isEmpty) {
+      _unmoved = false;
+      return const [];
+    }
     try {
       final c = _parse(await api.put('/pickup/me/cart', device.toDevice()));
       await _clearDevice();
+      _unmoved = false;
       _set(c.quiet);
       return c.notices;
     } on ApiException catch (e) {
+      _unmoved = true;
       // 서버가 요청을 거절한 것이 확실할 때만 버린다 — 요청 검사 실패(400)이거나, 서버 오류 코드를 붙인 4xx 다. 다시 보내도
       // 같아서 유지하면 회원 담기가 늘 먼저 옮기려다 막힌다. 그 밖(연결 실패 · 5xx · 점검 화면 · 앞단의 403 · 404 등)은
       // 서버로 옮기지 못한 것이라 유지하고 다시 옮긴다. 401 은 접속이 끝난 것이라 회원 쪽이 처리한다.
@@ -300,6 +370,7 @@ class CartState extends ChangeNotifier {
               e.status != 429);
       if (!rejected) rethrow;
       await _clearDevice();
+      _unmoved = false;
       return const [];
     }
   }
@@ -320,6 +391,12 @@ class CartState extends ChangeNotifier {
 
   Cart _set(Cart c) {
     _cart = c;
+    // 장바구니의 점포가 바뀌면 그 점포에 맞춰 선택한 픽업시간 · 요청사항 · 결제수단을 비운다. 기기 장바구니를 아직 옮기지
+    // 못했으면(서버의 예전 장바구니가 잠깐 보임) 비우지 않는다 — 옮기고 나면 같은 점포로 돌아온다.
+    if (!c.isEmpty && c.storeId != choice.storeId && !_unmoved) {
+      choice.clear();
+      choice.storeId = c.storeId;
+    }
     notifyListeners();
     return c;
   }
@@ -383,6 +460,9 @@ class CartState extends ChangeNotifier {
   void reset() {
     _cart = Cart.empty;
     _member = false;
+    _syncing = false;
+    _unmoved = false;
+    choice.clear();
     _pending.clear();
     _tail = null;
   }

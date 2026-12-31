@@ -31,7 +31,7 @@ class LocationConsent extends ChangeNotifier {
   int get generation => _seq;
   int _seq = 0;
 
-  /// 철회를 회원 정보에 저장하지 못했다. 서버에는 동의로 되어 있어도 앱을 쓰는 동안 위치를 읽지 않는다.
+  /// 철회하는 중이거나 저장하지 못했다. 서버에는 동의로 되어 있어도 위치를 읽지 않는다.
   bool _stopped = false;
 
   Future<bool?>? _checking;
@@ -55,16 +55,18 @@ class LocationConsent extends ChangeNotifier {
 
   Future<bool?> _check() async {
     final seq = _seq;
-    bool? next;
+    ({bool agreed, bool termsChanged})? saved;
     try {
-      next = await _fetch();
-    } on MemberError {
-      next = null;
+      saved = await _fetch();
+    } on MemberError catch (e) {
+      debugPrint('위치 동의 확인: $e');
     } catch (e, st) {
       reportLocationError(e, st, 'LocationConsent.check');
     }
     if (seq != _seq) return _value;
-    if (_stopped && next == true) next = false;
+    // 확인하지 못했으면 앞서 확인한 것을 유지한다.
+    if (saved != null) _termsChanged = saved.termsChanged;
+    final next = _stopped && saved != null ? false : saved?.agreed;
     // 읽어도 되는지가 바뀌었으면 홈이 현재 위치를 버리거나 다시 읽게 알린다.
     if ((_value == true) != (next == true)) {
       _set(next);
@@ -74,11 +76,11 @@ class LocationConsent extends ChangeNotifier {
     return _value;
   }
 
-  Future<bool> _fetch() async {
+  Future<({bool agreed, bool termsChanged})> _fetch() async {
+    const no = (agreed: false, termsChanged: false);
     final api = session.api;
     final email = member;
     final String? version;
-    _termsChanged = false;
     if (email == null) {
       version = await LocationStore.agreedVersion();
     } else {
@@ -89,27 +91,30 @@ class LocationConsent extends ChangeNotifier {
             (await LocationStore.records(member: email)).isNotEmpty) {
           await LocationStore.clearRecords(email);
         }
-        return false;
+        await LocationStore.setUnsavedWithdrawal(email, false);
+        return no;
       }
+      if (await LocationStore.unsavedWithdrawal(email)) return no;
       version = saved.version;
     }
     // 약관이 바뀌었으면 다시 동의를 받는다(MBR-46).
-    if (version == null) return false;
-    final now = (await api.terms(TermsType.location)).version;
-    _termsChanged = version != now;
-    return !_termsChanged;
+    if (version == null) return no;
+    final same = version == (await api.terms(TermsType.location)).version;
+    return (agreed: same, termsChanged: !same);
   }
 
   /// 화면에 보인 약관 [version] 에 동의한다. 저장한 시각을 준다.
   Future<DateTime> agree(String version) async {
     final seq = _seq;
+    final email = member;
     final DateTime at;
-    if (isMember) {
+    if (email != null) {
       at = await session.api.saveConsent(
         Consent.location,
         true,
         termsVersion: version,
       );
+      await LocationStore.setUnsavedWithdrawal(email, false);
     } else {
       at = await LocationStore.agree(version);
     }
@@ -123,7 +128,8 @@ class LocationConsent extends ChangeNotifier {
   }
 
   /// 회원이 철회하면 이 기기의 비회원 동의도 함께 철회한다(F-LOCSET). 로그아웃한 뒤 묻지 않고 위치를 읽지 않게 한다.
-  /// 회원은 서버의 답을 기다리지 않고 먼저 위치 읽기를 멈춘다. 저장하지 못하면 [MemberError] 를 던진다.
+  /// 회원은 서버의 답을 기다리지 않고 먼저 위치 읽기를 멈춘다. 저장하지 못하면 [MemberError] 를 던지고, 앱을 다시 켜거나
+  /// 다시 로그인해도 서버에 저장하거나 다시 동의할 때까지 이 기기에서 위치를 읽지 않는다.
   Future<DateTime> withdraw() async {
     final email = member;
     // 읽는 중인 위치가 확인자료를 다시 쓰지 않게 먼저 멈춘다.
@@ -132,12 +138,14 @@ class LocationConsent extends ChangeNotifier {
     _set(false);
     if (email == null) return LocationStore.withdraw();
     final seq = _seq;
+    await LocationStore.setUnsavedWithdrawal(email, true);
     if (await LocationStore.agreedVersion() != null) {
-      await LocationStore.withdraw();
+      await LocationStore.withdraw(keepPaused: true);
     } else {
       await LocationStore.clearRecords(null);
     }
     final at = await session.api.saveConsent(Consent.location, false);
+    await LocationStore.setUnsavedWithdrawal(email, false);
     await LocationStore.clearRecords(email);
     if (seq == _seq) {
       _stopped = false;
@@ -151,6 +159,9 @@ class LocationConsent extends ChangeNotifier {
   Future<void> purge() async {
     _stopped = true;
     _set(false);
+    if (member case final email?) {
+      await LocationStore.setUnsavedWithdrawal(email, false);
+    }
     await LocationStore.purge();
   }
 

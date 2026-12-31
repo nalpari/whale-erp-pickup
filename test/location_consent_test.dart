@@ -47,6 +47,7 @@ class _Api extends DemoMemberApi {
     String? termsVersion,
   }) async {
     await holdSave?.future;
+    if (fail) throw MemberError.network;
     this.agreed = agreed;
     return DateTime.now();
   }
@@ -303,5 +304,77 @@ void main() {
     homeLocation.onResume();
     await pumpEventQueue();
     expect(homeLocation.place, chosen);
+  });
+
+  group('철회를 서버에 저장하지 못하면', () {
+    Future<void> failToWithdraw() async {
+      await start(member: _a);
+      await LocationStore.setPaused(true);
+      api.fail = true;
+      await expectLater(
+        locationConsent.withdraw(),
+        throwsA(isA<MemberError>()),
+      );
+      api.fail = false;
+    }
+
+    /// 앱을 다시 켠다. 기기에 저장한 것만 이어진다.
+    Future<void> restart() async {
+      homeLocation = HomeLocation();
+      locationConsent = LocationConsent(session)
+        ..addListener(homeLocation.onConsent);
+      await homeLocation.relocate();
+      await pumpEventQueue();
+    }
+
+    test('앱을 다시 켜거나 다시 로그인해도 위치를 읽지 않고 일시 중지도 풀지 않는다', () async {
+      await failToWithdraw();
+      expect(await LocationStore.paused(), isTrue);
+      await LocationStore.setPaused(false);
+      final reads = device.reads;
+      await restart();
+      session.value = null;
+      await pumpEventQueue();
+      session.value = _a;
+      await pumpEventQueue();
+      expect(locationConsent.value, isFalse);
+      expect(device.reads, reads);
+    });
+
+    test('다른 회원에게는 영향이 없다', () async {
+      await failToWithdraw();
+      await LocationStore.setPaused(false);
+      session.value = _b;
+      await pumpEventQueue();
+      expect(homeLocation.place!.isCurrent, isTrue);
+    });
+
+    test('다시 철회해 저장하면 일시 중지를 풀고, 다시 동의하면 위치를 읽는다', () async {
+      await failToWithdraw();
+      await locationConsent.withdraw();
+      expect(await LocationStore.paused(), isFalse);
+      expect(await LocationStore.unsavedWithdrawal(_a.email), isFalse);
+
+      await failToWithdraw();
+      await LocationStore.setPaused(false);
+      await locationConsent.agree(DemoMemberApi.termsVersion);
+      await restart();
+      expect(homeLocation.place!.isCurrent, isTrue);
+    });
+  });
+
+  test('동의 확인이 늦는 사이 철회했다가 다시 동의해도 현재 위치로 돌아온다', () async {
+    await start(member: _a);
+    final hold = api.holdTerms = Completer<void>();
+    homeLocation.onResume();
+    await pumpEventQueue();
+    await locationConsent.withdraw();
+    await pumpEventQueue();
+    api.holdTerms = null;
+    await locationConsent.agree(DemoMemberApi.termsVersion);
+    await pumpEventQueue();
+    hold.complete();
+    await pumpEventQueue();
+    expect(homeLocation.place!.isCurrent, isTrue);
   });
 }

@@ -132,10 +132,15 @@ abstract final class LocationStore {
   static const _offered = 'location.offered';
   static const _memberRecords = 'location.memberRecords';
 
-  /// 확인자료는 비회원 · 회원마다 따로 저장한다. 이메일은 저장하지 않고 짧은 값(FNV-1a)으로 바꾼다.
-  static String _recordsOf(String? member) => member == null
-      ? _records
-      : '$_memberRecords.${member.codeUnits.fold(0x811c9dc5, (h, c) => ((h ^ c) * 0x01000193) & 0xffffffff)}';
+  static const _unsavedWithdrawal = 'location.unsavedWithdrawal';
+
+  /// 회원마다 따로 저장하는 키. 이메일은 저장하지 않고 짧은 값(FNV-1a)으로 바꾼다.
+  static String _memberKey(String key, String member) =>
+      '$key.${member.codeUnits.fold(0x811c9dc5, (h, c) => ((h ^ c) * 0x01000193) & 0xffffffff)}';
+
+  /// 확인자료는 비회원 · 회원마다 따로 저장한다.
+  static String _recordsOf(String? member) =>
+      member == null ? _records : _memberKey(_memberRecords, member);
   static const _address = 'place.address';
   static const _lat = 'place.lat';
   static const _lng = 'place.lng';
@@ -189,22 +194,33 @@ abstract final class LocationStore {
       (await _prefs).setBool(_paused, value);
 
   /// 동의 기록(철회 시각)은 지우지 않고 확인자료만 파기한다(MBR-46).
-  static Future<DateTime> withdraw() async {
+  /// 회원의 철회에 딸린 것이면 [keepPaused] 로 일시 중지를 유지하고, 서버에 저장한 뒤 [clearRecords] 가 푼다.
+  static Future<DateTime> withdraw({bool keepPaused = false}) async {
     final p = await _prefs;
     final at = DateTime.now();
     await p.setBool(_agreed, false);
     await p.setString(_withdrawnAt, at.toIso8601String());
     await p.remove(_records);
-    await p.remove(_paused);
+    if (!keepPaused) await p.remove(_paused);
     await _log(p, '철회');
     return at;
   }
 
-  /// 동의를 철회했다. [member] 로 쓴(null 이면 비회원) 확인자료를 파기하고 일시 중지를 푼다.
+  /// 회원의 철회를 서버에 저장하지 못했는지. 서버에는 동의로 되어 있어도 이 기기에서는 위치를 읽지 않는다.
+  static Future<bool> unsavedWithdrawal(String member) async =>
+      (await _prefs).getBool(_memberKey(_unsavedWithdrawal, member)) ?? false;
+
+  static Future<void> setUnsavedWithdrawal(String member, bool value) async {
+    final p = await _prefs;
+    final key = _memberKey(_unsavedWithdrawal, member);
+    value ? await p.setBool(key, true) : await p.remove(key);
+  }
+
+  /// 동의를 철회했다. [member] 로 쓴 확인자료를 파기하고 일시 중지를 푼다. null 이면 비회원의 확인자료만 파기한다.
   static Future<void> clearRecords(String? member) async {
     final p = await _prefs;
     await p.remove(_recordsOf(member));
-    await p.remove(_paused);
+    if (member != null) await p.remove(_paused);
   }
 
   /// 회원 탈퇴: 동의 기록과 확인자료를 모두 파기하고(MBR-37) 마지막 주소도 지운다(F-WTHDRW).
