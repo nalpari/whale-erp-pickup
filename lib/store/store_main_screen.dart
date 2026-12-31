@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../api/api_client.dart';
+import '../cart/cart_state.dart';
 import '../favorites/favorite_state.dart';
 import '../member/member_api.dart';
 import '../member/member_scope.dart';
@@ -14,11 +15,13 @@ import '../navigation/screens.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/badges.dart';
+import '../widgets/buttons.dart';
 import '../widgets/empty_view.dart';
 import '../widgets/format.dart';
 import '../widgets/keep_words.dart';
 import '../widgets/layer_sheet.dart';
 import '../widgets/motion.dart';
+import '../widgets/pay_box.dart';
 import '../widgets/photo.dart';
 import '../widgets/product_tiles.dart';
 import '../widgets/store_list.dart' show InfoButton;
@@ -253,18 +256,20 @@ class _StoreMainScreenState extends State<StoreMainScreen>
           MediaQuery.sizeOf(context).width * 369 / 375,
       _topBar + 1,
     );
-    return ValueListenableBuilder(
-      valueListenable: _filled,
-      builder: (context, filled, child) => ScreenFrame(
+    // 장바구니가 바뀌면 아래 [장바구니 보기]를 다시 그린다.
+    return ListenableBuilder(
+      listenable: Listenable.merge([_filled, cart]),
+      builder: (context, child) => ScreenFrame(
         screen: AppScreen.storeMain,
         title: _data?.head.name,
         header: _data == null
             ? HeaderLook.plain
-            : filled
+            : _filled.value
             ? HeaderLook.overPhotoFilled
             : HeaderLook.overPhoto,
         background: Colors.white,
-        action: CartButton(round: _data != null && !filled),
+        action: CartButton(round: _data != null && !_filled.value),
+        bottom: _cartBar(context),
         child: child!,
       ),
       child: Loading<_Data>(
@@ -272,6 +277,34 @@ class _StoreMainScreenState extends State<StoreMainScreen>
         error: _error,
         onRetry: _retry,
         builder: _content,
+      ),
+    );
+  }
+
+  /// 이 점포 메뉴가 장바구니에 있으면 [장바구니 보기](담긴 수량 · 총금액). 다른 점포 메뉴만 있으면 보이지 않는다(S-SMMENU).
+  Widget? _cartBar(BuildContext context) {
+    final c = cart.value;
+    if (_data == null || c.isEmpty || c.storeId != widget.args.storeId) {
+      return null;
+    }
+    void open() => appNav.push<void>(AppScreen.cart);
+    final label = '장바구니 보기 ${c.count}';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.side,
+        8,
+        AppSpace.side,
+        8 + MediaQuery.paddingOf(context).bottom,
+      ),
+      // 가격을 아직 받지 못했으면(연결 실패) 수량만 보인다. 금액 버튼은 받은 높이를 다 채우므로 제 높이로 줄인다.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (c.totalAmount case final total?)
+            AmountButton(label, amount: total, onTap: open)
+          else
+            AppButton(label, onTap: open),
+        ],
       ),
     );
   }

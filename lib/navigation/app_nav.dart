@@ -181,6 +181,20 @@ class AppNav {
   /// 머리줄 ← 와 기기 뒤로가기가 함께 쓰는 뒤로가기. 위에 뜬 것부터 닫는다(NAV-12).
   Future<void> back() => _navigator.maybePop();
 
+  /// 화면 · 바텀시트 · 팝업이 열리거나 닫히는 움직임이 끝날 때까지 기다린다. 그동안 부른 [back] 은 무시될 수 있다.
+  Future<void> untilSettled() {
+    if (!moving.value) return Future.value();
+    final done = Completer<void>();
+    void check() {
+      if (moving.value) return;
+      moving.removeListener(check);
+      done.complete();
+    }
+
+    moving.addListener(check);
+    return done.future;
+  }
+
   /// 열린 화면 · 바텀시트 · 확인창을 결과와 함께 닫는다. 돌아갈 화면이 없으면 홈으로 간다.
   void close([Object? result]) {
     if (_navigator.canPop()) {

@@ -65,6 +65,8 @@ Future<void> _start(WidgetTester tester, {bool settle = true}) async {
     'http://t',
     client: MockClient((req) async {
       final path = req.url.path;
+      // 앱을 시작할 때 받는 장바구니 숫자는 세지 않는다.
+      if (path.contains('/cart')) return http.Response('{}', 404);
       _calls.add(
         path == '/pickup/stores/cards'
             ? '$path?${req.url.queryParameters['ids']}'
