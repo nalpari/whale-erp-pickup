@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
 
 import '../../home/location.dart';
+import '../../home/location_consent.dart';
 import '../../navigation/app_nav.dart';
 import '../../navigation/screen_frame.dart';
 import '../../navigation/screens.dart';
@@ -99,6 +102,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final api = MemberScope.read(context).api;
     final values = await loadOrLeave(this, api.consents);
     if (values == null || !mounted) return;
+    // 다른 기기에서 바꿨으면 홈도 맞춘다.
+    if (values[Consent.location] != locationConsent.value) {
+      unawaited(
+        locationConsent.check().then((_) {
+          if (mounted) setState(() {});
+        }),
+      );
+    }
     setState(() => _values = values);
     try {
       final terms = await api.terms(TermsType.marketing);
@@ -121,7 +132,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : '저장되었습니다.\n${consent.title} ${agreed ? '' : '철회 '}· ${_format(at)}',
       );
     } on MemberError catch (e) {
-      if (mounted && e != MemberError.signedOut) await appNav.alert(e.message);
+      if (e == MemberError.signedOut) {
+        // 접속이 끝난 것은 MemberSession 이 알리지만, 철회가 저장되지 않은 것은 따로 알려야 한다.
+        if (consent == Consent.location && !agreed) {
+          await appNav.alert(
+            '위치기반서비스 동의 철회가 저장되지 않았습니다. 다시 로그인한 뒤 환경설정에서 꺼 주세요.',
+          );
+        }
+      } else if (mounted) {
+        await appNav.alert(e.message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -130,24 +150,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// 위치기반서비스는 약관을 보이고 동의를 받은 뒤 켠다(MBR-46). 마케팅은 화면을 열 때의 약관으로 동의하고, 그사이
   /// 바뀌었으면 새 약관을 보이고 다시 받는다(MBR-47). 동의하지 않으면 null 이다.
   Future<DateTime?> _save(Consent consent, bool agreed) async {
-    final api = MemberScope.read(context).api;
-    final isLocation = consent == Consent.location;
-    if (!agreed) {
-      // 홈은 이 기기의 동의로 현재 위치를 읽으므로 함께 철회한다(MBR-46). 서버의 답을 받지 못해도 위치를 읽지 않게 먼저 한다.
-      if (isLocation && await LocationStore.agreed()) {
-        await LocationStore.withdraw();
-      }
-      return api.saveConsent(consent, false);
+    if (consent == Consent.location) {
+      return agreed
+          ? await askLocationConsent(context)
+          : await locationConsent.withdraw();
     }
-    var terms = isLocation ? null : _marketing;
+    final api = MemberScope.read(context).api;
+    if (!agreed) return api.saveConsent(consent, false);
+    var terms = _marketing;
     while (true) {
       if (terms == null) {
         if (!mounted) return null;
-        terms = await showTermsSheet(
-          context,
-          isLocation ? TermsType.location : TermsType.marketing,
-          agree: true,
-        );
+        terms = await showTermsSheet(context, TermsType.marketing, agree: true);
         if (terms == null) return null;
       }
       try {
@@ -156,12 +170,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           true,
           termsVersion: terms.version,
         );
-        if (!isLocation) _marketing = terms;
+        _marketing = terms;
         return at;
       } on MemberError catch (e) {
         if (e != MemberError.termsChanged || !mounted) rethrow;
-        terms = null;
-        if (!isLocation) _marketing = null;
+        terms = _marketing = null;
         await appNav.alert(e.message);
       }
     }
@@ -206,6 +219,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
+                // 꺼 두지 않고도 바뀐 약관에 바로 동의한다. 스위치로는 철회한다.
+                if (values[Consent.location]! &&
+                    locationConsent.termsChanged) ...[
+                  const SizedBox(height: 18),
+                  const Text(
+                    '위치기반서비스 이용약관이 바뀌어 다시 동의해야 현재 위치를 쓸 수 있습니다.',
+                    style: AppText.body,
+                  ),
+                  const SizedBox(height: 12),
+                  AppButton.soft(
+                    '바뀐 약관 보기',
+                    onTap: _busy ? null : () => _change(Consent.location, true),
+                  ),
+                ],
                 if (_locationOff) ...[
                   const SizedBox(height: 18),
                   const Text(

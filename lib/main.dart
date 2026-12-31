@@ -8,6 +8,7 @@ import 'cart/option_change_screen.dart';
 import 'design/design_switch.dart';
 import 'favorites/favorite_state.dart';
 import 'home/address_search_screen.dart';
+import 'home/location_consent.dart';
 import 'home_shell.dart';
 import 'member/demo_member_api.dart';
 import 'member/http_member_api.dart';
@@ -60,12 +61,14 @@ class _PickupAppState extends State<PickupApp> {
   void initState() {
     super.initState();
     appNav.builder = _build;
+    locationConsent = _consent = LocationConsent(widget.session);
     _email = widget.session.value?.email;
     widget.session.addListener(_onMember);
     cart.start(member: widget.session.value != null);
   }
 
   String? _email;
+  late final LocationConsent _consent;
 
   /// 회원이 바뀌면 앞 회원의 찜을 버린다.
   void _onMember() {
@@ -80,6 +83,7 @@ class _PickupAppState extends State<PickupApp> {
   @override
   void dispose() {
     widget.session.removeListener(_onMember);
+    _consent.dispose();
     super.dispose();
   }
 

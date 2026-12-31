@@ -8,6 +8,7 @@ import '../../widgets/buttons.dart';
 import '../../widgets/form_parts.dart';
 import '../../home/home_location.dart';
 import '../../home/location.dart';
+import '../../home/location_consent.dart';
 import '../../search/search_screen.dart';
 import '../member_api.dart';
 import '../member_rules.dart';
@@ -55,7 +56,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         comment: _comment.text.trim(),
       );
       try {
-        await LocationStore.purge();
+        await locationConsent.purge();
       } catch (e, st) {
         // 탈퇴는 끝났으므로 안내와 화면 이동은 그대로 한다.
         reportLocationError(e, st, 'purge');
