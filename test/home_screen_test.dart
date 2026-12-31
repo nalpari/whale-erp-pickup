@@ -221,7 +221,7 @@ void main() {
     await _allowed();
     await _start(tester);
     expect(find.text('현재위치 사용 중'), findsOneWidget);
-    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('가까운 순'), findsOneWidget);
     expect(find.text('먼점'), findsNothing);
     expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
     expect(find.textContaining('1.2km 도보 18분'), findsOneWidget);
@@ -263,13 +263,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('영업중'));
     await tester.pumpAndSettle();
-    expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+    expect(find.text('영업중인 매장이 없습니다'), findsOneWidget);
   });
 
   testWidgets('정렬 바텀시트로 주문많은 순 · [초기화]로 기본값', (tester) async {
     await _allowed();
     await _start(tester);
-    await tester.tap(find.text('가까운순'));
+    await tester.tap(find.text('가까운 순'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('주문많은 순'));
     await tester.pumpAndSettle();
@@ -281,7 +281,7 @@ void main() {
     );
     await tester.tap(find.text('초기화'));
     await tester.pumpAndSettle();
-    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('가까운 순'), findsOneWidget);
     expect(find.text('현재위치 사용 중'), findsOneWidget);
   });
 
@@ -426,7 +426,7 @@ void main() {
     await _start(tester);
     await tester.tap(find.text('주문많은 순'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('가까운순'));
+    await tester.tap(find.text('가까운 순'));
     // 시트가 다 올라오도록 프레임을 나눠 300ms 그린다.
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -456,7 +456,7 @@ void main() {
       await tester.tap(find.text('주문많은 순'));
       await tester.pumpAndSettle();
       // 글자 앞쪽을 누른다(기기에서 재현한 자리).
-      final row = tester.getRect(find.text('가까운순'));
+      final row = tester.getRect(find.text('가까운 순'));
       final spot = Offset(row.left + 40, row.center.dy);
       await tester.tapAt(spot);
       for (var i = 0; i < 6; i++) {
@@ -487,7 +487,7 @@ void main() {
     await _start(tester);
     await tester.tap(find.text('주문많은 순'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('가까운순'));
+    await tester.tap(find.text('가까운 순'));
     await tester.pumpAndSettle();
     expect(find.text('위치 설정'), findsOneWidget);
     await _closeSheet(tester);
@@ -518,7 +518,7 @@ void main() {
     await tester.tap(find.text('서울특별시청'));
     await tester.pumpAndSettle();
     expect(find.text('서울특별시 중구 세종대로 110 (태평로1가)'), findsOneWidget);
-    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('가까운 순'), findsOneWidget);
     expect(find.text('먼점'), findsNothing);
     expect(
       (await LocationStore.savedAddress())?.address,
@@ -554,7 +554,7 @@ void main() {
     await tester.pump(AddressSearchScreen.debounce);
     await tester.pumpAndSettle();
     expect(find.text('검색 결과 0건', findRichText: true), findsOneWidget);
-    expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+    expect(find.text('검색결과가 없습니다'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
@@ -929,7 +929,7 @@ void main() {
     _device.hold!.complete();
     await tester.pumpAndSettle();
     expect(find.text('현재위치 사용 중'), findsOneWidget);
-    expect(find.text('가까운순'), findsOneWidget);
+    expect(find.text('가까운 순'), findsOneWidget);
     expect(find.textContaining(RegExp(r'\d+m 도보 5분')), findsOneWidget);
   });
 
@@ -951,7 +951,7 @@ void main() {
     }
 
     await pick('주문많은 순');
-    await pick('가까운순');
+    await pick('가까운 순');
     await tester.pump(LocationSheet.answerWait);
     await _closeSheet(tester);
     await tester.pumpAndSettle();

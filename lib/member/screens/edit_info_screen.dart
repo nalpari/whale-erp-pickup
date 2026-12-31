@@ -18,7 +18,7 @@ class EditInfoScreen extends StatelessWidget {
     final current = await appNav.sheet<String>(const _CurrentPasswordSheet());
     if (current == null) return;
     final saved = await appNav.sheet<bool>(_NewPasswordSheet(current: current));
-    if (saved == true) await appNav.alert('비밀번호가 재설정 되었습니다.');
+    if (saved == true) await appNav.alert('비밀번호가 재설정되었습니다.');
   }
 
   @override

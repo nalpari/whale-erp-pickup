@@ -793,7 +793,7 @@ void main() {
       await type(t, '새 비밀번호', 'next123!');
       await type(t, '비밀번호 확인', 'next123!');
       await tap(t, button('저장'));
-      expect(find.text('비밀번호가 재설정 되었습니다.'), findsOneWidget);
+      expect(find.text('비밀번호가 재설정되었습니다.'), findsOneWidget);
       await tap(t, button('확인'));
       expect(title(t), '내정보 수정');
       await api.checkPassword('next123!');

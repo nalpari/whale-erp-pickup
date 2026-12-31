@@ -364,7 +364,7 @@ void main() {
 
       _searchMenus = [];
       await _search(tester, '없는말');
-      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsOneWidget);
       expect(find.text('이 메뉴를 파는 매장'), findsNothing);
     });
 
@@ -377,8 +377,8 @@ void main() {
       expect(find.text('매장'), findsOneWidget);
       await tester.tap(find.text('영업중'));
       await tester.pumpAndSettle();
-      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
-      expect(find.text('검색결과가 없습니다.'), findsNothing);
+      expect(find.text('영업중인 매장이 없습니다'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsNothing);
     });
 
     testWidgets('[메뉴]만 5km 로 거르고, 일시 중지하면 옛 위치를 쓰지 않는다', (tester) async {
@@ -885,7 +885,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '없는');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
-      expect(find.text('검색결과가 없습니다.'), findsOneWidget);
+      expect(find.text('검색결과가 없습니다'), findsOneWidget);
       expect(find.text('검색 결과 0곳'), findsOneWidget);
       expect(_calls.last, 'GET /pickup/me/favorites');
 
@@ -1040,7 +1040,7 @@ void main() {
       expect(find.text('준비중'), findsOneWidget);
       await tester.tap(find.text('영업중'));
       await tester.pumpAndSettle();
-      expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+      expect(find.text('영업중인 매장이 없습니다'), findsOneWidget);
     });
   });
 

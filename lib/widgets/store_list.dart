@@ -463,8 +463,8 @@ class EmptyStores extends StatelessWidget {
   final String? message;
   final EdgeInsets padding;
 
-  static const none = '검색결과가 없습니다.';
-  static const closed = '영업중인 매장이 없습니다.';
+  static const none = '검색결과가 없습니다';
+  static const closed = '영업중인 매장이 없습니다';
 
   @override
   Widget build(BuildContext context) => Padding(

@@ -113,18 +113,18 @@ int _count(Iterable<SampleCartLine> lines) =>
 int _sum(Iterable<SampleCartLine> lines) =>
     lines.fold(0, (sum, line) => sum + lineTotal(line, line.count));
 
-/// 상품 요약(2026-12-29 오너 결정). 홈 · 주문 완료 · 주문내역이 함께 쓴다.
-/// 한 가지 메뉴면 「아메리카노 3개」, 서로 다른 메뉴가 있으면 「아메리카노 외 2개」이고
-/// N 은 전체 수량 − 1 이다(F-ORDLST). 「외 N개」 사이에서는 줄이 바뀌지 않는다.
+/// 상품 요약(2026-12-29 오너 결정, 「외 N건」은 2026-12-31 오너 결정). 홈 · 주문 완료 · 주문내역이 함께 쓴다.
+/// 한 가지 메뉴면 「아메리카노 3개」, 서로 다른 메뉴가 있으면 「아메리카노 외 2건」이고
+/// N 은 전체 수량 − 1 이다(F-ORDLST). 「외 N건」 사이에서는 줄이 바뀌지 않는다.
 String orderSummary(List<SampleCartLine> lines) {
   final menu = lines.first.name;
   final count = _count(lines);
   return lines.every((line) => line.name == menu)
       ? '$menu $count개'
-      : '$menu 외\u00A0${count - 1}개';
+      : '$menu 외\u00A0${count - 1}건';
 }
 
-/// 재주문 카드의 상품 요약과 결제 금액. 「아메리카노 외 2개, 9,300원」.
+/// 재주문 카드의 상품 요약과 결제 금액. 「아메리카노 외 2건, 9,300원」.
 String reorderSummary(List<SampleCartLine> lines) =>
     '${orderSummary(lines)}, ${won(_sum(lines))}';
 

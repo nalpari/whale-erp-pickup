@@ -290,11 +290,11 @@ void main() {
       HomeSampleTabs(place: _first, stores: [sampleStores.first]),
     );
     await _tap(tester, '영업중');
-    expect(find.text('영업중인 매장이 없습니다.'), findsOneWidget);
+    expect(find.text('영업중인 매장이 없습니다'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
 
     await _show(tester, HomeSampleTabs(place: _first, stores: const []));
-    expect(find.text('주변 매장이 없습니다.'), findsOneWidget);
+    expect(find.text('주변 매장이 없습니다'), findsOneWidget);
   });
 
   testWidgets('시트는 어둠 · 아래로 끌기 · 뒤로가기로 닫힌다', (tester) async {
@@ -448,10 +448,10 @@ void main() {
     expect(
       [for (final c in cards) (c.summary, (c.photo as SampleDrink).name)],
       [
-        ('아메리카노 외\u00A02개, 9,300원', 'coffee_iced'),
+        ('아메리카노 외\u00A02건, 9,300원', 'coffee_iced'),
         ('콘파냐 2개, 7,800원', 'coffee_cream'),
         ('레몬티 1개, 5,500원', 'fruit_tea'),
-        ('크림라떼 외\u00A03개, 21,000원', 'coffee_cream'),
+        ('크림라떼 외\u00A03건, 21,000원', 'coffee_cream'),
         ('콜드브루 1개, 4,900원', 'coffee_black'),
       ],
     );

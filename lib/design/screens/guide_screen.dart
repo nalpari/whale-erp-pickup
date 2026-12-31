@@ -374,8 +374,8 @@ class _GuideScreenState extends State<GuideScreen> {
         '비어 있음: 남은 자리의 세로 가운데에 놓기',
         EmptyView(
           icon: 'empty_orders',
-          title: '주문 내역이 없습니다.',
-          message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.',
+          title: '주문 내역이 없습니다',
+          message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다',
         ),
       ),
       _Part(
@@ -456,12 +456,13 @@ class _GuideScreenState extends State<GuideScreen> {
     children: [
       const _Label('자리마다 쓰는 말투'),
       const _Line('결과와 확인', '저장되었습니다.', '~습니다'),
+      const _Line('빈 화면', '주변 매장이 없습니다', '마침표 없음'),
       const _Line('묻는 팝업', '로그아웃하시겠습니까?', '~까?'),
       const _Line('입력 힌트', '이름을 입력해 주세요', '~해 주세요'),
       const _Label('같은 것은 같게 표기'),
       _Line('금액', won(12000), 'won()'),
       _Line('날짜와 시각', dateClock(DateTime(2026, 11, 4, 9, 18)), 'dateClock()'),
-      const _Line('여러 메뉴', '아메리카노 외 2개', '외 N개'),
+      const _Line('여러 메뉴', '아메리카노 외 2건', '외 N건'),
       const _Line('픽업번호', '#928', '# 붙임'),
       const _Line('주문을 받지 않는 매장', '준비중', '붙여 씀'),
       const _Line('팔 수 없는 메뉴', '일시품절', '「품절」 아님'),

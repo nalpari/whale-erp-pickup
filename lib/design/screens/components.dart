@@ -511,7 +511,7 @@ class _ComponentsPageState extends State<ComponentsPage> {
       '매장',
       EmptyView(
         icon: 'empty_store',
-        title: '주변 매장이 없습니다.',
+        title: '주변 매장이 없습니다',
         message: '위치를 바꾸거나 검색으로 찾을 수 있습니다',
       ),
     ),
@@ -519,19 +519,19 @@ class _ComponentsPageState extends State<ComponentsPage> {
       '주문내역 목록',
       EmptyView(
         icon: 'empty_orders',
-        title: '주문 내역이 없습니다.',
-        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다.',
+        title: '주문 내역이 없습니다',
+        message: '매장에서 메뉴를 선택해 픽업 주문할 수 있습니다',
       ),
     ),
     (
       '즐겨찾기',
       EmptyView(
         icon: 'empty_favorite',
-        title: '즐겨찾는 매장이 없습니다.',
+        title: '즐겨찾는 매장이 없습니다',
         message: '매장 화면의 찜으로 즐겨찾기에 추가합니다',
       ),
     ),
-    ('장바구니', EmptyView(icon: 'empty_cart', title: '장바구니에 담은 메뉴가 없습니다.')),
+    ('장바구니', EmptyView(icon: 'empty_cart', title: '장바구니에 담은 메뉴가 없습니다')),
   ];
 
   static Widget _dim(Widget popup) => Container(

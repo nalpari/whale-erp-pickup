@@ -245,7 +245,7 @@ class _CartSampleScreenState extends State<CartSampleScreen> with OnEntered {
             child: Center(
               child: EmptyView(
                 icon: 'empty_cart',
-                title: '장바구니에 담은 메뉴가 없습니다.',
+                title: '장바구니에 담은 메뉴가 없습니다',
                 action: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 200),
                   child: AppButton.look(

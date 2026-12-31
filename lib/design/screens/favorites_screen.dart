@@ -88,7 +88,7 @@ class _FavoritesSampleScreenState extends State<FavoritesSampleScreen>
         bottom: 0,
         children: [
           EmptyStores(
-            '즐겨찾는 매장이 없습니다.',
+            '즐겨찾는 매장이 없습니다',
             icon: 'empty_favorite',
             message: '매장 화면의 찜으로 즐겨찾기에 추가합니다',
           ),

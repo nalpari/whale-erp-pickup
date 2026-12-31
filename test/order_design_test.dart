@@ -232,10 +232,10 @@ void main() {
       expect(pickupNotice(30), '30분 후 픽업할게요');
     });
 
-    testWidgets('서로 다른 메뉴는 주문내역과 같은 「외 N개」로 보인다', (tester) async {
+    testWidgets('서로 다른 메뉴는 주문내역과 같은 「외 N건」로 보인다', (tester) async {
       final mixed = sampleOrders.firstWhere((o) => o.number == 925);
       await _open(tester, OrderDoneSampleScreen(order: mixed));
-      expect(mixed.summary, '코튼크림말차라떼 외\u00A02개');
+      expect(mixed.summary, '코튼크림말차라떼 외\u00A02건');
       expect(_text(mixed.summary), findsOneWidget);
       expect(_text('16,900원'), findsOneWidget);
     });

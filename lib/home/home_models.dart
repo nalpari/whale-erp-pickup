@@ -65,7 +65,7 @@ class AddressItem {
 }
 
 enum StoreSort {
-  near('가까운순'),
+  near('가까운 순'),
   orders('주문많은 순'),
   favorites('찜 많은 순');
 
