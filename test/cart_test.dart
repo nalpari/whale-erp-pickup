@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:pickup/api/api_client.dart';
 import 'package:pickup/cart/cart_models.dart';
 import 'package:pickup/cart/cart_state.dart';
+import 'package:pickup/cart/payment_window.dart';
 import 'package:pickup/navigation/app_nav.dart';
 import 'package:pickup/navigation/screens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +44,8 @@ void _useApi() {
       final route = _routes[key];
       if (route == null) return http.Response('{}', 404);
       final res = route(body);
+      // 본문 없는 답(주문 버리기 · 요청사항 삭제의 204).
+      if (res == null) return http.Response('', 204);
       if (res case (final int status, final Object? err)) {
         return http.Response.bytes(utf8.encode(jsonEncode(err)), status);
       }
@@ -653,8 +656,17 @@ void main() {
         ],
       });
       expect(find.text('점포가 접수하면 앱에서 취소할 수 없습니다'), findsOneWidget);
+      // 동의하면 주문을 만들고 결제창을 연다(결제 흐름은 아래 「결제」 묶음).
+      _routes['POST /pickup/me/orders'] = (_) => {
+        'orderId': 77,
+        'paymentAmount': 4000,
+      };
+      _routes['POST /pickup/me/orders/77/payments'] = (_) => {
+        'fields': {'P_MID': 'INIpayTest'},
+      };
       await tap(tester, '동의하고 결제');
-      expect(find.text('결제는 준비 중입니다.'), findsOneWidget);
+      expect(_calls, contains('POST /pickup/me/orders'));
+      expect(find.text('결제창은 준비 중입니다.'), findsOneWidget);
     });
 
     testWidgets('결제 전 확인에 걸리면 모두 한 번에 알리고, 짧아진 픽업시간은 풀고 줄에 표시한다', (
@@ -770,6 +782,199 @@ void main() {
       await tap(tester, '요청사항 없음');
       expect(find.text('얼음 적게'), findsNothing);
       expect(find.text('요청사항 없음'), findsOneWidget);
+    });
+  });
+  group('결제', () {
+    late void Function() returned;
+
+    setUp(() {
+      final before = paymentWindow;
+      paymentWindow = (fields, onReturned) {
+        returned = onReturned;
+        return Center(child: Text('결제창 ${fields['P_MID']}'));
+      };
+      addTearDown(() => paymentWindow = before);
+      _routes['GET /pickup/me/cart'] = (_) =>
+          _cart(7, [_line(11, 1, '아메리카노', quantity: 3)]);
+      _routes['GET /pickup/stores/7/info'] = (_) => <String, Object?>{
+        'storeId': 7,
+        'name': '테스트 강남점',
+        'address': null,
+        'latitude': null,
+        'longitude': null,
+        'phone': null,
+        'businessHours': <Object>[],
+        'breakTimes': {'weekday': null, 'weekend': null},
+        'introduction': null,
+        'notice': null,
+        'amenities': <Object>[],
+        'snsUrl': null,
+      };
+      _routes['POST /pickup/me/orders/check'] = (_) => {
+        'isOrderable': true,
+        'issues': <String>[],
+        'minPickupMinutes': 5,
+        'paymentAmount': 12000,
+        'lines': [
+          {'productId': 1, 'issues': <String>[], 'lineAmount': 12000},
+        ],
+      };
+      _routes['POST /pickup/me/orders'] = (_) => {
+        'orderId': 77,
+        'paymentAmount': 12000,
+      };
+      _routes['POST /pickup/me/orders/77/payments'] = (_) => {
+        'fields': {'P_MID': 'INIpayTest'},
+      };
+    });
+
+    Future<void> pay(WidgetTester tester) async {
+      tester.view
+        ..physicalSize = const Size(1170, 2532)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(memberApp());
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+      for (final t in ['10분', '카카오페이', '결제하기', '동의하고 결제']) {
+        final f = find.text(t).last;
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('결제창 INIpayTest'), findsOneWidget);
+      expect(_bodies[_calls.indexOf('POST /pickup/me/orders/77/payments')], {
+        'method': 'KAKAO_PAY',
+      });
+    }
+
+    testWidgets('승인되면 이동 기록을 비우고 주문완료를 보이며 장바구니를 비운다', (tester) async {
+      var asked = 0;
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => ++asked < 2
+          ? {'status': 'CONFIRMING'}
+          : {
+              'status': 'PAID',
+              'order': {
+                'orderId': 77,
+                'orderNumber': 'P2612310001',
+                'pickupNumber': 23,
+                'arrivalAt': '2026-12-31T03:10:00.000Z',
+              },
+            };
+      await pay(tester);
+      // 결제창이 떠 있는 동안 뒤로가기는 막는다(NAV-08).
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('결제를 처리하고 있습니다.'), findsOneWidget);
+      await tester.pumpAndSettle();
+      returned();
+      await tester.pump();
+      expect(find.text('결제를 확인하고 있습니다.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('주문이 완료되었습니다'), findsOneWidget);
+      expect(find.text('#23'), findsOneWidget);
+      expect(find.text('테스트 강남점'), findsOneWidget);
+      expect(find.text('아메리카노 외 2건'), findsOneWidget);
+      expect(find.text('12,000원'), findsOneWidget);
+      expect(cart.count, 0);
+      // 뒤로가기는 장바구니 · 결제로 돌아가지 않고 홈이다.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('주문이 완료되었습니다'), findsNothing);
+      expect(find.text('홈'), findsWidgets);
+    });
+
+    testWidgets('실패하면 PG 문구를 보이고, [다른 수단으로 결제]는 장바구니 결제수단으로 간다', (
+      tester,
+    ) async {
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+        'status': 'FAILED',
+        'code': '01',
+        'message': '한도 초과(현대카드)',
+      };
+      await pay(tester);
+      returned();
+      await tester.pumpAndSettle();
+      expect(find.text('결제에 실패했습니다'), findsOneWidget);
+      expect(find.text('한도 초과(현대카드)'), findsOneWidget);
+      expect(find.text('다시 시도'), findsOneWidget);
+      await tester.tap(find.text('다른 수단으로 결제'));
+      await tester.pumpAndSettle();
+      expect(find.text('결제수단이 선택되지 않았습니다.'), findsOneWidget);
+    });
+
+    testWidgets('승인 직전 확인에서 막히면 [주문 취소]만 있고, 누르면 주문을 버리고 장바구니로 간다', (
+      tester,
+    ) async {
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+        'status': 'FAILED',
+        'code': 'SOLD_OUT',
+        'message': '일시품절된 메뉴가 있습니다.',
+      };
+      _routes['POST /pickup/me/orders/77/abandon'] = (_) => null;
+      await pay(tester);
+      returned();
+      await tester.pumpAndSettle();
+      expect(find.text('다시 시도'), findsNothing);
+      expect(find.text('다른 수단으로 결제'), findsNothing);
+      await tester.tap(find.text('주문 취소'));
+      await tester.pumpAndSettle();
+      expect(_calls, contains('POST /pickup/me/orders/77/abandon'));
+      expect(find.text('결제하기'), findsOneWidget);
+    });
+
+    testWidgets('1분이 지나도 결과를 모르면 다시 결제하게 하지 않고 주문내역 · 홈을 보인다', (tester) async {
+      _routes['GET /pickup/me/orders/77/payment'] = (_) => {
+        'status': 'CONFIRMING',
+      };
+      await pay(tester);
+      returned();
+      for (var i = 0; i < 35; i++) {
+        await tester.pump(const Duration(seconds: 2));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('결제 결과를 아직 확인하지 못했습니다.'), findsOneWidget);
+      expect(find.text('다시 시도'), findsNothing);
+      expect(find.text('주문내역'), findsWidgets);
+    });
+
+    testWidgets('동의한 사이 바뀌어 주문을 만들지 못하면 확인 결과를 알린다', (tester) async {
+      _routes['POST /pickup/me/orders'] = (_) => (
+        409,
+        {
+          'code': 'ORDER_CHECK_FAILED',
+          'message': '결제 전 확인에 걸렸습니다.',
+          'check': {
+            'isOrderable': false,
+            'issues': ['STORE_NOT_ACCEPTING'],
+            'minPickupMinutes': 5,
+            'paymentAmount': 12000,
+            'lines': [
+              {'productId': 1, 'issues': <String>[], 'lineAmount': 12000},
+            ],
+          },
+        },
+      );
+      tester.view
+        ..physicalSize = const Size(1170, 2532)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(memberApp());
+      await tester.pumpAndSettle();
+      appNav.push<void>(AppScreen.cart);
+      await tester.pumpAndSettle();
+      for (final t in ['10분', '카카오페이', '결제하기', '동의하고 결제']) {
+        final f = find.text(t).last;
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('지금은 주문을 받지 않는 점포입니다.'), findsOneWidget);
+      expect(_calls, isNot(contains('POST /pickup/me/orders/77/payments')));
     });
   });
 }

@@ -1,0 +1,285 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../api/api_client.dart';
+import '../navigation/app_nav.dart';
+import '../navigation/screen_frame.dart';
+import '../navigation/screens.dart';
+import '../widgets/app_theme.dart';
+import '../widgets/buttons.dart';
+import '../widgets/empty_view.dart';
+import '../widgets/keep_words.dart';
+import '../widgets/pay_box.dart';
+import 'cart_state.dart';
+import 'payment_api.dart';
+import 'payment_window.dart';
+
+/// 주문완료에 보일 주문 요약(S-OCDONE). 주문을 만들 때의 장바구니에서 정한다.
+typedef OrderSummary = ({
+  String storeName,
+  String firstMenu,
+  int count,
+  int amount,
+});
+
+/// 결제 화면이 받는 값 — 결제 대기 주문 · 결제수단 · 주문 요약.
+typedef PaymentArgs = ({int orderId, PayMethod method, OrderSummary summary});
+
+/// 결제 화면을 닫으며 장바구니에 돌려주는 값.
+enum PaymentExit {
+  /// [다른 수단으로 결제] — 장바구니의 결제수단 영역으로 간다.
+  otherMethod,
+
+  /// [주문 취소] — 결제 대기 주문을 버렸다.
+  abandoned,
+}
+
+/// 승인 결과를 다시 묻는 간격과 횟수 — 2초씩 1분(서버 문서 「앱이 지킬 것」, F-PAYMNT).
+const outcomePollEvery = Duration(seconds: 2);
+const outcomePollTimes = 30;
+
+/// 승인 직전 확인에서 막힌 까닭. 같은 주문으로는 다시 막히므로 [주문 취소]만 보인다(S-PYFAIL · S-PYAPPR).
+const _blockedCodes = {
+  'STORE_NOT_ACCEPTING',
+  'SOLD_OUT',
+  'CUSTOMER_INACTIVE',
+  'ORDER_ABANDONED',
+  'ORDER_ALREADY_PAID',
+};
+
+enum _Step { starting, window, checking, failed, unknown }
+
+/// 결제(F-PAYMNT · S-PYAPPR · S-PYFAIL · NAV-08) — 결제창 → 「결제를 확인하고 있습니다.」 → 주문완료 · 결제 실패 · 결과를 모름.
+/// 결제창과 확인 중에는 뒤로가기를 막는다. 결제 실패의 뒤로가기는 장바구니다.
+class PaymentScreen extends StatefulWidget {
+  const PaymentScreen(this.args, {super.key});
+
+  final PaymentArgs args;
+
+  @override
+  State<PaymentScreen> createState() => _PaymentScreenState();
+}
+
+class _PaymentScreenState extends State<PaymentScreen> {
+  _Step _step = _Step.starting;
+  Map<String, String>? _fields;
+  String? _failCode;
+  String? _failMessage;
+  bool _busy = false;
+
+  /// 시도마다 올린다. 앞 시도의 늦은 답은 쓰지 않는다.
+  int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  /// 결제창을 연다. 처음 · [다시 시도](같은 결제수단, S-PYFAIL)가 부른다.
+  Future<void> _start() async {
+    final attempt = ++_attempt;
+    setState(() => _step = _Step.starting);
+    try {
+      final fields = await PaymentApi.start(
+        widget.args.orderId,
+        widget.args.method,
+      );
+      if (!mounted || attempt != _attempt) return;
+      setState(() {
+        _fields = fields;
+        _step = _Step.window;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || attempt != _attempt) return;
+      // 409 면 결과를 모르는 결제가 있거나 이미 끝난 주문이다 — 결과를 다시 묻고 그 상태대로 안내한다(서버 문서).
+      if (e.status == 409) return _check(attempt);
+      _fail(e.code, e.message);
+    }
+  }
+
+  /// 결제창이 인증 결과 화면까지 불러왔다.
+  void _returned() {
+    if (_step != _Step.window) return;
+    unawaited(_check(_attempt));
+  }
+
+  /// 「결제를 확인하고 있습니다.」 — 2초마다 1분까지 묻는다.
+  Future<void> _check(int attempt) async {
+    setState(() => _step = _Step.checking);
+    for (var i = 0; i < outcomePollTimes; i++) {
+      try {
+        final o = await PaymentApi.outcome(widget.args.orderId);
+        if (!mounted || attempt != _attempt) return;
+        if (o.paid case final paid?) return _done(paid);
+        if (o.isFailed) return _fail(o.code, o.message);
+      } on ApiException {
+        // 끊겼으면 다음 차례에 다시 묻는다.
+      }
+      await Future<void>.delayed(outcomePollEvery);
+      if (!mounted || attempt != _attempt) return;
+    }
+    // 승인됐을 수 있어 다시 결제하게 하지 않는다(F-PAYMNT).
+    setState(() => _step = _Step.unknown);
+  }
+
+  void _done(PaidOrder paid) {
+    // 장바구니는 서버가 승인하며 비웠다. 앱 표시만 맞춘다(S-OCDONE).
+    cart.paid();
+    appNav.reset(
+      AppScreen.orderDone,
+      args: (paid: paid, summary: widget.args.summary),
+    );
+  }
+
+  void _fail(String? code, String? message) => setState(() {
+    _step = _Step.failed;
+    _failCode = code;
+    _failMessage = message;
+  });
+
+  Future<void> _abandon() async {
+    setState(() => _busy = true);
+    try {
+      await PaymentApi.abandon(widget.args.orderId);
+      if (mounted) appNav.close(PaymentExit.abandoned);
+    } on ApiException catch (e) {
+      if (mounted) await appNav.alert(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = _step != _Step.failed && _step != _Step.unknown;
+    return ScreenFrame(
+      screen: AppScreen.payment,
+      title: switch (_step) {
+        _Step.failed => '결제 실패',
+        _ => '결제',
+      },
+      background: Colors.white,
+      busy: _busy,
+      // 결제 응답을 기다리는 동안 뒤로가기를 막는다(NAV-08). 실패면 장바구니로, 결과를 모르면 홈으로.
+      holdBack: waiting,
+      busyMessage: '결제를 처리하고 있습니다.',
+      onBack: switch (_step) {
+        _Step.failed => () => appNav.close(),
+        _Step.unknown => () => appNav.goTab(AppScreen.home),
+        _ => null,
+      },
+      child: switch (_step) {
+        _Step.window => paymentWindow(_fields!, _returned),
+        _Step.starting ||
+        _Step.checking => _Checking(checking: _step == _Step.checking),
+        _Step.failed => _failed(),
+        _Step.unknown => _unknown(),
+      },
+    );
+  }
+
+  Widget _failed() {
+    final blocked = _blockedCodes.contains(_failCode);
+    return _Centered(
+      children: [
+        EmptyView(
+          icon: 'pay_failed',
+          circle: AppColors.failed,
+          title: '결제에 실패했습니다',
+          // PG 가 준 실패 사유를 그대로 보인다(F-PAYMNT).
+          message: _failMessage ?? ApiClient.failMessage,
+        ),
+        const SizedBox(height: 48),
+        if (!blocked) ...[
+          AppButton.look('다시 시도', ButtonLook.pay, onTap: _start),
+          const SizedBox(height: 8),
+          AppButton.look(
+            '다른 수단으로 결제',
+            ButtonLook.active,
+            onTap: () => appNav.close(PaymentExit.otherMethod),
+          ),
+          const SizedBox(height: 8),
+        ],
+        AppButton.look('주문 취소', ButtonLook.line, onTap: _abandon),
+      ],
+    );
+  }
+
+  Widget _unknown() => _Centered(
+    children: [
+      const EmptyView(
+        icon: 'pay_failed',
+        title: '결제 결과를 아직 확인하지 못했습니다.',
+        message: '주문내역에서 확인할 수 있습니다.',
+      ),
+      const SizedBox(height: 48),
+      AppButton.look(
+        '주문내역',
+        ButtonLook.active,
+        onTap: () => appNav.goTab(AppScreen.orders),
+      ),
+      const SizedBox(height: 8),
+      AppButton.look(
+        '홈으로',
+        ButtonLook.line,
+        onTap: () => appNav.goTab(AppScreen.home),
+      ),
+    ],
+  );
+}
+
+/// 결제창을 여는 중 · 승인 결과를 기다리는 중.
+class _Checking extends StatelessWidget {
+  const _Checking({required this.checking});
+
+  final bool checking;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        const CircularProgressIndicator(color: AppColors.primary),
+        if (checking)
+          const KeepWordsText('결제를 확인하고 있습니다.', style: AppText.item),
+      ],
+    ),
+  );
+}
+
+/// 가운데에 놓는 안내 · 버튼 묶음. 화면이 낮거나 글자가 크면 스크롤한다.
+class _Centered extends StatelessWidget {
+  const _Centered({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.edge,
+            24,
+            AppSpace.edge,
+            24 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 290),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
