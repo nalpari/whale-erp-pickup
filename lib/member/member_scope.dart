@@ -4,20 +4,37 @@ import 'package:flutter/widgets.dart';
 
 import '../navigation/app_nav.dart';
 import '../navigation/screens.dart';
+import '../search/search_screen.dart' show RecentSearches;
 import 'member_api.dart';
 
 /// 지금 로그인한 회원. null 이면 비회원이다.
 class MemberSession extends ValueNotifier<Member?> {
   MemberSession(this.api, [super.member]) {
     api.onSignedOut = _onSignedOut;
+    // 자동로그인으로 복원된 회원도 기기의 회원 표시를 맞춘다.
+    final member = value;
+    if (member != null) unawaited(RecentSearches.signedIn(member.email));
   }
 
   final MemberApi api;
 
+  /// 로그인 · 로그아웃 · 탈퇴로 회원이 바뀌면 최근 검색어를 맞춘다(F-STRSCH).
+  @override
+  set value(Member? next) {
+    final before = super.value;
+    super.value = next;
+    if (next != null) {
+      unawaited(RecentSearches.signedIn(next.email));
+    } else if (before != null) {
+      unawaited(RecentSearches.signedOut());
+    }
+  }
+
   /// 서버가 접속을 끝냈으면 회원 화면과 바텀시트를 닫고 홈에서 알린다.
+  /// 로그아웃이 아니므로 최근 검색어는 그대로다 — 다른 회원이 로그인하면 그때 지운다.
   void _onSignedOut() {
     if (value == null) return;
-    value = null;
+    super.value = null;
     if (!appNav.isReady) return;
     appNav.goTab(AppScreen.home);
     unawaited(appNav.alert(MemberError.signedOut.message));

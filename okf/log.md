@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-31
+* **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 최근 검색어를 로그아웃 · 탈퇴 · 다른 회원 로그인 때 지우는 것을 Layout 에 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니 3단계(주문 만들기 · 결제 화면 · 결제창 웹뷰 · 주문완료)와 `webview_flutter` 를 반영했다.
 * **Update**: [Whale ERP Pickup](/whale-erp-pickup.md) — 장바구니 옮기기 실패 처리와 점포 거리 · 도보 시간을 Layout 에 반영했다.
 

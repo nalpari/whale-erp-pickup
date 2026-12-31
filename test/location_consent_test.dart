@@ -159,7 +159,8 @@ void main() {
     await reading;
     await pumpEventQueue();
     final p = await SharedPreferences.getInstance();
-    expect(p.getKeys(), isEmpty);
+    // search.owner 는 복원된 회원을 기억하는 최근 검색어 값이라 위치와 관계없다.
+    expect(p.getKeys().where((k) => k != 'search.owner'), isEmpty);
   });
 
   test('확인자료는 회원마다 따로 저장하고 자기 것만 파기한다', () async {

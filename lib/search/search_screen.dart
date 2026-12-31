@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -83,6 +84,51 @@ abstract final class RecentSearches {
       _save((await load()).where((r) => r != q).toList());
 
   static Future<List<String>> clear() => _save([]);
+
+  /// 마지막으로 로그인한 회원. 다른 회원이 로그인했는지 가르는 데만 쓴다.
+  static const _ownerKey = 'search.owner';
+
+  /// 회원이 바뀌어 지울 때마다 올라간다. 열려 있는 검색 화면이 목록을 다시 읽는다.
+  static final cleared = ValueNotifier<int>(0);
+
+  /// 회원이 로그인했다. 앞에 로그인했던 다른 회원의 것이면 지운다. 비회원 때 찾은 것은 그대로다(F-STRSCH).
+  static Future<void> signedIn(String email) => _guard((p) async {
+    final owner = _ownerOf(email);
+    final before = p.getString(_ownerKey);
+    await p.setString(_ownerKey, owner);
+    if (before != null && before != owner) {
+      await p.remove(_key);
+      cleared.value++;
+    }
+  });
+
+  /// 로그아웃 · 탈퇴 — 이 기기의 최근 검색어를 지운다(F-STRSCH · F-WTHDRW).
+  static Future<void> signedOut() => _guard((p) async {
+    await p.remove(_key);
+    await p.remove(_ownerKey);
+    cleared.value++;
+  });
+
+  static Future<void> _guard(
+    Future<void> Function(SharedPreferences p) run,
+  ) async {
+    try {
+      await run(await SharedPreferences.getInstance());
+    } catch (e, st) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: e, stack: st, library: 'RecentSearches'),
+      );
+    }
+  }
+
+  /// 이메일을 기기에 그대로 두지 않는다. 같은 회원인지만 가르면 된다(FNV-1a 32비트).
+  static String _ownerOf(String email) {
+    var h = 0x811c9dc5;
+    for (final c in utf8.encode(email.trim().toLowerCase())) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return h.toRadixString(16);
+  }
 }
 
 /// 점포 · 메뉴 검색(F-STRSCH). 홈 검색창에서 연다.
@@ -127,10 +173,13 @@ class _SearchScreenState extends State<SearchScreen> {
     // 앱으로 돌아오면 오래된 카드(만료된 사진 주소)를 다시 받는다.
     _life = AppLifecycleListener(onResume: _fillCards);
     homeLocation.addListener(_onLocation);
-    RecentSearches.load().then((r) {
-      if (mounted) setState(() => _recent = r);
-    });
+    RecentSearches.cleared.addListener(_loadRecent);
+    _loadRecent();
   }
+
+  void _loadRecent() => RecentSearches.load().then((r) {
+    if (mounted) setState(() => _recent = r);
+  });
 
   final _deleteHold = DeleteHold();
 
@@ -139,6 +188,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _deleteHold.dispose();
     _life.dispose();
     homeLocation.removeListener(_onLocation);
+    RecentSearches.cleared.removeListener(_loadRecent);
     _input.dispose();
     _scroll.dispose();
     super.dispose();
